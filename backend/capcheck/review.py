@@ -1,0 +1,151 @@
+"""Maker-checker rules, kept apart from the API so they can be tested on their own.
+
+A maker reviews the fields extraction could not settle (AMBER and RED), accepting or
+correcting each with a reason, and records the analyst inputs. Submitting freezes a snapshot:
+the exact field versions and inputs version, hashed. A checker who took no part in preparing
+the snapshot approves it or returns it with a reason. If any field or input changes later, the
+hash no longer matches and the approval is reported as stale; outputs then say so.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from uuid import uuid4
+
+from capcheck.audit.chain import canonical_json
+from capcheck.domain.records import Confidence, Criticality, ExtractedField, ValidationStatus, utcnow
+from capcheck.store.repo import AnalystInputsRecord, DecisionRecord, SubmissionRecord
+
+SYSTEM = "system"
+
+
+class ReviewError(ValueError):
+    """A request that breaks a review rule. `status` is the HTTP status the API returns."""
+
+    def __init__(self, message: str, status: int = 409, details: list | None = None):
+        super().__init__(message)
+        self.status, self.details = status, details or []
+
+
+def reviewed_by_person(f: ExtractedField) -> bool:
+    return f.created_by != SYSTEM
+
+
+def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
+    """Fields a person still has to look at: not yet reviewed, and not settled by the checks."""
+    return [f for f in fields if not reviewed_by_person(f) and f.confidence in (Confidence.AMBER, Confidence.RED)]
+
+
+def review_field(latest: ExtractedField, *, user: str, action: str, expected_version: int,
+                 value: Decimal | None, reason: str | None) -> ExtractedField:
+    """A new version of the field recording the person's decision. Never edits the old one."""
+    if latest.version != expected_version:
+        raise ReviewError(f"this field changed (now version {latest.version}); reload and review again")
+    reason = (reason or "").strip() or None
+    if action == "accept":
+        if latest.value is None:
+            raise ReviewError("there is no value to accept; correct it with the value the document states", 422)
+        page = f" on page {latest.source.page}" if latest.source else ""
+        return latest.model_copy(update={
+            "id": uuid4(), "created_at": utcnow(), "created_by": user, "status": ValidationStatus.VERIFIED,
+            "checks_passed": (*latest.checks_passed, f"confirmed by {user} against the document{page}"),
+            "reason": reason or "confirmed against the document",
+        })
+    if action == "correct":
+        if value is None:
+            raise ReviewError("a correction needs the value", 422)
+        if not reason or len(reason) < 10:
+            raise ReviewError("a correction needs a reason of at least 10 characters", 422)
+        return latest.model_copy(update={
+            "id": uuid4(), "created_at": utcnow(), "created_by": user, "value": value,
+            "status": ValidationStatus.CORRECTED, "reason": reason,
+            "note": f"corrected by {user}; was {latest.value if latest.value is not None else '[blank]'}",
+        })
+    raise ReviewError(f"unknown review action {action!r}", 422)
+
+
+def snapshot(fields: Sequence[ExtractedField], inputs: AnalystInputsRecord | None,
+             policy_version: str) -> tuple[dict, str]:
+    body = {
+        "fields": sorted([[f.field, f.period or "", str(f.id), f.version] for f in fields]),
+        "inputs": [str(inputs.id), inputs.version] if inputs else None,
+        "policy_version": policy_version,
+    }
+    return body, hashlib.sha256(canonical_json(body)).hexdigest()
+
+
+def preparers(fields: Iterable[ExtractedField], inputs: AnalystInputsRecord | None, submitter: str) -> tuple[str, ...]:
+    """Everyone whose work is in the snapshot. None of them may approve it."""
+    people = {submitter, *(f.created_by for f in fields if reviewed_by_person(f))}
+    if inputs:
+        people.add(inputs.created_by)
+    return tuple(sorted(people))
+
+
+def make_submission(ipo_id, fields: Sequence[ExtractedField], inputs: AnalystInputsRecord | None,
+                    policy_version: str, user: str, note: str | None) -> SubmissionRecord:
+    if not fields:
+        raise ReviewError("there is nothing to submit; extract a document first")
+    blocking = [f for f in open_items(fields) if f.criticality is Criticality.CRITICAL]
+    if blocking:
+        raise ReviewError(f"{len(blocking)} critical field(s) still need review", 409,
+                          [{"field": f.field, "period": f.period, "confidence": f.confidence.value,
+                            "why": list(f.checks_failed)} for f in blocking])
+    body, digest = snapshot(fields, inputs, policy_version)
+    return SubmissionRecord(ipo_id=ipo_id, submitted_by=user, snapshot=body, snapshot_sha256=digest,
+                            preparers=preparers(fields, inputs, user), note=(note or "").strip() or None)
+
+
+def decide(submission: SubmissionRecord, latest: SubmissionRecord | None, existing: DecisionRecord | None,
+           current_sha256: str, *, checker: str, decision: str, reason: str | None) -> DecisionRecord:
+    if latest is None or latest.id != submission.id:
+        raise ReviewError("a newer submission exists for this IPO; decide on that one")
+    if existing is not None:
+        raise ReviewError(f"this submission was already {existing.decision} by {existing.checker_id}")
+    if checker in submission.preparers:
+        raise ReviewError("you prepared part of this submission; another checker must decide", 403)
+    if current_sha256 != submission.snapshot_sha256:
+        raise ReviewError("the evidence changed after submission; the maker must submit again")
+    reason = (reason or "").strip() or None
+    if decision == "rejected" and (not reason or len(reason) < 10):
+        raise ReviewError("returning a submission needs a reason of at least 10 characters", 422)
+    if decision not in ("approved", "rejected"):
+        raise ReviewError(f"unknown decision {decision!r}", 422)
+    return DecisionRecord(submission_id=submission.id, ipo_id=submission.ipo_id, maker_id=submission.submitted_by,
+                          checker_id=checker, decision=decision, reason=reason)
+
+
+@dataclass(frozen=True)
+class ApprovalState:
+    state: str  # draft | submitted | approved | returned | stale
+    current_sha256: str
+    submission: SubmissionRecord | None
+    decision: DecisionRecord | None
+    open_items: list[ExtractedField]
+
+    @property
+    def label(self) -> str:
+        if self.state == "approved" and self.decision:
+            return (f"Approved by {self.decision.checker_id} on {self.decision.created_at:%Y-%m-%d %H:%M} UTC "
+                    f"(snapshot {self.current_sha256[:12]})")
+        return {"draft": "Draft: not submitted for approval", "submitted": "Submitted: awaiting checker",
+                "returned": "Returned to maker", "stale": "Draft: evidence changed after approval"}.get(
+                    self.state, self.state)
+
+
+def approval_state(fields: Sequence[ExtractedField], inputs: AnalystInputsRecord | None, policy_version: str,
+                   submission: SubmissionRecord | None, decision: DecisionRecord | None) -> ApprovalState:
+    _, digest = snapshot(fields, inputs, policy_version)
+    items = open_items(fields)
+    if submission is None:
+        state = "draft"
+    elif submission.snapshot_sha256 != digest:
+        state = "stale"
+    elif decision is None:
+        state = "submitted"
+    else:
+        state = "approved" if decision.decision == "approved" else "returned"
+    return ApprovalState(state, digest, submission, decision, items)

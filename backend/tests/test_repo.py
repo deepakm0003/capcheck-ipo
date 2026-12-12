@@ -7,12 +7,16 @@ import pytest
 
 from capcheck.domain.records import Confidence, ExtractedField, SourceRef, ValidationStatus
 from capcheck.store.repo import (
+    AlreadyDecided,
+    AnalystInputsRecord,
+    DecisionRecord,
     DocumentRecord,
     DuplicateDocument,
     InMemoryRepository,
     IPORecord,
     JobRecord,
     NotFound,
+    SubmissionRecord,
 )
 
 
@@ -93,3 +97,30 @@ def test_jobs(repo):
     repo.update_job(job.id, status="done", summary={"GREEN": 81})
     got = repo.get_job(job.id)
     assert got.status == "done" and got.summary == {"GREEN": 81}
+
+
+def test_analyst_inputs_are_versioned(repo):
+    ipo, _ = setup_ipo(repo)
+    assert repo.latest_inputs(ipo.id) is None
+    first = repo.add_inputs(AnalystInputsRecord(ipo_id=ipo.id, values={"rating": "CRISIL A+"}, created_by="m1"))
+    second = repo.add_inputs(AnalystInputsRecord(ipo_id=ipo.id, values={"rating": "CRISIL A"}, created_by="m1",
+                                                 reason="rating revised"))
+    assert (first.version, second.version, second.supersedes_id) == (1, 2, first.id)
+    latest = repo.latest_inputs(ipo.id)
+    assert latest.values == {"rating": "CRISIL A"} and latest.version == 2
+
+
+def test_submissions_and_one_decision_each(repo):
+    ipo, _ = setup_ipo(repo)
+    sub = repo.add_submission(SubmissionRecord(ipo_id=ipo.id, submitted_by="m1", snapshot={"fields": [["pat", "FY26"]]},
+                                               snapshot_sha256="a" * 64, preparers=("m1", "m2"), note="ready"))
+    assert repo.get_submission(sub.id).preparers == ("m1", "m2")
+    assert repo.latest_submission(ipo.id).id == sub.id and repo.decision_for(sub.id) is None
+    dec = repo.add_decision(DecisionRecord(submission_id=sub.id, ipo_id=ipo.id, maker_id="m1", checker_id="c1",
+                                           decision="approved"))
+    assert repo.decision_for(sub.id).checker_id == "c1" and dec.decision == "approved"
+    with pytest.raises(AlreadyDecided):
+        repo.add_decision(DecisionRecord(submission_id=sub.id, ipo_id=ipo.id, maker_id="m1", checker_id="c2",
+                                         decision="approved"))
+    with pytest.raises(NotFound):
+        repo.get_submission(uuid4())

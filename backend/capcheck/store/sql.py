@@ -3,7 +3,7 @@ evidence; job status is the only row it may update."""
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -15,15 +15,20 @@ from sqlalchemy.orm import Session
 from capcheck.db import models as m
 from capcheck.domain.records import ExtractedField, SourceRef
 from capcheck.store.repo import (
+    AlreadyDecided,
+    AnalystInputsRecord,
+    DecisionRecord,
     DocumentRecord,
     DuplicateDocument,
     IPORecord,
     JobRecord,
     NotFound,
+    SubmissionRecord,
     chain_versions,
 )
 
 FIELDS_LOCK_KEY = 0x0CA9F1E1  # serialises version numbering per database
+INPUTS_LOCK_KEY = 0x0CA91A9E
 
 
 def _field_row(f: ExtractedField) -> m.ExtractedField:
@@ -77,6 +82,24 @@ def _job(row: m.ExtractionJob) -> JobRecord:
     return JobRecord(ipo_id=row.ipo_id, document_id=row.document_id, requested_by=row.requested_by,
                      status=row.status, summary=row.summary, error=row.error, id=row.id,
                      created_at=row.created_at, finished_at=row.finished_at)
+
+
+def _inputs(row: m.AnalystInputs) -> AnalystInputsRecord:
+    return AnalystInputsRecord(ipo_id=row.ipo_id, values=dict(row.values), created_by=row.created_by,
+                               reason=row.reason, version=row.version, supersedes_id=row.supersedes_id, id=row.id,
+                               created_at=row.created_at)
+
+
+def _submission(row: m.Submission) -> SubmissionRecord:
+    return SubmissionRecord(ipo_id=row.ipo_id, submitted_by=row.submitted_by, snapshot=row.snapshot,
+                            snapshot_sha256=row.snapshot_sha256, preparers=tuple(row.preparers), note=row.note,
+                            id=row.id, created_at=row.created_at)
+
+
+def _decision(row: m.Approval) -> DecisionRecord:
+    return DecisionRecord(submission_id=row.entity_id, ipo_id=row.ipo_id, maker_id=row.maker_id,
+                          checker_id=row.checker_id, decision=row.decision, reason=row.reason, id=row.id,
+                          created_at=row.created_at)
 
 
 class SqlRepository:
@@ -176,3 +199,53 @@ class SqlRepository:
             if row is None:
                 raise NotFound(f"job {job_id} not found")
             return _job(row)
+
+    def add_inputs(self, rec: AnalystInputsRecord) -> AnalystInputsRecord:
+        with Session(self.engine) as s, s.begin():
+            s.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": INPUTS_LOCK_KEY})
+            prev = s.scalars(select(m.AnalystInputs).where(m.AnalystInputs.ipo_id == rec.ipo_id)
+                             .order_by(m.AnalystInputs.version.desc()).limit(1)).first()
+            rec = replace(rec, version=prev.version + 1 if prev else 1, supersedes_id=prev.id if prev else None)
+            s.add(m.AnalystInputs(**asdict(rec)))
+        return rec
+
+    def latest_inputs(self, ipo_id: UUID) -> AnalystInputsRecord | None:
+        with Session(self.engine) as s:
+            row = s.scalars(select(m.AnalystInputs).where(m.AnalystInputs.ipo_id == ipo_id)
+                            .order_by(m.AnalystInputs.version.desc()).limit(1)).first()
+            return _inputs(row) if row else None
+
+    def add_submission(self, sub: SubmissionRecord) -> SubmissionRecord:
+        self.get_ipo(sub.ipo_id)
+        with Session(self.engine) as s, s.begin():
+            s.add(m.Submission(**{**asdict(sub), "preparers": list(sub.preparers)}))
+        return sub
+
+    def get_submission(self, submission_id: UUID) -> SubmissionRecord:
+        with Session(self.engine) as s:
+            row = s.get(m.Submission, submission_id)
+            if row is None:
+                raise NotFound(f"submission {submission_id} not found")
+            return _submission(row)
+
+    def latest_submission(self, ipo_id: UUID) -> SubmissionRecord | None:
+        with Session(self.engine) as s:
+            row = s.scalars(select(m.Submission).where(m.Submission.ipo_id == ipo_id)
+                            .order_by(m.Submission.created_at.desc()).limit(1)).first()
+            return _submission(row) if row else None
+
+    def add_decision(self, dec: DecisionRecord) -> DecisionRecord:
+        try:
+            with Session(self.engine) as s, s.begin():
+                s.add(m.Approval(id=dec.id, ipo_id=dec.ipo_id, entity="submission", entity_id=dec.submission_id,
+                                 maker_id=dec.maker_id, checker_id=dec.checker_id, decision=dec.decision,
+                                 reason=dec.reason, created_at=dec.created_at))
+        except IntegrityError as exc:
+            raise AlreadyDecided(f"submission {dec.submission_id} already has a decision") from exc
+        return dec
+
+    def decision_for(self, submission_id: UUID) -> DecisionRecord | None:
+        with Session(self.engine) as s:
+            row = s.scalars(select(m.Approval).where(m.Approval.entity == "submission",
+                                                     m.Approval.entity_id == submission_id)).first()
+            return _decision(row) if row else None

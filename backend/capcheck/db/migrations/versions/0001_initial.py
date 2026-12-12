@@ -6,10 +6,16 @@ Revises:
 
 from alembic import op
 
-from capcheck.db.models import APPEND_ONLY_TABLES, Base
+from capcheck.db.models import Base
 
 revision = "0001"
 down_revision = None
+
+# Frozen: later migrations add their own tables, so this one never changes with the models.
+TABLES = ("ipos", "documents", "extracted_fields", "calculated_metrics", "compliance_tests", "conflict_decisions",
+          "ic_note_sections", "approvals", "extraction_jobs", "audit_events", "audit_checkpoints")
+APPEND_ONLY_TABLES = ("documents", "extracted_fields", "calculated_metrics", "compliance_tests",
+                      "conflict_decisions", "ic_note_sections", "approvals", "audit_events", "audit_checkpoints")
 
 BLOCK_FUNCTION = """
 CREATE OR REPLACE FUNCTION capcheck_block_mutation() RETURNS trigger AS $$
@@ -22,7 +28,7 @@ $$ LANGUAGE plpgsql;
 
 
 def upgrade() -> None:
-    Base.metadata.create_all(op.get_bind())
+    Base.metadata.create_all(op.get_bind(), tables=[Base.metadata.tables[n] for n in TABLES])
     op.execute(BLOCK_FUNCTION)
     for table in APPEND_ONLY_TABLES:
         # Row triggers stop UPDATE and DELETE; TRUNCATE needs its own statement trigger.
@@ -46,5 +52,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    Base.metadata.drop_all(op.get_bind())
+    Base.metadata.drop_all(op.get_bind(), tables=[Base.metadata.tables[n] for n in TABLES])
     op.execute("DROP FUNCTION IF EXISTS capcheck_block_mutation()")

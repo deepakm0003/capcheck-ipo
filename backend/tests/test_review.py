@@ -1,0 +1,157 @@
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+import pytest
+
+from capcheck.domain.records import Confidence, Criticality, ValidationStatus
+from capcheck.review import ReviewError, approval_state, decide, make_submission, open_items, review_field
+from capcheck.store.repo import AnalystInputsRecord
+from tests.helpers import new_ipo, sign_in
+from tests.test_working import fld, tonbo_like
+
+IPO = uuid4()
+
+
+def amber(field="offer_expenses", value="33"):
+    return fld(field, value, unit="INR", confidence=Confidence.AMBER).model_copy(update={
+        "ipo_id": IPO, "status": ValidationStatus.NEEDS_REVIEW, "checks_failed": ("agreement: single location only",)})
+
+
+# --- rules -----------------------------------------------------------------------------
+
+
+def test_accept_and_correct_add_versions_and_never_edit():
+    f = amber()
+    accepted = review_field(f, user="maker.1", action="accept", expected_version=1, value=None, reason=None)
+    assert accepted.id != f.id and accepted.value == f.value and accepted.created_by == "maker.1"
+    assert accepted.status is ValidationStatus.VERIFIED and "confirmed by maker.1" in accepted.checks_passed[-1]
+    assert f.created_by == "system"  # the original is untouched
+
+    fixed = review_field(f, user="maker.1", action="correct", expected_version=1, value=Decimal("35"),
+                         reason="page 7 prints 35 in the offer table")
+    assert fixed.value == Decimal("35") and fixed.status is ValidationStatus.CORRECTED and "was 33" in fixed.note
+
+    with pytest.raises(ReviewError, match="changed"):
+        review_field(f, user="maker.1", action="accept", expected_version=2, value=None, reason=None)
+    with pytest.raises(ReviewError, match="reason"):
+        review_field(f, user="maker.1", action="correct", expected_version=1, value=Decimal("35"), reason="typo")
+    blank = f.model_copy(update={"value": None})
+    with pytest.raises(ReviewError, match="no value to accept"):
+        review_field(blank, user="maker.1", action="accept", expected_version=1, value=None, reason=None)
+
+
+def test_submission_blocked_by_open_critical_fields_only():
+    green = [f.model_copy(update={"ipo_id": IPO}) for f in tonbo_like()]
+    with pytest.raises(ReviewError) as exc:
+        make_submission(IPO, [*green, amber()], None, "v1", "maker.1", None)
+    assert exc.value.details[0]["field"] == "offer_expenses"
+    minor = amber().model_copy(update={"criticality": Criticality.NON_CRITICAL})
+    sub = make_submission(IPO, [*green, minor], None, "v1", "maker.1", "ready")
+    assert sub.preparers == ("maker.1",) and len(sub.snapshot_sha256) == 64
+    assert open_items([*green, minor]) == [minor]  # still listed, but does not block
+
+
+def test_checker_rules():
+    fields = [f.model_copy(update={"ipo_id": IPO}) for f in tonbo_like()]
+    reviewed = review_field(amber(), user="maker.2", action="accept", expected_version=1, value=None, reason=None)
+    inputs = AnalystInputsRecord(ipo_id=IPO, values={"rating": "CRISIL A+"}, created_by="maker.3")
+    sub = make_submission(IPO, [*fields, reviewed], inputs, "v1", "maker.1", None)
+    assert sub.preparers == ("maker.1", "maker.2", "maker.3")
+
+    def go(**kw):
+        args = {"checker": "checker.1", "decision": "approved", "reason": None, **kw}
+        return decide(sub, sub, None, sub.snapshot_sha256, **args)
+
+    for preparer in sub.preparers:  # nobody who prepared any part may approve
+        with pytest.raises(ReviewError, match="another checker") as exc:
+            go(checker=preparer)
+        assert exc.value.status == 403
+    with pytest.raises(ReviewError, match="evidence changed"):
+        decide(sub, sub, None, "0" * 64, checker="checker.1", decision="approved", reason=None)
+    with pytest.raises(ReviewError, match="reason"):
+        go(decision="rejected")
+    dec = go()
+    with pytest.raises(ReviewError, match="already approved by checker.1"):
+        decide(sub, sub, dec, sub.snapshot_sha256, checker="checker.2", decision="approved", reason=None)
+
+    assert approval_state([*fields, reviewed], inputs, "v1", sub, dec).state == "approved"
+    changed = inputs.__class__(ipo_id=IPO, values={"rating": "CRISIL A"}, created_by="maker.3", version=2)
+    stale = approval_state([*fields, reviewed], changed, "v1", sub, dec)
+    assert stale.state == "stale" and stale.label.startswith("Draft")
+
+
+# --- through the API -------------------------------------------------------------------
+
+
+def seeded(env):
+    client, repo, audit, _ = env
+    ipo_id = new_ipo(client)
+    repo.add_fields([f.model_copy(update={"ipo_id": UUID(ipo_id)}) for f in tonbo_like()]
+                    + [amber().model_copy(update={"ipo_id": UUID(ipo_id)})], reason="test seed")
+    return client, repo, audit, ipo_id
+
+
+def test_maker_checker_flow(env):
+    client, repo, audit, ipo_id = seeded(env)
+    status = client.get(f"/api/ipos/{ipo_id}/approval").json()
+    assert status["state"] == "draft" and [i["field"] for i in status["open_items"]] == ["offer_expenses"]
+
+    blocked = client.post(f"/api/ipos/{ipo_id}/submissions", json={})
+    assert blocked.status_code == 409 and blocked.json()["detail"]["open_items"][0]["field"] == "offer_expenses"
+
+    url = f"/api/ipos/{ipo_id}/fields/offer_expenses/review"
+    r = client.post(url, json={"expected_version": 1, "action": "accept"})
+    assert r.status_code == 200 and r.json()["version"] == 2 and r.json()["created_by"] == "maker.1"
+    assert client.post(url, json={"expected_version": 1, "action": "accept"}).status_code == 409  # stale version
+    saved = client.put(f"/api/ipos/{ipo_id}/inputs",
+                       json={"values": {"rating": "CRISIL A+"}, "reason": "rating letter"})
+    assert saved.json()["version"] == 1
+
+    sub = client.post(f"/api/ipos/{ipo_id}/submissions", json={"note": "ready for review"}).json()
+    assert sub["preparers"] == ["maker.1"] and client.get(f"/api/ipos/{ipo_id}/approval").json()["state"] == "submitted"
+    decide_url = f"/api/submissions/{sub['id']}/decision"
+    assert client.post(decide_url, json={"decision": "approve"}).status_code == 403  # a maker cannot decide
+
+    sign_in(client, "checker.1")
+    assert client.post(url, json={"expected_version": 2, "action": "accept"}).status_code == 403  # checker can't edit
+    assert client.post(decide_url, json={"decision": "return"}).status_code == 422  # returning needs a reason
+    r = client.post(decide_url, json={"decision": "approve"})
+    assert r.status_code == 201 and r.json()["decision"] == "approved"
+    assert client.post(decide_url, json={"decision": "approve"}).status_code == 409
+    status = client.get(f"/api/ipos/{ipo_id}/approval").json()
+    assert status["state"] == "approved" and status["label"].startswith("Approved by checker.1")
+
+    xlsx = client.post(f"/api/ipos/{ipo_id}/exports/working.xlsx")
+    assert xlsx.headers["x-capcheck-approval"] == "approved"
+
+    # Any later change makes the approval stale; outputs then say draft.
+    sign_in(client, "maker.1")
+    client.put(f"/api/ipos/{ipo_id}/inputs", json={"values": {"rating": "CRISIL A"}, "reason": "rating revised"})
+    assert client.get(f"/api/ipos/{ipo_id}/approval").json()["state"] == "stale"
+    assert client.post(f"/api/ipos/{ipo_id}/exports/working.xlsx").headers["x-capcheck-approval"] == "stale"
+    actions = [e.action for e in audit.store.all()]
+    assert {"field_reviewed", "inputs_saved", "submitted_for_approval", "submission_approved"} <= set(actions)
+    assert client.get("/api/audit/verify").json()["ok"]
+
+
+def test_checker_who_reviewed_a_field_cannot_approve(env):
+    client, repo, _, ipo_id = seeded(env)
+    # maker.2 reviews the field, maker.1 submits; a checker named in neither may approve.
+    sign_in(client, "maker.2")
+    client.post(f"/api/ipos/{ipo_id}/fields/offer_expenses/review", json={"expected_version": 1, "action": "accept"})
+    sign_in(client, "maker.1")
+    sub = client.post(f"/api/ipos/{ipo_id}/submissions", json={}).json()
+    assert sub["preparers"] == ["maker.1", "maker.2"]
+
+
+def test_machine_reread_does_not_override_a_person(env):
+    from capcheck.pipeline.extraction import respect_reviews
+
+    client, repo, _, ipo_id = seeded(env)
+    client.post(f"/api/ipos/{ipo_id}/fields/offer_expenses/review",
+                json={"expected_version": 1, "action": "correct", "value": "35", "reason": "offer table on page 7"})
+    same = amber("offer_expenses", "35").model_copy(update={"ipo_id": UUID(ipo_id)})
+    other = amber("offer_expenses", "33").model_copy(update={"ipo_id": UUID(ipo_id)})
+    assert respect_reviews(repo, UUID(ipo_id), [same]) == []
+    [flagged] = respect_reviews(repo, UUID(ipo_id), [other])
+    assert flagged.confidence is Confidence.AMBER and "confirmed by maker.1" in flagged.checks_failed[-1]

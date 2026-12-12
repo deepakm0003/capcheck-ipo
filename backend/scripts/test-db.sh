@@ -4,11 +4,14 @@
 set -eu
 NAME=capcheck-testdb
 PW=$(python -c "import secrets;print(secrets.token_hex(16))")
+# On Windows (Git Bash) Docker needs a C:/ path and no MSYS path rewriting.
+INIT="$(cd "$(dirname "$0")/../.." && (pwd -W 2>/dev/null || pwd))/db/init"
+export MSYS_NO_PATHCONV=1
 docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -p 55432:5432 \
   -e POSTGRES_DB=capcheck -e POSTGRES_USER=capcheck_owner -e POSTGRES_PASSWORD="$PW" \
   -e CAPCHECK_APP_PASSWORD="$PW" \
-  -v "$(cd "$(dirname "$0")/../.." && pwd)/db/init:/docker-entrypoint-initdb.d:ro" \
+  -v "$INIT:/docker-entrypoint-initdb.d:ro" \
   postgres:16-alpine >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null' EXIT
 for _ in $(seq 1 60); do

@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from capcheck.config import AIMode, get_settings
-from capcheck.domain.records import ExtractedField, ValidationStatus
+from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus
 from capcheck.extract.basis import BasisStatement, find_basis_statement
 from capcheck.extract.candidates import extract_candidates, load_specs
 from capcheck.extract.verify import FieldResult, to_records, verify
@@ -23,6 +23,7 @@ from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import apply_label_check, run_label_check
 from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
 from capcheck.pdf.sections import SectionMap, locate_sections
+from capcheck.review import reviewed_by_person
 
 log = logging.getLogger(__name__)
 
@@ -86,6 +87,22 @@ def keep_stated_values(repo, ipo_id: UUID, records: list[ExtractedField]) -> lis
     ]
 
 
+def respect_reviews(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:
+    """A value a person reviewed is not replaced silently by a later machine reading. The same
+    value adds nothing; a different value is stored for review (AMBER), naming who confirmed what."""
+    latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
+    out = []
+    for r in records:
+        prev = latest.get((r.field, r.period))
+        if prev is None or not reviewed_by_person(prev):
+            out.append(r)
+        elif r.value != prev.value:
+            out.append(r.model_copy(update={
+                "confidence": Confidence.AMBER, "status": ValidationStatus.NEEDS_REVIEW,
+                "checks_failed": (*r.checks_failed, f"differs from {prev.value} confirmed by {prev.created_by}")}))
+    return out
+
+
 def _default_gateway(audit) -> Gateway | None:
     settings = get_settings()
     if not settings.ai_label_check or settings.ai_mode is AIMode.DETERMINISTIC_ONLY:
@@ -124,8 +141,8 @@ def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str],
         gw = _default_gateway(audit) if gateway is True else (gateway or None)
         analysis, ai = ai_label_check(gw, analysis, specs, ipo_id=doc.ipo_id, classification=doc.confidentiality,
                                       actor=job.requested_by)
-        records = keep_stated_values(repo, doc.ipo_id,
-                                     to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name))
+        records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
+        records = respect_reviews(repo, doc.ipo_id, keep_stated_values(repo, doc.ipo_id, records))
         repo.add_fields(records, reason=f"extraction job {job_id}")
         summary = {**analysis.summary(), "ai_label_check": ai}
         repo.update_job(job_id, status="done", summary=summary, finished_at=datetime.now(UTC))

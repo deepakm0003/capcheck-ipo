@@ -26,6 +26,10 @@ class NotFound(LookupError):
     pass
 
 
+class AlreadyDecided(ValueError):
+    pass
+
+
 @dataclass(frozen=True)
 class IPORecord:
     issuer_name: str
@@ -66,6 +70,49 @@ class JobRecord:
     finished_at: datetime | None = None
 
 
+@dataclass(frozen=True)
+class AnalystInputsRecord:
+    """Facts a person supplies that the offer documents do not state (rating, exposure book).
+    Versioned like fields: a change adds a version, the old one stays."""
+
+    ipo_id: UUID
+    values: dict[str, str]
+    created_by: str
+    reason: str | None = None
+    version: int = 1
+    supersedes_id: UUID | None = None
+    id: UUID = field(default_factory=uuid4)
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
+@dataclass(frozen=True)
+class SubmissionRecord:
+    """A maker's request for approval of one exact snapshot of the evidence."""
+
+    ipo_id: UUID
+    submitted_by: str
+    snapshot: dict[str, Any]
+    snapshot_sha256: str
+    preparers: tuple[str, ...]
+    note: str | None = None
+    id: UUID = field(default_factory=uuid4)
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
+@dataclass(frozen=True)
+class DecisionRecord:
+    """A checker's decision on a submission: approved, or rejected (returned) with a reason."""
+
+    submission_id: UUID
+    ipo_id: UUID
+    maker_id: str
+    checker_id: str
+    decision: str
+    reason: str | None = None
+    id: UUID = field(default_factory=uuid4)
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
 class Repository(Protocol):
     def create_ipo(self, ipo: IPORecord) -> IPORecord: ...
     def get_ipo(self, ipo_id: UUID) -> IPORecord: ...
@@ -79,6 +126,13 @@ class Repository(Protocol):
     def create_job(self, job: JobRecord) -> JobRecord: ...
     def update_job(self, job_id: UUID, **changes: Any) -> JobRecord: ...
     def get_job(self, job_id: UUID) -> JobRecord: ...
+    def add_inputs(self, rec: AnalystInputsRecord) -> AnalystInputsRecord: ...
+    def latest_inputs(self, ipo_id: UUID) -> AnalystInputsRecord | None: ...
+    def add_submission(self, sub: SubmissionRecord) -> SubmissionRecord: ...
+    def get_submission(self, submission_id: UUID) -> SubmissionRecord: ...
+    def latest_submission(self, ipo_id: UUID) -> SubmissionRecord | None: ...
+    def add_decision(self, dec: DecisionRecord) -> DecisionRecord: ...
+    def decision_for(self, submission_id: UUID) -> DecisionRecord | None: ...
 
 
 def chain_versions(new: list[ExtractedField], latest: dict[tuple[str, str | None], ExtractedField],
@@ -102,6 +156,9 @@ class InMemoryRepository:
         self.documents: dict[UUID, DocumentRecord] = {}
         self.fields: list[ExtractedField] = []
         self.jobs: dict[UUID, JobRecord] = {}
+        self.inputs: list[AnalystInputsRecord] = []
+        self.submissions: list[SubmissionRecord] = []
+        self.decisions: dict[UUID, DecisionRecord] = {}
 
     def create_ipo(self, ipo: IPORecord) -> IPORecord:
         self.ipos[ipo.id] = ipo
@@ -173,3 +230,39 @@ class InMemoryRepository:
             return self.jobs[job_id]
         except KeyError:
             raise NotFound(f"job {job_id} not found") from None
+
+    def add_inputs(self, rec: AnalystInputsRecord) -> AnalystInputsRecord:
+        with self._lock:
+            prev = self.latest_inputs(rec.ipo_id)
+            rec = replace(rec, version=prev.version + 1 if prev else 1, supersedes_id=prev.id if prev else None)
+            self.inputs.append(rec)
+        return rec
+
+    def latest_inputs(self, ipo_id: UUID) -> AnalystInputsRecord | None:
+        mine = [i for i in self.inputs if i.ipo_id == ipo_id]
+        return max(mine, key=lambda i: i.version) if mine else None
+
+    def add_submission(self, sub: SubmissionRecord) -> SubmissionRecord:
+        self.get_ipo(sub.ipo_id)
+        self.submissions.append(sub)
+        return sub
+
+    def get_submission(self, submission_id: UUID) -> SubmissionRecord:
+        for s in self.submissions:
+            if s.id == submission_id:
+                return s
+        raise NotFound(f"submission {submission_id} not found")
+
+    def latest_submission(self, ipo_id: UUID) -> SubmissionRecord | None:
+        mine = [s for s in self.submissions if s.ipo_id == ipo_id]
+        return mine[-1] if mine else None
+
+    def add_decision(self, dec: DecisionRecord) -> DecisionRecord:
+        with self._lock:
+            if dec.submission_id in self.decisions:
+                raise AlreadyDecided(f"submission {dec.submission_id} already has a decision")
+            self.decisions[dec.submission_id] = dec
+        return dec
+
+    def decision_for(self, submission_id: UUID) -> DecisionRecord | None:
+        return self.decisions.get(submission_id)

@@ -97,6 +97,33 @@ def test_maker_cannot_approve_own_work(engines, ipo_id):
                                              checker_id="analyst-1", decision="approved"))
 
 
+@pytest.mark.parametrize("table", ["submissions", "analyst_inputs"])
+def test_review_records_are_append_only(engines, ipo_id, table):
+    from capcheck.db.models import AnalystInputs, Submission
+
+    owner, app = engines
+    row = (dict(id=uuid.uuid4(), ipo_id=ipo_id, submitted_by="m1", snapshot={}, snapshot_sha256="a" * 64,
+                preparers=["m1"]) if table == "submissions"
+           else dict(id=uuid.uuid4(), ipo_id=ipo_id, version=1, values={"rating": "A"}, created_by="m1"))
+    with app.begin() as conn:
+        conn.execute(insert(Submission if table == "submissions" else AnalystInputs).values(**row))
+    for engine in (app, owner):
+        with pytest.raises(DBAPIError), engine.begin() as conn:
+            conn.execute(text(f"DELETE FROM {table} WHERE ipo_id = :i"), {"i": ipo_id})  # noqa: S608  # nosec B608
+
+
+def test_a_submission_is_decided_once(engines, ipo_id):
+    from capcheck.db.models import Approval
+
+    _, app = engines
+    sub = uuid.uuid4()
+    row = dict(ipo_id=ipo_id, entity="submission", entity_id=sub, maker_id="m1", decision="approved")
+    with app.begin() as conn:
+        conn.execute(insert(Approval).values(id=uuid.uuid4(), checker_id="c1", **row))
+    with pytest.raises(IntegrityError), app.begin() as conn:
+        conn.execute(insert(Approval).values(id=uuid.uuid4(), checker_id="c2", **row))
+
+
 def test_postgres_audit_chain_round_trip(engines):
     from capcheck.audit.chain import AuditLog, verify_chain
     from capcheck.db.audit_store import PostgresAuditStore

@@ -58,6 +58,8 @@ APPEND_ONLY_TABLES = (
     "approvals",
     "audit_events",
     "audit_checkpoints",
+    "analyst_inputs",
+    "submissions",
 )
 
 
@@ -223,6 +225,38 @@ class Approval(Base):
         CheckConstraint("decision IN ('approved', 'rejected')", name="decision"),
         CheckConstraint("decision = 'approved' OR reason IS NOT NULL", name="reject_reason"),
     )
+
+
+class AnalystInputs(Base):
+    """Facts a person supplies that the documents do not state. Versioned, append-only."""
+
+    __tablename__ = "analyst_inputs"
+
+    id: Mapped[uuid.UUID] = _pk()
+    ipo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ipos.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    supersedes_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("analyst_inputs.id"))
+    values: Mapped[dict] = mapped_column(JSONB)  # exact decimals as strings
+    created_by: Mapped[str] = mapped_column(String(100))
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("ipo_id", "version", name="uq_analyst_inputs_version"),)
+
+
+class Submission(Base):
+    """A maker's request for approval of one hashed snapshot of fields and inputs."""
+
+    __tablename__ = "submissions"
+
+    id: Mapped[uuid.UUID] = _pk()
+    ipo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ipos.id"), index=True)
+    submitted_by: Mapped[str] = mapped_column(String(100))
+    snapshot: Mapped[dict] = mapped_column(JSONB)
+    snapshot_sha256: Mapped[str] = mapped_column(String(64))
+    preparers: Mapped[list] = mapped_column(JSONB)
+    note: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
 
 
 class ExtractionJob(Base):
