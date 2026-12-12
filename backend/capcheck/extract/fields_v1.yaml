@@ -1,0 +1,211 @@
+# Field specifications for the rules extractor (version 1).
+#
+# kind: table  - value read from a labelled row of a financial or KPI table, per period
+# kind: text   - value captured by a pattern in running text (cover page, The Offer)
+#
+# sections: RHP chapters to search, in order of authority. A field confirmed in two or more
+# independent places can be GREEN; a value found in one place only is AMBER.
+# unit: money | percent | rupee | count | multiple
+# The LLM never adds fields or values here; it only chooses among candidates these produce.
+
+version: fields_v1
+
+fields:
+  # --- Restated consolidated profit and loss (INR million in the Tonbo RHP) -------------
+  - id: revenue_from_operations
+    kind: table
+    label: 'revenue from operations'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS, BASIS FOR OFFER PRICE]
+
+  - id: other_income
+    kind: table
+    label: 'other income'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: total_income
+    kind: table
+    label: 'total income'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: total_expenses
+    kind: table
+    label: 'total expenses'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: finance_costs
+    kind: table
+    label: 'finance costs?'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: depreciation_amortisation
+    kind: table
+    label: 'depreciation and amorti[sz]ation(?: expenses?)?'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: profit_before_exceptional_items_and_tax
+    kind: table
+    label: 'profit ?/ ?\(loss\) before exceptional and extraordinary items(?: and tax)?'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: profit_before_tax
+    kind: table
+    label: 'restated profit ?(?:/ ?\(loss\) )?before tax'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: pat
+    kind: table
+    label: 'restated profit ?(?:/ ?\(loss\) )?for the (?:year|period)(?: ?/ ?(?:year|period))?(?:, net of tax)?|pat'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS, BASIS FOR OFFER PRICE]
+
+  - id: eps_basic
+    kind: table
+    label: 'basic(?: earnings per share| eps).*'
+    unit: rupee
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: eps_diluted
+    kind: table
+    label: 'diluted(?: earnings per share| eps).*'
+    unit: rupee
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  # --- Restated consolidated balance sheet ---------------------------------------------
+  - id: total_assets
+    kind: table
+    label: 'total assets'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: total_equity
+    kind: table
+    label: 'total equity'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: equity_share_capital
+    kind: table
+    label: '-?equity share capital'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: long_term_borrowings
+    kind: table
+    label: '-?(?:long term |non-current )borrowings'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: short_term_borrowings
+    kind: table
+    label: '-?(?:short term |current )borrowings'
+    unit: money
+    criticality: critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: cash_and_bank_balances
+    kind: table
+    label: '-?cash and (?:bank balances|cash equivalents)'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  # --- Company-reported KPIs (definitions may differ from CapCheck's own) ---------------
+  - id: ebitda_reported
+    kind: table
+    label: 'ebitda'
+    unit: money
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: pat_margin_reported
+    kind: table
+    label: 'pat margin'
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "The RHP defines PAT margin on total income; CapCheck computes it on revenue."
+
+  - id: roe_reported
+    kind: table
+    label: 'roe ?%?'
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: order_book
+    kind: table
+    label: 'confirmed order book'
+    unit: money
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  # --- Offer terms ----------------------------------------------------------------------
+  - id: offer_for_sale_shares
+    kind: text
+    pattern: 'Offer for Sale(?:\s*\(\d\))?\s+(?:of\s+)?(?:Not\s+applicable\s+)?(?:Up\s+to\s+)?(?P<value>\d[\d,]{4,})\s+Equity\s+Shares'
+    unit: count
+    criticality: critical
+    sections: [THE OFFER, CAPITAL STRUCTURE]
+    cover: true
+
+  - id: employee_reservation_shares
+    kind: text
+    pattern: 'Employee Reservation Portion(?:\s*\(\d\))?\s+(?:of\s+)?up\s+to\s+(?P<value>\d[\d,]*)\s+Equity\s+Shares'
+    unit: count
+    criticality: non_critical
+    sections: [THE OFFER, CAPITAL STRUCTURE, OFFER STRUCTURE]
+
+  - id: post_offer_shares
+    kind: text
+    pattern: 'Equity Shares outstanding prior to and after the Offer.{0,120}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+    unit: count
+    criticality: critical
+    sections: [THE OFFER]
+
+  - id: issued_capital_shares
+    kind: text
+    pattern: 'ISSUED, SUBSCRIBED AND PAID-UP SHARE CAPITAL BEFORE THE OFFER.{0,60}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+    unit: count
+    criticality: critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: face_value
+    kind: text
+    pattern: 'face value of (?:the Equity Shares? is )?₹\s?(?P<value>\d+(?:\.\d+)?) each'
+    unit: rupee
+    criticality: critical
+    sections: [THE OFFER, BASIS FOR OFFER PRICE]
+    cover: true
+
+  - id: price_band_upper
+    kind: text
+    pattern: 'Offer Price is (?P<value>\[●\]|\d[\d,.]*) times the face value'
+    unit: multiple
+    criticality: critical
+    sections: [BASIS FOR OFFER PRICE]
+    cover: true
+    primary_source: "price band advertisement / RHP addendum"
+    note: "The RHP is filed before pricing; the band is announced separately."

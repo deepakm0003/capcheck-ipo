@@ -1,0 +1,203 @@
+"""Rules extractor: finds every candidate value for each field, with its exact location.
+
+A candidate is a value as printed on a page plus everything needed to check it: page,
+bounding box, the printed token, the row or sentence it came from, the section, the period
+and the unit. The extractor never picks a winner; verification (and, optionally, the LLM
+choosing between candidate IDs) does that downstream.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from capcheck.domain.numbers import NumberParseError, Unit, parse_number
+from capcheck.pdf.model import BBox, Page
+from capcheck.pdf.sections import SectionMap
+from capcheck.pdf.tables import PLACEHOLDER, Row, Table, read_table
+
+_UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple"}
+_LABEL_NOISE = [
+    re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|\(?[ivx]+\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "(ii)", "A)"
+    re.compile(r"\(\d{1,2}\)"),  # footnote markers: "PAT(7)"
+    re.compile(r"\s+(?:₹\s*million|₹\s*crore|₹\s*lakh|%|times|no of days)\s*$", re.I),  # unit column
+    re.compile(r"\s+\d{1,2}\s*$"),  # trailing note number column
+]
+
+
+@dataclass(frozen=True)
+class FieldSpec:
+    id: str
+    kind: str  # table | text
+    unit: str
+    criticality: str
+    sections: tuple[str, ...]
+    label: re.Pattern[str] | None = None
+    pattern: re.Pattern[str] | None = None
+    cover: bool = False
+    primary_source: str | None = None
+    note: str | None = None
+
+
+@dataclass(frozen=True)
+class Candidate:
+    id: str  # stable short ID; the LLM may only answer with one of these
+    field: str
+    period: str | None
+    value: Decimal | None  # None = printed as nil / dash, or not disclosed (see placeholder)
+    placeholder: bool  # printed as [●]: not disclosed in this document
+    unit: Unit | None
+    printed: str  # the value exactly as printed
+    page: int
+    bbox: BBox
+    quote: str  # the whole row or sentence the token sits in
+    section: str
+    label: str
+
+
+def load_specs(path: str | Path | None = None) -> tuple[str, list[FieldSpec]]:
+    if path is None:
+        text = resources.files("capcheck.extract").joinpath("fields_v1.yaml").read_text("utf-8")
+    else:
+        text = Path(path).read_text("utf-8")
+    raw = yaml.safe_load(text)
+    specs = []
+    for f in raw["fields"]:
+        if f["unit"] not in _UNIT_KINDS:
+            raise ValueError(f"{f['id']}: unknown unit kind {f['unit']!r}")
+        specs.append(FieldSpec(
+            id=f["id"], kind=f["kind"], unit=f["unit"], criticality=f["criticality"],
+            sections=tuple(f.get("sections", ())),
+            label=re.compile(rf"^(?:{f['label']})$", re.I) if f.get("label") else None,
+            pattern=re.compile(f["pattern"], re.I | re.S) if f.get("pattern") else None,
+            cover=bool(f.get("cover")), primary_source=f.get("primary_source"), note=f.get("note"),
+        ))
+    return raw["version"], specs
+
+
+def clean_label(label: str) -> str:
+    text = label.strip()
+    for pattern in _LABEL_NOISE:
+        text = pattern.sub(" ", text).strip()
+    return re.sub(r"\s+", " ", text).strip(" :-")
+
+
+def _candidate_id(field: str, page: int, bbox: BBox, period: str | None) -> str:
+    raw = f"{field}|{page}|{period}|{bbox[0]:.1f},{bbox[1]:.1f}"
+    return "c_" + hashlib.sha256(raw.encode()).hexdigest()[:10]
+
+
+def _unit_for(spec: FieldSpec, table: Table, row: Row) -> Unit | None:
+    if spec.unit == "percent":
+        return Unit.PERCENT
+    if spec.unit == "multiple":
+        return Unit.MULTIPLE
+    if spec.unit == "count":
+        return Unit.COUNT
+    if spec.unit == "rupee":
+        return Unit.RUPEE
+    return row.unit if row.unit not in (None, Unit.PERCENT, Unit.MULTIPLE, Unit.RUPEE) else table.unit
+
+
+def _table_candidates(spec: FieldSpec, table: Table, section: str) -> list[Candidate]:
+    out = []
+    for row in table.rows:
+        if not spec.label or not spec.label.match(clean_label(row.label)):
+            continue
+        for cell in row.cells:
+            period = table.columns[cell.column].period
+            if period is None:
+                continue  # unlabelled column (e.g. a note-number column): never assign a period
+            value = cell.value if isinstance(cell.value, Decimal) else None
+            out.append(Candidate(
+                id=_candidate_id(spec.id, table.page, cell.bbox, period), field=spec.id, period=period,
+                value=value, placeholder=cell.value == PLACEHOLDER, unit=_unit_for(spec, table, row),
+                printed=cell.text, page=table.page, bbox=cell.bbox, quote=row.text[:500], section=section,
+                label=row.label,
+            ))
+        if out:
+            break  # first matching row in a table is the statement line; later ones are breakdowns
+    return out
+
+
+def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidate]:
+    assert spec.pattern is not None
+    out = []
+    joined = " ".join(page.lines)
+    for m in spec.pattern.finditer(joined):
+        token = m.group("value")
+        try:
+            value = None if token == PLACEHOLDER else parse_number(token)
+        except NumberParseError:
+            continue
+        # Locate the printed token on the page for the citation box (first match after the label).
+        label_start = joined[: m.start()].count(" ")
+        word = next((w for w in page.words[label_start:] if w.text.strip(",.;") == token), None)
+        word = word or next((w for w in page.words if w.text.strip(",.;") == token), None)
+        if word is None:
+            continue  # cannot point to it on the page: not a usable candidate
+        unit = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE,
+                "percent": Unit.PERCENT}.get(spec.unit)
+        quote = joined[max(0, m.start() - 40): m.end() + 40].strip()
+        out.append(Candidate(
+            id=_candidate_id(spec.id, page.number, word.bbox, None), field=spec.id, period=None, value=value,
+            placeholder=token == PLACEHOLDER, unit=unit, printed=token, page=page.number, bbox=word.bbox,
+            quote=quote, section=section, label=m.group(0)[:120],
+        ))
+    return out
+
+
+def extract_candidates(pages: Sequence[Page], sections: SectionMap,
+                       specs: Sequence[FieldSpec]) -> dict[str, list[Candidate]]:
+    by_number = {p.number: p for p in pages}
+    tables: dict[int, Table | None] = {}
+
+    def table_on(n: int) -> Table | None:
+        if n not in tables:
+            tables[n] = read_table(by_number[n]) if n in by_number else None
+        return tables[n]
+
+    result: dict[str, list[Candidate]] = {}
+    for spec in specs:
+        found: list[Candidate] = []
+        if spec.cover and 1 in by_number and spec.kind == "text":
+            found += _text_candidates(spec, by_number[1], "COVER PAGE")
+        for name in spec.sections:
+            section = sections.find(name)
+            if section is None:
+                continue
+            for n in range(section.start, section.end + 1):
+                if spec.kind == "table":
+                    table = table_on(n)
+                    hits = _table_candidates(spec, table, section.title) if table else []
+                    if hits:
+                        found += hits
+                        break  # first table in a section carrying this line is the primary one
+                elif n in by_number:
+                    found += _text_candidates(spec, by_number[n], section.title)
+        result[spec.id] = _dedupe(found)
+    return result
+
+
+def _dedupe(cands: list[Candidate]) -> list[Candidate]:
+    seen: set[str] = set()
+    out = []
+    for c in cands:
+        if c.id not in seen:
+            seen.add(c.id)
+            out.append(c)
+    return out
+
+
+def describe(c: Candidate) -> dict[str, Any]:
+    return {"id": c.id, "period": c.period, "value": None if c.value is None else str(c.value),
+            "placeholder": c.placeholder, "unit": c.unit.value if c.unit else None, "printed": c.printed,
+            "page": c.page, "section": c.section, "quote": c.quote}

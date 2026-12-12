@@ -1,0 +1,99 @@
+import os
+from decimal import Decimal
+
+import pytest
+
+from capcheck.domain.numbers import Unit
+from capcheck.extract.candidates import clean_label, extract_candidates, load_specs
+from capcheck.pdf.model import Page, Word
+from capcheck.pdf.sections import Section, SectionMap
+from tests.test_tables import HEADER, layout
+
+RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
+VERSION, SPECS = load_specs()
+SPEC = {s.id: s for s in SPECS}
+
+
+def section(title: str, start: int, end: int) -> Section:
+    from capcheck.pdf.text import heading_key
+
+    return Section(title, heading_key(title), 2, start, start, end, True)
+
+
+def text_page(index: int, lines: list[str]) -> Page:
+    words = []
+    for n, line in enumerate(lines):
+        x = 72.0
+        for token in line.split():
+            words.append(Word(token, (x, 100 + 14 * n, x + 6 * len(token), 110 + 14 * n), n))
+            x += 6 * len(token) + 4
+    return Page(index=index, width=595, height=842, words=words)
+
+
+@pytest.mark.parametrize(
+    ("raw", "clean"),
+    [("7 PAT(7) ₹ million", "PAT"), ("1 Revenue from Operations(1) ₹ million", "Revenue from Operations"),
+     ("-Short Term Borrowings", "Short Term Borrowings"), ("Revenue from Operations 28", "Revenue from Operations"),
+     ("10 ROE %(10) %", "ROE %")],
+)
+def test_clean_label(raw, clean):
+    assert clean_label(raw) == clean
+
+
+def test_table_and_text_candidates_carry_location():
+    pnl = layout([*HEADER,
+                  (130, [("Revenue", 80), ("from", 105), ("Operations", 160), ("360.08", 392), ("3,626.48", 450),
+                         ("4,690.80", 500), ("4,281.89", 550)]),
+                  (145, [("Other", 80), ("Income", 120), ("13.16", 392), ("72.91", 450), ("53.10", 500),
+                         ("37.07", 550)]),
+                  (160, [("Total", 80), ("Income", 120), ("373.24", 392), ("3,699.39", 450), ("4,743.90", 500),
+                         ("4,318.96", 550)])])
+    pnl = Page(index=1, width=pnl.width, height=pnl.height, words=pnl.words)
+    offer = text_page(2, ["Offer for Sale (2) Up to 12,174,046 Equity Shares of face value of ₹2 each",
+                          "The Offer Price is [●] times the face value at the higher end"])
+    smap = SectionMap([section("SUMMARY FINANCIAL INFORMATION", 2, 2), section("THE OFFER", 3, 3),
+                       section("BASIS FOR OFFER PRICE", 3, 3)], 1, 0)
+    found = extract_candidates([text_page(0, ["cover"]), pnl, offer], smap,
+                               [SPEC["revenue_from_operations"], SPEC["offer_for_sale_shares"],
+                                SPEC["price_band_upper"]])
+
+    revenue = {c.period: c for c in found["revenue_from_operations"]}
+    assert revenue["FY26"].value == Decimal("3626.48") and revenue["FY26"].unit is Unit.MILLION
+    assert revenue["FY26"].printed == "3,626.48" and revenue["FY26"].page == 2
+    assert "Revenue from Operations" in revenue["FY26"].quote
+
+    ofs = found["offer_for_sale_shares"][0]
+    assert ofs.value == Decimal("12174046") and ofs.unit is Unit.COUNT and ofs.page == 3
+    assert ofs.bbox[0] > 72  # points at the number, not the start of the line
+
+    price = found["price_band_upper"][0]
+    assert price.placeholder and price.value is None  # not disclosed in the RHP, never guessed
+
+
+def test_candidate_ids_are_stable_and_unique():
+    page = text_page(0, ["Offer for Sale of 12,174,046 Equity Shares"])
+    smap = SectionMap([section("THE OFFER", 1, 1)], 1, 0)
+    a = extract_candidates([page], smap, [SPEC["offer_for_sale_shares"]])
+    b = extract_candidates([page], smap, [SPEC["offer_for_sale_shares"]])
+    assert [c.id for c in a["offer_for_sale_shares"]] == [c.id for c in b["offer_for_sale_shares"]]
+
+
+@pytest.mark.skipif(not os.path.exists(RHP_PATH), reason="Tonbo RHP not downloaded")
+def test_real_rhp_candidates():
+    from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
+    from capcheck.pdf.sections import locate_sections
+
+    with PyMuPDFBackend(RHP_PATH) as backend:
+        pages = [backend.read_page(i) for i in range(backend.page_count())]
+    found = extract_candidates(pages, locate_sections(pages), SPECS)
+
+    def values(field, period=None):
+        return {(c.page, c.value) for c in found[field] if c.period == period}
+
+    assert values("revenue_from_operations", "FY26") == {(94, Decimal("3626.48")), (334, Decimal("3626.48")),
+                                                       (149, Decimal("3626.48"))}
+    assert values("pat", "Jun-2026") == {(94, Decimal("-177.37")), (334, Decimal("-177.37")),
+                                         (149, Decimal("-177.37"))}
+    assert values("offer_for_sale_shares") == {(89, Decimal("12174046")), (111, Decimal("12174046"))}
+    assert values("post_offer_shares") == {(89, Decimal("57282100"))}
+    assert all(c.placeholder for c in found["price_band_upper"])

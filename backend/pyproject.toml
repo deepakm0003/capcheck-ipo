@@ -43,7 +43,7 @@ build-backend = "setuptools.build_meta"
 include = ["capcheck*"]
 
 [tool.setuptools.package-data]
-capcheck = ["policy/rules/*.yaml"]
+capcheck = ["policy/rules/*.yaml", "extract/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
