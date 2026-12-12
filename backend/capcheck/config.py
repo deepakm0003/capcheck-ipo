@@ -49,11 +49,28 @@ class Settings(BaseSettings):
     llm_timeout_s: float = 60.0
     ai_label_check: bool = True  # second reader: AI checks that each matched row label means the field
 
-    jwt_secret: SecretStr = SecretStr("change-me-in-env")
+    # Signs session cookies. Outside dev and test it must be set to a long random value.
+    session_secret: SecretStr = SecretStr("dev-only-session-secret")  # see DEFAULT_SESSION_SECRET
+    session_ttl_minutes: int = 480
+    cookie_secure: bool = True  # False only for plain-http local runs
+    users_file: str = "data/users.json"  # outside the repository; see python -m capcheck.auth
     audit_signing_key_path: str | None = None
 
     max_upload_mb: int = 60
     max_pdf_pages: int = 800
+
+
+DEV_ENVS = {"dev", "test"}
+DEFAULT_SESSION_SECRET = "dev-only-session-secret"  # noqa: S105  # nosec B105 - refused outside dev
+
+
+def check_settings(s: Settings) -> None:
+    """Refuse to start a non-development deployment with the default session secret."""
+    secret = s.session_secret.get_secret_value()
+    if s.env not in DEV_ENVS and (secret == DEFAULT_SESSION_SECRET or len(secret) < 32):
+        raise RuntimeError("set CAPCHECK_SESSION_SECRET to a random value of at least 32 characters")
+    if s.env not in DEV_ENVS and not s.cookie_secure:
+        raise RuntimeError("session cookies must be Secure outside development")
 
 
 @lru_cache

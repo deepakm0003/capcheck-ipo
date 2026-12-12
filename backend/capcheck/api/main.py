@@ -2,14 +2,16 @@
 
 Routes: health and AI mode; IPOs; document upload (file registry); extraction jobs;
 extracted fields with their evidence and version history; policy evaluation; audit check.
-Authentication and roles are added with the review UI; until then the actor is recorded
-from the X-CapCheck-User header and defaults to "analyst".
+Every /api route except sign-in and the AI-mode badge needs a session; writes are limited by
+role (maker, checker, admin; see capcheck.auth). State-changing requests must carry
+X-Requested-With: capcheck, which a cross-site form or image cannot send.
 """
 
 from __future__ import annotations
 
 import hashlib
 import re
+from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -17,13 +19,14 @@ from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from capcheck import __version__
 from capcheck.audit.chain import AuditLog, verify_chain
-from capcheck.config import get_settings
+from capcheck.auth import NAME_RE, LoginThrottle, Role, User, UserDirectory, issue_token, read_token
+from capcheck.config import check_settings, get_settings
 from capcheck.domain.records import CalculatedMetric, ComplianceTest, Confidence, ExtractedField
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
@@ -36,10 +39,18 @@ from capcheck.policy.engine import evaluate, load_policy
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store
 from capcheck.store.repo import DocumentRecord, DuplicateDocument, IPORecord, JobRecord, NotFound, Repository
 
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    check_settings(get_settings())
+    yield
+
+
 app = FastAPI(
     title="CapCheck IPO",
     version=__version__,
     description="Evidence-grounded decision support for IPO notes. AI reads, code calculates, a person decides.",
+    lifespan=lifespan,
 )
 
 RepoDep = Annotated[Repository, Depends(get_repo)]
@@ -48,14 +59,57 @@ AuditDep = Annotated[AuditLog, Depends(get_audit_log)]
 ScannerDep = Annotated[VirusScanner, Depends(get_scanner)]
 
 
-def current_user(x_capcheck_user: Annotated[str | None, Header()] = None) -> str:
-    user = (x_capcheck_user or "analyst").strip()
-    if len(user) > 64 or not user.replace("-", "").replace("_", "").replace(".", "").isalnum():
-        raise HTTPException(status_code=400, detail="invalid user identifier")
+SESSION_COOKIE = "capcheck_session"
+CSRF_HEADER, CSRF_VALUE = "x-requested-with", "capcheck"
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+login_throttle = LoginThrottle()
+
+
+@app.middleware("http")
+async def csrf_guard(request: Request, call_next):
+    if (request.method not in SAFE_METHODS and request.url.path.startswith("/api/")
+            and request.headers.get(CSRF_HEADER) != CSRF_VALUE):
+        return JSONResponse(status_code=403, content={"detail": "missing X-Requested-With: capcheck header"})
+    return await call_next(request)
+
+
+def get_users() -> UserDirectory:
+    return UserDirectory(get_settings().users_file)
+
+
+UsersDep = Annotated[UserDirectory, Depends(get_users)]
+
+
+def _secret() -> bytes:
+    return get_settings().session_secret.get_secret_value().encode("utf-8")
+
+
+def current_user(request: Request, users: UsersDep) -> User:
+    token = request.cookies.get(SESSION_COOKIE)
+    claims = read_token(token, _secret()) if token else None
+    if claims is None:
+        raise HTTPException(status_code=401, detail="sign in first")
+    user = users.get(claims[0])
+    if user is None or user.role.value != claims[1]:
+        raise HTTPException(status_code=401, detail="your session is no longer valid; sign in again")
     return user
 
 
-UserDep = Annotated[str, Depends(current_user)]
+def require(*roles: Role):
+    allowed = ", ".join(r.value for r in roles)
+
+    def dependency(user: Annotated[User, Depends(current_user)]) -> User:
+        if user.role not in roles:
+            raise HTTPException(status_code=403, detail=f"a {user.role.value} cannot do this; needs: {allowed}")
+        return user
+
+    return dependency
+
+
+UserDep = Annotated[User, Depends(current_user)]
+MakerDep = Annotated[User, Depends(require(Role.MAKER))]
+CheckerDep = Annotated[User, Depends(require(Role.CHECKER))]
+PreparerOrCheckerDep = Annotated[User, Depends(require(Role.MAKER, Role.CHECKER))]
 
 
 @app.exception_handler(NotFound)
@@ -77,6 +131,56 @@ def ai_mode() -> dict[str, Any]:
             "local_model": s.ollama_model if s.ollama_url else None, "label_check": s.ai_label_check,
             "max_tokens_per_ipo": s.llm_max_tokens_per_ipo,
             "rule": "public documents may use the remote model; internal and confidential stay local"}
+
+
+# --- Sign-in ---------------------------------------------------------------------------------
+
+
+class LoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class MeOut(BaseModel):
+    name: str
+    role: str
+
+
+@app.post("/api/auth/login", response_model=MeOut)
+def login(body: LoginIn, response: Response, users: UsersDep, audit: AuditDep) -> MeOut:
+    name = body.username.strip().lower()
+    actor = name if NAME_RE.match(name) else "unknown"
+    if login_throttle.locked(name):
+        audit.record(actor=actor, role="none", action="login_locked", entity="user", entity_id=actor)
+        raise HTTPException(status_code=429, detail="too many failed sign-ins; try again in 15 minutes")
+    user = users.authenticate(name, body.password)
+    if user is None:
+        login_throttle.failed(name)
+        audit.record(actor=actor, role="none", action="login_failed", entity="user", entity_id=actor)
+        raise HTTPException(status_code=401, detail="wrong user name or password")
+    login_throttle.succeeded(name)
+    s = get_settings()
+    response.set_cookie(SESSION_COOKIE, issue_token(user, _secret(), s.session_ttl_minutes * 60),
+                        max_age=s.session_ttl_minutes * 60, httponly=True, secure=s.cookie_secure,
+                        samesite="strict", path="/")
+    audit.record(actor=user.name, role=user.role.value, action="login", entity="user", entity_id=user.name)
+    return MeOut(name=user.name, role=user.role.value)
+
+
+@app.post("/api/auth/logout", status_code=204)
+def logout(response: Response, user: UserDep, audit: AuditDep) -> Response:
+    audit.record(actor=user.name, role=user.role.value, action="logout", entity="user", entity_id=user.name)
+    out = Response(status_code=204)
+    out.delete_cookie(SESSION_COOKIE, path="/", secure=get_settings().cookie_secure, httponly=True,
+                      samesite="strict")
+    return out
+
+
+@app.get("/api/auth/me", response_model=MeOut)
+def me(user: UserDep) -> MeOut:
+    return MeOut(name=user.name, role=user.role.value)
 
 
 # --- IPOs ------------------------------------------------------------------------------
@@ -106,20 +210,20 @@ def _ipo_out(i: IPORecord) -> IPOOut:
 
 
 @app.post("/api/ipos", response_model=IPOOut, status_code=201)
-def create_ipo(body: IPOIn, repo: RepoDep, audit: AuditDep, user: UserDep) -> IPOOut:
-    ipo = repo.create_ipo(IPORecord(issuer_name=body.issuer_name.strip(), board=body.board.value, created_by=user))
-    audit.record(actor=user, role="analyst", action="ipo_created", entity="ipo", entity_id=str(ipo.id),
+def create_ipo(body: IPOIn, repo: RepoDep, audit: AuditDep, user: MakerDep) -> IPOOut:
+    ipo = repo.create_ipo(IPORecord(issuer_name=body.issuer_name.strip(), board=body.board.value, created_by=user.name))
+    audit.record(actor=user.name, role=user.role.value, action="ipo_created", entity="ipo", entity_id=str(ipo.id),
                  after={"issuer_name": ipo.issuer_name, "board": ipo.board})
     return _ipo_out(ipo)
 
 
 @app.get("/api/ipos", response_model=list[IPOOut])
-def list_ipos(repo: RepoDep) -> list[IPOOut]:
+def list_ipos(repo: RepoDep, _user: UserDep) -> list[IPOOut]:
     return [_ipo_out(i) for i in repo.list_ipos()]
 
 
 @app.get("/api/ipos/{ipo_id}", response_model=IPOOut)
-def get_ipo(ipo_id: UUID, repo: RepoDep) -> IPOOut:
+def get_ipo(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> IPOOut:
     return _ipo_out(repo.get_ipo(ipo_id))
 
 
@@ -177,7 +281,7 @@ async def upload_document(
     file: Annotated[UploadFile, File()],
     doc_type: Annotated[DocType, Form()],
     confidentiality: Annotated[Confidentiality, Form()],
-    repo: RepoDep, store: StoreDep, audit: AuditDep, scanner: ScannerDep, user: UserDep,
+    repo: RepoDep, store: StoreDep, audit: AuditDep, scanner: ScannerDep, user: MakerDep,
 ) -> DocumentOut:
     repo.get_ipo(ipo_id)
     s = get_settings()
@@ -186,15 +290,15 @@ async def upload_document(
     try:
         checked = check_pdf(data, max_bytes=max_bytes, max_pages=s.max_pdf_pages, scanner=scanner)
     except UploadRejected as exc:
-        audit.record(actor=user, role="analyst", action="upload_rejected", entity="ipo", entity_id=str(ipo_id),
-                     after={"reason": str(exc), "file_name": _safe_name(file.filename)})
+        audit.record(actor=user.name, role=user.role.value, action="upload_rejected", entity="ipo",
+                     entity_id=str(ipo_id), after={"reason": str(exc), "file_name": _safe_name(file.filename)})
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     original_key, sanitised_key = document_keys(checked.sha256)
     doc = DocumentRecord(ipo_id=ipo_id, file_name=_safe_name(file.filename), doc_type=doc_type.value,
                          confidentiality=confidentiality.value, sha256=checked.sha256, size_bytes=checked.size_bytes,
                          page_count=checked.page_count, original_key=original_key, sanitised_key=sanitised_key,
-                         uploaded_by=user)
+                         uploaded_by=user.name)
     store.put(original_key, data)
     store.put(sanitised_key, checked.sanitised_pdf)
     try:
@@ -203,13 +307,13 @@ async def upload_document(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     out = _doc_out(doc, active_content_removed=list(checked.active_content), warnings=list(checked.warnings))
-    audit.record(actor=user, role="analyst", action="document_uploaded", entity="document", entity_id=str(doc.id),
-                 after=out.model_dump(mode="json"))
+    audit.record(actor=user.name, role=user.role.value, action="document_uploaded", entity="document",
+                 entity_id=str(doc.id), after=out.model_dump(mode="json"))
     return out
 
 
 @app.get("/api/ipos/{ipo_id}/documents", response_model=list[DocumentOut])
-def list_documents(ipo_id: UUID, repo: RepoDep) -> list[DocumentOut]:
+def list_documents(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> list[DocumentOut]:
     repo.get_ipo(ipo_id)
     return [_doc_out(d) for d in repo.list_documents(ipo_id)]
 
@@ -232,19 +336,19 @@ def _job_out(j: JobRecord) -> JobOut:
 
 
 @app.post("/api/documents/{document_id}/extract", response_model=JobOut, status_code=202)
-def start_extraction(document_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: UserDep) -> JobOut:
+def start_extraction(document_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: MakerDep) -> JobOut:
     doc = repo.get_document(document_id)
     if doc.doc_type not in SPEC_FILES:
         raise HTTPException(status_code=422, detail=f"no extraction is defined for {doc.doc_type} documents")
-    job = repo.create_job(JobRecord(ipo_id=doc.ipo_id, document_id=doc.id, requested_by=user))
-    audit.record(actor=user, role="analyst", action="extraction_requested", entity="document",
+    job = repo.create_job(JobRecord(ipo_id=doc.ipo_id, document_id=doc.id, requested_by=user.name))
+    audit.record(actor=user.name, role=user.role.value, action="extraction_requested", entity="document",
                  entity_id=str(doc.id), after={"job_id": str(job.id)})
     dispatch(job.id, repo=repo, store=store, audit=audit)
     return _job_out(repo.get_job(job.id))
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: UUID, repo: RepoDep) -> JobOut:
+def get_job(job_id: UUID, repo: RepoDep, _user: UserDep) -> JobOut:
     return _job_out(repo.get_job(job_id))
 
 
@@ -255,7 +359,7 @@ class FieldsOut(BaseModel):
 
 
 @app.get("/api/ipos/{ipo_id}/fields", response_model=FieldsOut)
-def list_fields(ipo_id: UUID, repo: RepoDep, confidence: Confidence | None = None) -> FieldsOut:
+def list_fields(ipo_id: UUID, repo: RepoDep, _user: UserDep, confidence: Confidence | None = None) -> FieldsOut:
     repo.get_ipo(ipo_id)
     fields = repo.latest_fields(ipo_id)
     counts = {c.value: sum(1 for f in fields if f.confidence is c) for c in Confidence}
@@ -265,7 +369,8 @@ def list_fields(ipo_id: UUID, repo: RepoDep, confidence: Confidence | None = Non
 
 
 @app.get("/api/ipos/{ipo_id}/fields/{field_name}/history", response_model=list[ExtractedField])
-def field_history(ipo_id: UUID, field_name: str, repo: RepoDep, period: str | None = None) -> list[ExtractedField]:
+def field_history(ipo_id: UUID, field_name: str, repo: RepoDep, _user: UserDep,
+                  period: str | None = None) -> list[ExtractedField]:
     repo.get_ipo(ipo_id)
     history = repo.field_history(ipo_id, field_name, period)
     if not history:
@@ -306,7 +411,7 @@ def _working(repo: Repository, ipo_id: UUID, price_point: str) -> Working:
 
 
 @app.get("/api/ipos/{ipo_id}/working", response_model=WorkingOut)
-def get_working(ipo_id: UUID, repo: RepoDep, price_point: PricePoint = "cap") -> WorkingOut:
+def get_working(ipo_id: UUID, repo: RepoDep, _user: UserDep, price_point: PricePoint = "cap") -> WorkingOut:
     """Metrics calculated in code from verified fields, and the document figures they reproduce."""
     w = _working(repo, ipo_id, price_point)
     return WorkingOut(ipo_id=w.ipo_id, price_point=w.price_point, price=w.price, annual_periods=w.annual_periods,
@@ -347,10 +452,10 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs, price_point: 
 
 
 @app.post("/api/ipos/{ipo_id}/policy/evaluate", response_model=PolicyResultOut)
-def evaluate_policy(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, audit: AuditDep, user: UserDep,
+def evaluate_policy(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, audit: AuditDep, user: PreparerOrCheckerDep,
                     price_point: PricePoint = "cap") -> PolicyResultOut:
     w, _, policy, result = _policy(repo, ipo_id, inputs, price_point)
-    audit.record(actor=user, role="analyst", action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
+    audit.record(actor=user.name, role=user.role.value, action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
                  after={"conclusion": result.conclusion, "price_point": price_point,
                         "analyst_inputs": inputs.model_dump(mode="json", exclude_none=True)}, version=1)
     return PolicyResultOut(policy_version=policy.version, price_point=price_point, conclusion=result.conclusion,
@@ -365,19 +470,19 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 @app.post("/api/ipos/{ipo_id}/exports/working.xlsx", response_class=Response,
           responses={200: {"content": {XLSX: {}}}})
 def export_working(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, store: StoreDep, audit: AuditDep,
-                   user: UserDep, price_point: PricePoint = "cap") -> Response:
+                   user: PreparerOrCheckerDep, price_point: PricePoint = "cap") -> Response:
     """Excel IPO Working with live formulas, exception report and conflict register. A copy is
     kept in object storage and its SHA-256 goes into the audit log, so any copy can be checked."""
     ipo = repo.get_ipo(ipo_id)
     w, facts, policy, result = _policy(repo, ipo_id, inputs, price_point)
     now = datetime.now(UTC)
     data = build_ipo_working_xlsx(ipo=ipo, documents=repo.list_documents(ipo_id), fields=repo.latest_fields(ipo_id),
-                                  working=w, policy=policy, result=result, facts=facts, generated_by=user,
+                                  working=w, policy=policy, result=result, facts=facts, generated_by=user.name,
                                   generated_at=now)
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
     store.put(key, data)
-    audit.record(actor=user, role="analyst", action="working_exported", entity="ipo", entity_id=str(ipo_id),
+    audit.record(actor=user.name, role=user.role.value, action="working_exported", entity="ipo", entity_id=str(ipo_id),
                  after={"sha256": digest, "key": key, "price_point": price_point,
                         "policy_conclusion": result.conclusion}, version=1)
     name = re.sub(r"[^A-Za-z0-9]+", "_", ipo.issuer_name).strip("_")[:60] or "IPO"
@@ -390,7 +495,7 @@ def export_working(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, store: St
 
 
 @app.get("/api/audit/verify")
-def audit_verify(audit: AuditDep) -> dict:
+def audit_verify(audit: AuditDep, _user: UserDep) -> dict:
     result = verify_chain(audit.store.all())
     return {"ok": result.ok, "checked": result.checked, "first_bad_seq": result.first_bad_seq,
             "reason": result.reason}

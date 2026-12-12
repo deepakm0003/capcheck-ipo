@@ -129,13 +129,13 @@ def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str],
         repo.add_fields(records, reason=f"extraction job {job_id}")
         summary = {**analysis.summary(), "ai_label_check": ai}
         repo.update_job(job_id, status="done", summary=summary, finished_at=datetime.now(UTC))
-        audit.record(actor=job.requested_by, role="analyst", action="extraction_completed", entity="document",
+        audit.record(actor=job.requested_by, role="maker", action="extraction_completed", entity="document",
                      entity_id=str(doc.id), after=summary)
     except Exception as exc:  # noqa: BLE001 - every failure must be recorded on the job
         log.exception("extraction job %s failed", job_id)
         message = f"{type(exc).__name__}: {exc}"[:500]
         repo.update_job(job_id, status="failed", error=message, finished_at=datetime.now(UTC))
-        audit.record(actor=job.requested_by, role="analyst", action="extraction_failed", entity="document",
+        audit.record(actor=job.requested_by, role="maker", action="extraction_failed", entity="document",
                      entity_id=str(job.document_id), after={"error": message})
 
 

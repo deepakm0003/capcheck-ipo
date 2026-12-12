@@ -6,46 +6,14 @@ from uuid import UUID, uuid4
 
 import openpyxl
 import pytest
-from fastapi.testclient import TestClient
 
-from capcheck.api import main
-from capcheck.audit.chain import AuditLog, InMemoryAuditStore
-from capcheck.config import get_settings
-from capcheck.ingest.scan import NoScanner
-from capcheck.ingest.storage import LocalStore
-from capcheck.store.repo import InMemoryRepository
+from tests.helpers import new_ipo, upload
 from tests.test_excel import compile_book
 from tests.test_upload_checks import make_pdf
 from tests.test_working import tonbo_like
 
 RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
 AD_PATH = os.environ.get("CAPCHECK_TONBO_AD", "../../data_pack/public/Tonbo_Price_Band_Ad.pdf")
-
-
-@pytest.fixture
-def env(tmp_path, monkeypatch):
-    monkeypatch.setenv("CAPCHECK_JOB_BACKEND", "inline")
-    monkeypatch.setenv("CAPCHECK_AI_MODE", "deterministic_only")  # tests never call a model
-    get_settings.cache_clear()
-    repo, audit, store = InMemoryRepository(), AuditLog(InMemoryAuditStore()), LocalStore(tmp_path)
-    main.app.dependency_overrides.update({
-        main.get_repo: lambda: repo, main.get_audit_log: lambda: audit,
-        main.get_store: lambda: store, main.get_scanner: lambda: NoScanner(),
-    })
-    yield TestClient(main.app), repo, audit, tmp_path
-    main.app.dependency_overrides.clear()
-    get_settings.cache_clear()
-
-
-def new_ipo(client) -> str:
-    r = client.post("/api/ipos", json={"issuer_name": "Tonbo Imaging India Limited"})
-    assert r.status_code == 201
-    return r.json()["id"]
-
-
-def upload(client, ipo_id, data, name="Tonbo RHP.pdf", doc_type="rhp"):
-    return client.post(f"/api/ipos/{ipo_id}/documents", files={"file": (name, data, "application/pdf")},
-                       data={"doc_type": doc_type, "confidentiality": "public"})
 
 
 def test_health(env):
@@ -55,15 +23,13 @@ def test_health(env):
     assert mode["ai_mode"] == "deterministic_only" and "key" not in str(mode).lower()
 
 
-def test_ipo_lifecycle_and_user_header(env):
+def test_ipo_lifecycle(env):
     client, _, audit, _ = env
-    r = client.post("/api/ipos", json={"issuer_name": "Tonbo Imaging India Limited"},
-                    headers={"X-CapCheck-User": "maker.1"})
+    r = client.post("/api/ipos", json={"issuer_name": "Tonbo Imaging India Limited"})
     assert r.json()["created_by"] == "maker.1"
     assert client.get(f"/api/ipos/{r.json()['id']}").json()["issuer_name"] == "Tonbo Imaging India Limited"
-    assert audit.store.all()[-1].actor == "maker.1"
-    assert client.post("/api/ipos", json={"issuer_name": "X Ltd"},
-                       headers={"X-CapCheck-User": "bad user;drop"}).status_code == 400
+    event = audit.store.all()[-1]
+    assert (event.actor, event.role) == ("maker.1", "maker")
     assert client.get(f"/api/ipos/{uuid4()}").status_code == 404
 
 
@@ -140,8 +106,7 @@ def test_export_working_xlsx(env):
     client, repo, audit, tmp_path = env
     ipo_id = new_ipo(client)
     repo.add_fields([f.model_copy(update={"ipo_id": UUID(ipo_id)}) for f in tonbo_like()], reason="test seed")
-    r = client.post(f"/api/ipos/{ipo_id}/exports/working.xlsx", json={"free_float_pct": "21.25"},
-                    headers={"X-CapCheck-User": "maker.1"})
+    r = client.post(f"/api/ipos/{ipo_id}/exports/working.xlsx", json={"free_float_pct": "21.25"})
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert 'filename="Tonbo_Imaging_India_Limited_IPO_Working_' in r.headers["content-disposition"]
     digest = hashlib.sha256(r.content).hexdigest()
