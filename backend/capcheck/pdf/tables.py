@@ -1,0 +1,245 @@
+"""Reads label-and-number tables (financial statements, KPI tables) from word positions.
+
+Numbers in RHP tables are right-aligned under period headers, so columns are found by
+clustering the right edges of numeric tokens, and each column is given a period from the
+nearest year and month words in the header above it. Nothing is guessed: a column whose
+period cannot be read is labelled None and its values are flagged downstream.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from capcheck.domain.numbers import NumberParseError, Unit, detect_unit, parse_number
+from capcheck.pdf.model import BBox, Page, Word
+
+PLACEHOLDER = "[●]"  # value not yet fixed when the RHP was filed (e.g. price band)
+_PLACEHOLDER_TOKENS = {"[●]", "[•]", "[ ● ]", "●", "•"}
+_DASHES = {"-", "–", "—", "Nil", "nil", "NIL"}
+_YEAR = re.compile(r"^(?:19|20)\d{2}[#*,.]*$")
+_MONTHS = {m: i for i, m in enumerate(
+    ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
+     "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"], start=1)}
+_ROW_TOLERANCE = 3.0  # points: words whose vertical centres are this close share a row
+_COLUMN_TOLERANCE = 12.0  # points: right edges this close belong to one column
+
+
+@dataclass(frozen=True)
+class Cell:
+    text: str  # exactly as printed
+    value: object  # Decimal, None for a dash, or PLACEHOLDER
+    bbox: BBox
+    column: int
+
+
+@dataclass
+class Row:
+    label: str
+    label_bbox: BBox | None
+    cells: list[Cell]
+    y: float
+    words: list[Word] = field(default_factory=list)
+    unit: Unit | None = None  # unit stated in the row itself (KPI tables), overrides the caption
+
+    @property
+    def text(self) -> str:
+        return " ".join(w.text for w in self.words)
+
+
+@dataclass(frozen=True)
+class Column:
+    right: float
+    period: str | None  # "FY26" for a March year end, "Jun-2026" for a stub period
+    is_stub: bool
+
+
+@dataclass
+class Table:
+    page: int  # 1-based physical page
+    unit: Unit | None
+    unit_caption: str | None
+    columns: list[Column]
+    rows: list[Row]
+
+    def find_rows(self, label_pattern: re.Pattern[str]) -> list[Row]:
+        return [r for r in self.rows if label_pattern.search(r.label)]
+
+
+def _numeric(text: str) -> object:
+    """Decimal, None (dash = nil), PLACEHOLDER, or raises NumberParseError."""
+    if text.endswith(".") and not text.endswith(".."):
+        raise NumberParseError("sentence text, not a table value")
+    t = text.strip().rstrip("#*^")
+    if t in _PLACEHOLDER_TOKENS or t.replace(" ", "") in _PLACEHOLDER_TOKENS:
+        return PLACEHOLDER
+    if t in _DASHES:
+        return None
+    if t.startswith("(") and t.endswith("%)"):
+        t = f"({t[1:-2]})"
+    return parse_number(t)
+
+
+def group_rows(words: list[Word]) -> list[list[Word]]:
+    rows: list[list[Word]] = []
+    for w in sorted(words, key=lambda w: ((w.bbox[1] + w.bbox[3]) / 2, w.bbox[0])):
+        mid = (w.bbox[1] + w.bbox[3]) / 2
+        if rows and abs(mid - rows[-1][0].bbox[1] / 2 - rows[-1][0].bbox[3] / 2) <= _ROW_TOLERANCE:
+            rows[-1].append(w)
+        else:
+            rows.append([w])
+    return [sorted(r, key=lambda w: w.bbox[0]) for r in rows]
+
+
+def _split_row(words: list[Word], label_limit: float) -> tuple[list[Word], list[tuple[Word, object]]]:
+    """Label words (left of the first value) and value words (numeric, from the right)."""
+    values: list[tuple[Word, object]] = []
+    for i in range(len(words) - 1, -1, -1):
+        w = words[i]
+        if w.bbox[0] < label_limit:
+            break
+        if i > 0 and words[i - 1].text.lower().rstrip(".") in {"note", "notes", "page", "pages"}:
+            break  # "Refer note 1#", "on page 134": a reference, not a value
+        try:
+            values.append((w, _numeric(w.text)))
+        except NumberParseError:
+            break
+    values.reverse()
+    label_words = words[: len(words) - len(values)]
+    return label_words, values
+
+
+def _cluster(edges: list[float]) -> list[float]:
+    clusters: list[list[float]] = []
+    for x in sorted(edges):
+        if clusters and x - clusters[-1][-1] <= _COLUMN_TOLERANCE:
+            clusters[-1].append(x)
+        else:
+            clusters.append([x])
+    return [sum(c) / len(c) for c in clusters if len(c) >= 2]
+
+
+def _month(word: Word) -> int | None:
+    return _MONTHS.get(word.text.strip(",.#*").upper())
+
+
+def _phrases(header: list[Word]) -> list[tuple[list[Word], BBox]]:
+    """Split each header line into phrases at large gaps; each phrase gets its x-span."""
+    out = []
+    for line in group_rows(header):
+        current = [line[0]]
+        for w in line[1:]:
+            if w.bbox[0] - current[-1].bbox[2] > _COLUMN_TOLERANCE:
+                out.append(current)
+                current = [w]
+            else:
+                current.append(w)
+        out.append(current)
+    return [(p, (min(w.bbox[0] for w in p), min(w.bbox[1] for w in p),
+                 max(w.bbox[2] for w in p), max(w.bbox[3] for w in p))) for p in out]
+
+
+def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]]) -> tuple[str | None, bool]:
+    year = int(year_word.text[:4])
+    yc = (year_word.bbox[0] + year_word.bbox[2]) / 2
+    month = None
+    # Same phrase: "June 30, 2026#" or "March 31, 2025".
+    for words, _ in phrases:
+        if year_word in words:
+            before = [m for w in words if w.bbox[0] < year_word.bbox[0] and (m := _month(w))]
+            month = before[-1] if before else None
+    if month is None:
+        # Month phrase on a line just above, nearest horizontally (0 when its span covers the year):
+        # "For the year ended March 31," is centred over "2026 2025 2024".
+        above = []
+        for words, box in phrases:
+            gap_y = year_word.bbox[1] - box[3]
+            m = next((_month(w) for w in reversed(words) if _month(w)), None)
+            if m and -1 <= gap_y < 40:
+                gap_x = max(box[0] - yc, yc - box[2], 0)
+                if gap_x <= 80:
+                    above.append((gap_x, gap_y, m))
+        month = min(above)[2] if above else None
+    if month is None:
+        return None, False
+    if month == 3:
+        return f"FY{year % 100:02d}", False
+    name = next(k for k, v in _MONTHS.items() if v == month)
+    return f"{name[:3].title()}-{year}", True
+
+
+def _periods(header: list[Word], rights: list[float]) -> list[Column]:
+    years = [w for w in header if _YEAR.match(w.text)]
+    phrases = _phrases(header) if header else []
+    cols = []
+    for right in rights:
+        near = [w for w in years if abs(w.bbox[2] - right) <= 60]
+        if not near:
+            cols.append(Column(right, None, False))
+            continue
+        year_word = min(near, key=lambda w: abs(w.bbox[2] - right))
+        period, stub = _period_for(year_word, phrases)
+        cols.append(Column(right, period, stub))
+    seen = [c.period for c in cols if c.period]
+    dupes = {p for p in seen if seen.count(p) > 1}
+    # Two columns with one period means the header was misread: leave both unlabelled.
+    return [Column(c.right, None, False) if c.period in dupes else c for c in cols]
+
+
+def _row_unit(label: str) -> Unit | None:
+    if re.search(r"(?:^|\s)%(?:\s|$)|\(%\)|\bin %", label):
+        return Unit.PERCENT
+    if re.search(r"\bTimes\b|\(x\)", label):
+        return Unit.MULTIPLE
+    if re.search(r"\(in ₹\)|\bin ₹\)?$", label):
+        return Unit.RUPEE
+    return detect_unit(label)
+
+
+def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
+    """Read the main numeric table on a page, or None if the page has none."""
+    rows = group_rows(page.words)
+    label_limit = page.width * 0.25  # values never start in the left quarter of the page
+    parsed = [(r, *_split_row(r, label_limit)) for r in rows]
+
+    def is_header(vals: list[tuple[Word, object]]) -> bool:
+        return all(_YEAR.match(w.text) for w, _ in vals)
+
+    data = [(r, lw, vals) for r, lw, vals in parsed if len(vals) >= min_value_columns and not is_header(vals)]
+    if len(data) < 3:
+        return None
+
+    rights = _cluster([w.bbox[2] for _, _, vals in data for w, _ in vals])
+    if len(rights) < min_value_columns:
+        return None
+    first_y = min(r[0].bbox[1] for r, _, _ in data)
+    last_y = max(r[0].bbox[3] for r, _, _ in data)
+    header = [w for r in rows if r[0].bbox[1] < first_y and r[0].bbox[1] > first_y - 120 for w in r]
+    columns = _periods(header, rights)
+
+    caption_text = " ".join(w.text for w in header) or page.text[:600]
+    unit = detect_unit(caption_text)
+
+    table_rows: list[Row] = []
+    pending_label = ""
+    for words, label_words, vals in parsed:
+        label = " ".join(w.text for w in label_words).strip()
+        if vals and (is_header(vals) or words[0].bbox[1] < first_y or words[0].bbox[1] > last_y):
+            vals = []  # header years, page numbers and footnotes are not table values
+        if not vals:
+            # A label that wraps onto the next line, or a heading; carried into the next row.
+            pending_label = label if label and not label[0].isdigit() and len(label) < 120 else ""
+            continue
+        cells = []
+        for w, v in vals:
+            col = min(range(len(rights)), key=lambda i: abs(rights[i] - w.bbox[2]))
+            cells.append(Cell(w.text, v, w.bbox, col))
+        full_label = label if label else pending_label
+        bbox = None
+        if label_words:
+            bbox = (min(w.bbox[0] for w in label_words), min(w.bbox[1] for w in label_words),
+                    max(w.bbox[2] for w in label_words), max(w.bbox[3] for w in label_words))
+        table_rows.append(Row(full_label, bbox, cells, (words[0].bbox[1] + words[0].bbox[3]) / 2, words,
+                              _row_unit(label)))
+        pending_label = ""
+    return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows)
