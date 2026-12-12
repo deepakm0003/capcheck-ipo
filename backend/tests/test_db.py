@@ -9,29 +9,12 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import create_engine, insert, text
+from sqlalchemy import insert, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-OWNER_URL = os.environ.get("CAPCHECK_TEST_DATABASE_URL")
-APP_URL = os.environ.get("CAPCHECK_TEST_APP_DATABASE_URL")
+from tests.conftest import HAVE_DB
 
-pytestmark = pytest.mark.skipif(not (OWNER_URL and APP_URL), reason="no test database configured")
-
-
-@pytest.fixture(scope="module")
-def engines():
-    from alembic import command
-    from alembic.config import Config
-
-    os.environ["CAPCHECK_MIGRATION_DATABASE_URL"] = OWNER_URL
-    cfg = Config(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
-    cfg.set_main_option("script_location",
-                        os.path.join(os.path.dirname(__file__), "..", "capcheck", "db", "migrations"))
-    command.upgrade(cfg, "head")
-    owner, app = create_engine(OWNER_URL), create_engine(APP_URL)
-    yield owner, app
-    owner.dispose()
-    app.dispose()
+pytestmark = pytest.mark.skipif(not HAVE_DB, reason="no test database configured")
 
 
 @pytest.fixture

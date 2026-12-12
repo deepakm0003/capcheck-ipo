@@ -40,6 +40,7 @@ def upgrade() -> None:
         "REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public FROM capcheck_app; "
         "GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA public TO capcheck_app; "
         "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO capcheck_app; "
+        "GRANT UPDATE ON extraction_jobs TO capcheck_app; "  # job status only; never evidence
         "END IF; END $$;"
     )
 

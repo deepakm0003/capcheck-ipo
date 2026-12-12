@@ -121,6 +121,8 @@ class ExtractedField(Base):
     status: Mapped[str] = mapped_column(String(20))
     criticality: Mapped[str] = mapped_column(String(20))
     checks_failed: Mapped[list] = mapped_column(JSONB, default=list)
+    checks_passed: Mapped[list] = mapped_column(JSONB, default=list)
+    note: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[str] = mapped_column(String(100))
     reason: Mapped[str | None] = mapped_column(Text)  # mandatory for human corrections
     created_at: Mapped[datetime] = _created()
@@ -128,7 +130,8 @@ class ExtractedField(Base):
     __table_args__ = (
         CheckConstraint("confidence IN ('GREEN', 'AMBER', 'RED')", name="confidence"),
         CheckConstraint("version = 1 OR (supersedes_id IS NOT NULL AND reason IS NOT NULL)", name="correction"),
-        UniqueConstraint("ipo_id", "field", "version", name="uq_extracted_fields_version"),
+        UniqueConstraint("ipo_id", "field", "period", "version", name="uq_extracted_fields_version",
+                         postgresql_nulls_not_distinct=True),
     )
 
 
@@ -219,6 +222,26 @@ class Approval(Base):
         CheckConstraint("checker_id <> maker_id", name="maker_not_checker"),
         CheckConstraint("decision IN ('approved', 'rejected')", name="decision"),
         CheckConstraint("decision = 'approved' OR reason IS NOT NULL", name="reject_reason"),
+    )
+
+
+class ExtractionJob(Base):
+    """Work queue state. Not evidence, so it is the one table rows may be updated in."""
+
+    __tablename__ = "extraction_jobs"
+
+    id: Mapped[uuid.UUID] = _pk()
+    ipo_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("ipos.id"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("documents.id"))
+    status: Mapped[str] = mapped_column(String(20))
+    summary: Mapped[dict | None] = mapped_column(JSONB)
+    error: Mapped[str | None] = mapped_column(Text)
+    requested_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = _created()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status"),
     )
 
 

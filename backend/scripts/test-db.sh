@@ -17,4 +17,4 @@ done
 until docker exec "$NAME" pg_isready -U capcheck_owner -d capcheck >/dev/null 2>&1; do sleep 1; done
 export CAPCHECK_TEST_DATABASE_URL="postgresql+psycopg://capcheck_owner:$PW@localhost:55432/capcheck"
 export CAPCHECK_TEST_APP_DATABASE_URL="postgresql+psycopg://capcheck_app:$PW@localhost:55432/capcheck"
-python -m pytest tests/test_db.py "$@"
+python -m pytest tests/test_db.py tests/test_repo.py "$@"

@@ -90,7 +90,11 @@ class ExtractedField(_Record):
     confidence: Confidence
     status: ValidationStatus
     criticality: Criticality = Criticality.CRITICAL
+    checks_passed: tuple[str, ...] = ()
     checks_failed: tuple[str, ...] = ()
+    note: str | None = None
+    reason: str | None = None  # required when a person corrects a value (version > 1)
+    created_by: str = "system"
 
 
 class CalculatedMetric(_Record):

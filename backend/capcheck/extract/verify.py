@@ -284,6 +284,7 @@ def to_records(results: Sequence[FieldResult], specs: Sequence[FieldSpec], ipo_i
             source=SourceRef(document_id=document_id, file_name=file_name, page=src.page, bbox=src.bbox,
                              quote=src.quote) if src else None,
             extractors=("rules",), confidence=r.confidence, status=r.status,
-            criticality=Criticality(crit.get(r.field, "critical")), checks_failed=tuple(r.checks_failed),
+            criticality=Criticality(crit.get(r.field, "critical")), checks_passed=tuple(r.checks_passed),
+            checks_failed=tuple(r.checks_failed), note=r.note,
         ))
     return records
