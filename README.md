@@ -26,7 +26,8 @@ Prototype in progress (prototype phase 10–20 Dec 2026).
 | API skeleton (health, AI kill switch, policy, audit verify) | done, tested |
 | PostgreSQL schema, append-only triggers, maker-checker constraint | done, tested |
 | Secure upload: PDF checks, active-content removal, virus scan, file registry | done, tested |
-| PDF parsing, extraction, review UI, outputs | in progress |
+| PDF reader: word positions, hidden-text removal, section locator (43/43 Tonbo sections confirmed) | done, tested |
+| Field extraction, review UI, outputs | in progress |
 
 ## Design principles
 
