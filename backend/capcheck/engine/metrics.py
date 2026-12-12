@@ -150,6 +150,36 @@ def debt_to_equity(ipo_id: UUID, total_borrowing: Input, net_worth: Input) -> Ca
     )
 
 
+def debt_to_equity_split(ipo_id: UUID, long_term: Input, short_term: Input, net_worth: Input) -> CalculatedMetric:
+    """Debt to equity where the balance sheet prints long- and short-term borrowings separately."""
+    return calculate(
+        ipo_id=ipo_id, metric="debt_to_equity", unit="x",
+        formula="(long_term_borrowings + short_term_borrowings) / net_worth",
+        inputs={"long_term_borrowings": long_term, "short_term_borrowings": short_term, "net_worth": net_worth},
+        require_same_period=True,
+        fn=lambda v: _div(v["long_term_borrowings"] + v["short_term_borrowings"], v["net_worth"]),
+    )
+
+
+def offer_size_crore(ipo_id: UUID, offered_shares: Input, price: Input, employee_shares: Input,
+                     employee_discount: Input) -> CalculatedMetric:
+    """Offer size net of the discount given on the employee reservation portion."""
+    return calculate(
+        ipo_id=ipo_id, metric="offer_size", unit="INR crore",
+        formula="(offered_shares * price - employee_shares * employee_discount) / 1e7",
+        inputs={"offered_shares": offered_shares, "price": price, "employee_shares": employee_shares,
+                "employee_discount": employee_discount},
+        fn=lambda v: (v["offered_shares"] * v["price"] - v["employee_shares"] * v["employee_discount"]) / CRORE,
+    )
+
+
+def share_pct(ipo_id: UUID, metric: str, part: Input, whole: Input, formula: str) -> CalculatedMetric:
+    return calculate(
+        ipo_id=ipo_id, metric=metric, unit="percent", formula=formula,
+        inputs={"part": part, "whole": whole}, fn=lambda v: _div(v["part"], v["whole"]) * HUNDRED,
+    )
+
+
 def price_to_earnings(ipo_id: UUID, price: Input, eps: Input) -> CalculatedMetric:
     return calculate(
         ipo_id=ipo_id, metric="pe", unit="x", formula="price / diluted_eps",

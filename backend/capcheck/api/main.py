@@ -8,6 +8,7 @@ from the X-CapCheck-User header and defaults to "analyst".
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any
@@ -20,13 +21,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from capcheck import __version__
 from capcheck.audit.chain import AuditLog, verify_chain
 from capcheck.config import get_settings
-from capcheck.domain.records import ComplianceTest, Confidence, ExtractedField
+from capcheck.domain.records import CalculatedMetric, ComplianceTest, Confidence, ExtractedField
+from capcheck.engine.working import Working, build_working
 from capcheck.extract.candidates import SPEC_FILES
 from capcheck.ingest.scan import VirusScanner
 from capcheck.ingest.storage import ObjectStore, document_keys
 from capcheck.ingest.validate import UploadRejected, check_pdf
 from capcheck.pipeline.jobs import dispatch
-from capcheck.policy.engine import PolicyFacts, evaluate, load_policy
+from capcheck.policy.engine import evaluate, load_policy
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store
 from capcheck.store.repo import DocumentRecord, DuplicateDocument, IPORecord, JobRecord, NotFound, Repository
 
@@ -262,42 +264,84 @@ def field_history(ipo_id: UUID, field_name: str, repo: RepoDep, period: str | No
     return history
 
 
-# --- Policy --------------------------------------------------------------------------------
+# --- Working and policy ------------------------------------------------------------------
 
 
-class PolicyFactsIn(BaseModel):
+PricePoint = Annotated[str, Field(pattern="^(cap|floor)$")]
+
+
+class StatedCheckOut(BaseModel):
+    name: str
+    computed: Decimal | None
+    stated: Decimal | None
+    unit: str
+    ok: bool | None
+    stated_field_id: UUID | None
+    note: str
+
+
+class WorkingOut(BaseModel):
+    ipo_id: UUID
+    price_point: str
+    price: Decimal | None
+    annual_periods: list[str]
+    metrics: list[CalculatedMetric]
+    checks: list[StatedCheckOut]
+    policy_facts: dict[str, Any]
+    gaps: list[str]
+
+
+def _working(repo: Repository, ipo_id: UUID, price_point: str) -> Working:
+    repo.get_ipo(ipo_id)
+    return build_working(ipo_id, repo.latest_fields(ipo_id), price_point)
+
+
+@app.get("/api/ipos/{ipo_id}/working", response_model=WorkingOut)
+def get_working(ipo_id: UUID, repo: RepoDep, price_point: PricePoint = "cap") -> WorkingOut:
+    """Metrics calculated in code from verified fields, and the document figures they reproduce."""
+    w = _working(repo, ipo_id, price_point)
+    return WorkingOut(ipo_id=w.ipo_id, price_point=w.price_point, price=w.price, annual_periods=w.annual_periods,
+                      metrics=w.metrics, checks=[StatedCheckOut(**vars(c)) for c in w.checks],
+                      policy_facts=vars(w.facts), gaps=w.gaps)
+
+
+class AnalystInputs(BaseModel):
+    """Facts that are not in the offer documents. Everything the documents state (market cap,
+    PAT history, shares, price) comes from verified fields and cannot be typed in here."""
+
     model_config = ConfigDict(extra="forbid")
 
-    rating: str | None = None
-    rating_outlook: str | None = None
-    market_cap_crore: Decimal | None = None
-    free_float_pct: Decimal | None = None
-    annual_pat_crore: dict[str, Decimal] = {}
-    stub_pat_crore: dict[str, Decimal] = {}
-    post_issue_shares: Decimal | None = None
-    price: Decimal | None = None
-    bank_existing_shares: Decimal | None = None
-    proposed_allotment_crore: Decimal | None = None
-    group_existing_exposure_crore: Decimal | None = None
-    acquisition_price: Decimal | None = None
-    current_price: Decimal | None = None
+    rating: str | None = Field(default=None, max_length=40)
+    rating_outlook: str | None = Field(default=None, max_length=40)
+    free_float_pct: Decimal | None = Field(default=None, ge=0, le=100)
+    bank_existing_shares: Decimal | None = Field(default=None, ge=0)  # from the exposure book
+    proposed_allotment_crore: Decimal | None = Field(default=None, ge=0)
+    group_existing_exposure_crore: Decimal | None = Field(default=None, ge=0)  # from the exposure book
+    acquisition_price: Decimal | None = Field(default=None, gt=0)
+    current_price: Decimal | None = Field(default=None, gt=0)
 
 
 class PolicyResultOut(BaseModel):
     policy_version: str
+    price_point: str
     conclusion: str
     binding_rule: str | None
     tests: list[ComplianceTest]
+    gaps: list[str]
 
 
 @app.post("/api/ipos/{ipo_id}/policy/evaluate", response_model=PolicyResultOut)
-def evaluate_policy(ipo_id: UUID, facts: PolicyFactsIn, audit: AuditDep, user: UserDep) -> PolicyResultOut:
+def evaluate_policy(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, audit: AuditDep, user: UserDep,
+                    price_point: PricePoint = "cap") -> PolicyResultOut:
+    w = _working(repo, ipo_id, price_point)
+    facts = replace(w.facts, **inputs.model_dump())
     policy = load_policy()
-    result = evaluate(ipo_id, PolicyFacts(**facts.model_dump()), policy)
+    result = evaluate(ipo_id, facts, policy)
     audit.record(actor=user, role="analyst", action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
-                 after={"conclusion": result.conclusion}, version=1)
-    return PolicyResultOut(policy_version=policy.version, conclusion=result.conclusion,
-                           binding_rule=result.binding_rule, tests=result.tests)
+                 after={"conclusion": result.conclusion, "price_point": price_point,
+                        "analyst_inputs": inputs.model_dump(mode="json", exclude_none=True)}, version=1)
+    return PolicyResultOut(policy_version=policy.version, price_point=price_point, conclusion=result.conclusion,
+                           binding_rule=result.binding_rule, tests=result.tests, gaps=w.gaps)
 
 
 # --- Audit ---------------------------------------------------------------------------------

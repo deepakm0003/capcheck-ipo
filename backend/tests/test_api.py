@@ -1,5 +1,6 @@
 import os
-from uuid import uuid4
+from decimal import Decimal
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,8 +12,10 @@ from capcheck.ingest.scan import NoScanner
 from capcheck.ingest.storage import LocalStore
 from capcheck.store.repo import InMemoryRepository
 from tests.test_upload_checks import make_pdf
+from tests.test_working import tonbo_like
 
 RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
+AD_PATH = os.environ.get("CAPCHECK_TONBO_AD", "../../data_pack/public/Tonbo_Price_Band_Ad.pdf")
 
 
 @pytest.fixture
@@ -99,17 +102,32 @@ def test_failed_extraction_is_recorded(env):
     assert audit.store.all()[-1].action == "extraction_failed"
 
 
-def test_policy_endpoint_and_audit(env):
-    client, *_ = env
-    body = {"market_cap_crore": "4009.75", "free_float_pct": "85.44",
-            "annual_pat_crore": {"FY24": "68.54", "FY25": "72.76", "FY26": "50.88"},
-            "stub_pat_crore": {"Q1FY27": "-17.74"}}
-    data = client.post(f"/api/ipos/{uuid4()}/policy/evaluate", json=body).json()
+def test_working_and_policy_use_verified_fields(env):
+    client, repo, audit, _ = env
+    ipo_id = new_ipo(client)
+    repo.add_fields([f.model_copy(update={"ipo_id": UUID(ipo_id)}) for f in tonbo_like()], reason="test seed")
+
+    working = client.get(f"/api/ipos/{ipo_id}/working").json()
+    mcap = next(m for m in working["metrics"] if m["metric"] == "market_cap")
+    assert Decimal(mcap["result"]) == Decimal("4009.747") and len(mcap["input_record_ids"]) == 2
+    assert working["policy_facts"]["annual_pat_crore"].keys() == {"FY24", "FY25", "FY26"}
+    assert client.get(f"/api/ipos/{ipo_id}/working", params={"price_point": "mid"}).status_code == 422
+
+    body = {"free_float_pct": "21.25", "rating": "CRISIL A+", "rating_outlook": "Stable"}
+    data = client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json=body).json()
     statuses = {t["rule_id"]: t["status"] for t in data["tests"]}
-    assert statuses["min_market_cap"] == "pass" and statuses["profitability_3y"] == "conditional"
+    assert statuses["min_market_cap"] == "pass" and statuses["profitability_3y"] == "conditional"  # Jun-2026 loss
+    assert statuses["rating_floor"] == "pass" and statuses["bank_holding_lt_1pct"] == "manual_review"
     assert data["conclusion"].startswith("blocked")
+    event = audit.store.all()[-1]
+    assert event.action == "policy_evaluated" and event.after["analyst_inputs"]["rating"] == "CRISIL A+"
     assert client.get("/api/audit/verify").json()["ok"]
-    assert client.post(f"/api/ipos/{uuid4()}/policy/evaluate", json={"recommend": "subscribe"}).status_code == 422
+
+    # Document facts cannot be typed in: they come only from verified fields.
+    typed = client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json={"market_cap_crore": "99999"})
+    assert typed.status_code == 422
+    assert client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json={"recommend": "subscribe"}).status_code == 422
+    assert client.post(f"/api/ipos/{uuid4()}/policy/evaluate", json={}).status_code == 404
 
 
 @pytest.mark.skipif(not os.path.exists(RHP_PATH), reason="Tonbo RHP not downloaded")
@@ -133,3 +151,27 @@ def test_end_to_end_tonbo(env):
     client.post(f"/api/documents/{doc['id']}/extract")
     history = client.get(f"/api/ipos/{ipo_id}/fields/pat/history", params={"period": "FY26"}).json()
     assert [h["version"] for h in history] == [1, 2] and history[1]["supersedes_id"] == history[0]["id"]
+
+    # The price band advertisement fills what the RHP leaves as [●].
+    if not os.path.exists(AD_PATH):
+        return
+    with open(AD_PATH, "rb") as fh:
+        ad = upload(client, ipo_id, fh.read(), name="Tonbo_Price_Band_Ad.pdf", doc_type="price_band_ad").json()
+    assert client.post(f"/api/documents/{ad['id']}/extract").json()["status"] == "done"
+    cap = client.get(f"/api/ipos/{ipo_id}/fields/cap_price_times_face_value/history").json()
+    assert [h["value"] for h in cap] == [None, None, "350.00"]  # RHP read twice, then the advertisement
+    assert cap[-1]["source"]["file_name"] == "Tonbo_Price_Band_Ad.pdf"
+
+    # Re-reading the RHP does not put the [●] back over the advertisement's value.
+    client.post(f"/api/documents/{doc['id']}/extract")
+    assert len(client.get(f"/api/ipos/{ipo_id}/fields/cap_price_times_face_value/history").json()) == 3
+
+    working = client.get(f"/api/ipos/{ipo_id}/working").json()
+    metrics = {(m["metric"], m["period"]): m for m in working["metrics"]}
+    assert Decimal(metrics[("market_cap", None)]["result"]) == Decimal("4009.747")
+    assert Decimal(metrics[("pe", "FY26")]["result"]).quantize(Decimal("0.01")) == Decimal("78.83")
+    assert metrics[("pat_growth", "FY24-FY25")]["exception"].startswith("non-comparable basis")
+    checks = {c["name"]: c["ok"] for c in working["checks"]}
+    assert checks["market cap at cap price"] and checks["market cap at floor price"]
+    assert checks["P/E at cap price"] and checks["cap price as multiple of face value"]
+    assert False not in checks.values()
