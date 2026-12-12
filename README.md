@@ -32,7 +32,8 @@ Prototype in progress (prototype phase 10–20 Dec 2026).
 | Price band advertisement: price band, lot, market cap, offer size, P/E (no RED fields) | done, tested |
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
-| Excel working, IC note, review UI | in progress |
+| Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
+| IC note, review UI | in progress |
 
 ## Design principles
 
