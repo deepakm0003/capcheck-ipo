@@ -46,7 +46,7 @@ def test_periods_units_and_values():
                                                 Decimal("4281.89")]
     pat = table.find_rows(re.compile("Restated Profit"))[0]
     assert pat.cells[0].value == Decimal("-177.37")
-    assert table.find_rows(re.compile("Exceptional"))[0].cells[0].value is None  # dash means nil
+    assert table.find_rows(re.compile("Exceptional"))[0].cells[0].value == 0  # dash means nil
     assert not table.find_rows(re.compile("^$"))  # page number is not a row
 
 

@@ -29,8 +29,9 @@ class Doc:
         bbox = (400.0, 100.0 + 15 * row, 450.0, 110.0 + 15 * row)
         if on_page:
             self.words[page].append(Word(printed, bbox, row))
-        if value is None and not placeholder and printed not in {"-"}:
-            value = Decimal(printed.replace(",", "").replace("(", "-").replace(")", ""))
+        if value is None and not placeholder:
+            digits = printed.replace(",", "").replace("(", "-").replace(")", "")
+            value = Decimal(0) if printed == "-" else Decimal(digits)
         self.cands.setdefault(field, []).append(Candidate(
             id=f"c{len(self.cands)}{row}{page}", field=field, period=period, value=value, placeholder=placeholder,
             unit=unit, printed=printed, page=page, bbox=bbox, quote=f"{field} {printed}", section="S",
@@ -96,8 +97,8 @@ def test_round_trip_catches_misread_value():
 
 def test_placeholder_is_missing_with_primary_source():
     d = Doc()
-    d.add("price_band_upper", "[●]", 143, period=None, unit=Unit.MULTIPLE, placeholder=True)
-    r = d.run(["price_band_upper"])[("price_band_upper", None)]
+    d.add("cap_price_times_face_value", "[●]", 143, period=None, unit=Unit.MULTIPLE, placeholder=True)
+    r = d.run(["cap_price_times_face_value"])[("cap_price_times_face_value", None)]
     assert r.confidence is Confidence.RED and r.status is ValidationStatus.MISSING
     assert "price band advertisement" in r.note
 
@@ -163,22 +164,23 @@ def test_real_rhp_verification():
     assert res[("offer_for_sale_shares", None)].value == Decimal("12174046")
     assert res[("face_value", None)].confidence is Confidence.GREEN
     assert any("EBITDA" in c for c in res[("ebitda_reported", "FY26")].checks_passed)
-    assert res[("price_band_upper", None)].status is ValidationStatus.MISSING
+    assert res[("cap_price_times_face_value", None)].status is ValidationStatus.MISSING
     assert res[("revenue_from_operations", "FY24")].basis is Basis.STANDALONE
     assert not [k for k, r in res.items() if r.status is ValidationStatus.CONFLICT]
 
 
 def test_coarser_printing_agrees_after_rounding():
     d = Doc()
-    d.add("price_band_upper", "78.83", 1, period=None, unit=Unit.MULTIPLE)
-    d.add("price_band_upper", "78.8", 5, period=None, unit=Unit.MULTIPLE)
-    r = d.run(["price_band_upper"])[("price_band_upper", None)]
+    d.add("cap_price_times_face_value", "78.83", 1, period=None, unit=Unit.MULTIPLE)
+    d.add("cap_price_times_face_value", "78.8", 5, period=None, unit=Unit.MULTIPLE)
+    r = d.run(["cap_price_times_face_value"])[("cap_price_times_face_value", None)]
     assert r.confidence is Confidence.GREEN and r.value == Decimal("78.83")  # the precise printing is kept
     assert any("agree at 1 decimal place" in c for c in r.checks_passed)
 
 
 def test_coarser_printing_that_does_not_round_is_conflict():
     d = Doc()
-    d.add("price_band_upper", "78.83", 1, period=None, unit=Unit.MULTIPLE)
-    d.add("price_band_upper", "78.9", 5, period=None, unit=Unit.MULTIPLE)
-    assert d.run(["price_band_upper"])[("price_band_upper", None)].status is ValidationStatus.CONFLICT
+    d.add("cap_price_times_face_value", "78.83", 1, period=None, unit=Unit.MULTIPLE)
+    d.add("cap_price_times_face_value", "78.9", 5, period=None, unit=Unit.MULTIPLE)
+    result = d.run(["cap_price_times_face_value"])[("cap_price_times_face_value", None)]
+    assert result.status is ValidationStatus.CONFLICT

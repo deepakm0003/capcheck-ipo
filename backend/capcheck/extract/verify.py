@@ -61,8 +61,10 @@ def round_trip_ok(c: Candidate) -> bool:
     text = c.printed.strip().rstrip("#*^,.;")
     if text.startswith("(") and text.endswith("%)"):
         text = f"({text[1:-2]})"
+    if text in {"-", "–", "—", "Nil", "nil", "NIL"}:
+        return c.value == 0  # nil amount
     if c.value is None:
-        return text in {"-", "–", "—", "Nil", "nil", "NIL"}
+        return False
     try:
         return parse_number(text) == c.value
     except NumberParseError:

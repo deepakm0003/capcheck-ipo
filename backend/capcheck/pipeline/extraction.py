@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
+from capcheck.domain.records import ExtractedField, ValidationStatus
 from capcheck.extract.basis import BasisStatement, find_basis_statement
 from capcheck.extract.candidates import extract_candidates, load_specs
 from capcheck.extract.verify import FieldResult, to_records, verify
@@ -71,6 +72,17 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp") -> Analysis:
     )
 
 
+def keep_stated_values(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:
+    """A field printed as [●] never supersedes a value another document states: the RHP is
+    filed before pricing, so re-reading it must not erase the price band advertisement."""
+    latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
+    return [
+        r for r in records
+        if not (r.status is ValidationStatus.MISSING and (prev := latest.get((r.field, r.period)))
+                and prev.value is not None)
+    ]
+
+
 def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str], Analysis] = analyse_pdf) -> None:
     job = repo.update_job(job_id, status="running")
     try:
@@ -78,7 +90,8 @@ def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str],
         data = store.get(doc.sanitised_key or doc.original_key)  # parse the copy without active content
         analysis = analyse(data, doc.doc_type)
         _, specs = load_specs(doc.doc_type)
-        records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
+        records = keep_stated_values(repo, doc.ipo_id,
+                                     to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name))
         repo.add_fields(records, reason=f"extraction job {job_id}")
         summary = analysis.summary()
         repo.update_job(job_id, status="done", summary=summary, finished_at=datetime.now(UTC))

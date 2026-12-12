@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from decimal import Decimal
 
 from capcheck.domain.numbers import NumberParseError, Unit, detect_unit, parse_number
 from capcheck.pdf.model import BBox, Page, Word
@@ -67,14 +68,15 @@ class Table:
 
 
 def _numeric(text: str) -> object:
-    """Decimal, None (dash = nil), PLACEHOLDER, or raises NumberParseError."""
+    """Decimal, PLACEHOLDER, or raises NumberParseError. A dash or "Nil" in a financial
+    statement means a nil amount, so it reads as 0 (the citation still shows the dash)."""
     if text.endswith(".") and not text.endswith(".."):
         raise NumberParseError("sentence text, not a table value")
     t = text.strip().rstrip("#*^")
     if t in _PLACEHOLDER_TOKENS or t.replace(" ", "") in _PLACEHOLDER_TOKENS:
         return PLACEHOLDER
     if t in _DASHES:
-        return None
+        return Decimal(0)
     if t.startswith("(") and t.endswith("%)"):
         t = f"({t[1:-2]})"
     return parse_number(t)

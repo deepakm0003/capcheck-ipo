@@ -55,7 +55,7 @@ def test_table_and_text_candidates_carry_location():
                        section("BASIS FOR OFFER PRICE", 3, 3)], 1, 0)
     found = extract_candidates([text_page(0, ["cover"]), pnl, offer], smap,
                                [SPEC["revenue_from_operations"], SPEC["offer_for_sale_shares"],
-                                SPEC["price_band_upper"]])
+                                SPEC["cap_price_times_face_value"]])
 
     revenue = {c.period: c for c in found["revenue_from_operations"]}
     assert revenue["FY26"].value == Decimal("3626.48") and revenue["FY26"].unit is Unit.MILLION
@@ -66,7 +66,7 @@ def test_table_and_text_candidates_carry_location():
     assert ofs.value == Decimal("12174046") and ofs.unit is Unit.COUNT and ofs.page == 3
     assert ofs.bbox[0] > 72  # points at the number, not the start of the line
 
-    price = found["price_band_upper"][0]
+    price = found["cap_price_times_face_value"][0]
     assert price.placeholder and price.value is None  # not disclosed in the RHP, never guessed
 
 
@@ -96,4 +96,4 @@ def test_real_rhp_candidates():
                                          (149, Decimal("-177.37"))}
     assert values("offer_for_sale_shares") == {(89, Decimal("12174046")), (111, Decimal("12174046"))}
     assert values("post_offer_shares") == {(89, Decimal("57282100"))}
-    assert all(c.placeholder for c in found["price_band_upper"])
+    assert all(c.placeholder for c in found["cap_price_times_face_value"])

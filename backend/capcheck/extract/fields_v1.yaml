@@ -200,12 +200,12 @@ fields:
     sections: [THE OFFER, BASIS FOR OFFER PRICE]
     cover: true
 
-  - id: price_band_upper
+  - id: cap_price_times_face_value
     kind: text
     pattern: 'Offer Price is (?P<value>\[●\]|\d[\d,.]*) times the face value'
     unit: multiple
     criticality: critical
     sections: [BASIS FOR OFFER PRICE]
     cover: true
-    primary_source: "price band advertisement / RHP addendum"
+    primary_source: "price band advertisement"
     note: "The RHP is filed before pricing; the band is announced separately."

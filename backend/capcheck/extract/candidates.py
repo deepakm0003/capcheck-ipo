@@ -54,7 +54,7 @@ class Candidate:
     id: str  # stable short ID; the LLM may only answer with one of these
     field: str
     period: str | None
-    value: Decimal | None  # None = printed as nil / dash, or not disclosed (see placeholder)
+    value: Decimal | None  # None = not disclosed (see placeholder); a printed dash is nil = 0
     placeholder: bool  # printed as [●]: not disclosed in this document
     unit: Unit | None
     printed: str  # the value exactly as printed

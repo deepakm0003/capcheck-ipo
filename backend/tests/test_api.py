@@ -127,7 +127,7 @@ def test_end_to_end_tonbo(env):
     pat = next(f for f in fields["fields"] if f["field"] == "pat" and f["period"] == "FY26")
     assert pat["value"] == "508.80" and pat["source"]["file_name"] == "Tonbo_RHP.pdf"
     red = client.get(f"/api/ipos/{ipo_id}/fields", params={"confidence": "RED"}).json()["fields"]
-    assert [f["field"] for f in red] == ["price_band_upper"] and red[0]["value"] is None
+    assert [f["field"] for f in red] == ["cap_price_times_face_value"] and red[0]["value"] is None
 
     # Running again creates version 2 of each field, linked to version 1.
     client.post(f"/api/documents/{doc['id']}/extract")
