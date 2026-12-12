@@ -19,7 +19,7 @@ from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -29,6 +29,7 @@ from capcheck.api.deps import (
     CSRF_VALUE,
     SAFE_METHODS,
     SESSION_COOKIE,
+    AdminDep,
     AuditDep,
     MakerDep,
     PreparerOrCheckerDep,
@@ -44,7 +45,7 @@ from capcheck.api.review import router as review_router
 from capcheck.audit.chain import verify_chain
 from capcheck.auth import NAME_RE, LoginThrottle, issue_token
 from capcheck.config import check_settings, get_settings
-from capcheck.domain.records import CalculatedMetric, ComplianceTest, Confidence, ExtractedField
+from capcheck.domain.records import AuditEvent, CalculatedMetric, ComplianceTest, Confidence, ExtractedField
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
@@ -295,6 +296,24 @@ def list_documents(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> list[Document
     return [_doc_out(d) for d in repo.list_documents(ipo_id)]
 
 
+@app.get("/api/documents/{document_id}/file", response_class=Response,
+         responses={200: {"content": {"application/pdf": {}}}})
+def document_file(document_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: UserDep) -> Response:
+    """The sanitised copy for the PDF viewer (active content removed at upload). The original is
+    never served. Each opening is audited, so who looked at which document is on record."""
+    doc = repo.get_document(document_id)
+    if not doc.sanitised_key:
+        raise HTTPException(status_code=409, detail="this document has no sanitised copy to show")
+    data = store.get(doc.sanitised_key)
+    audit.record(actor=user.name, role=user.role.value, action="document_opened", entity="document",
+                 entity_id=str(doc.id), after={"ipo_id": str(doc.ipo_id), "file_name": doc.file_name})
+    return Response(content=data, media_type="application/pdf", headers={
+        "Content-Disposition": f'inline; filename="{doc.file_name}"',
+        "Cache-Control": "private, no-store",
+        "Content-Security-Policy": "sandbox",
+        "X-Content-Type-Options": "nosniff"})
+
+
 # --- Extraction ------------------------------------------------------------------------------
 
 
@@ -521,6 +540,24 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
 
 
 # --- Audit ---------------------------------------------------------------------------------
+
+
+@app.get("/api/ipos/{ipo_id}/audit", response_model=list[AuditEvent])
+def ipo_audit(ipo_id: UUID, repo: RepoDep, audit: AuditDep, _user: UserDep,
+              limit: Annotated[int, Query(ge=1, le=1000)] = 200) -> list[AuditEvent]:
+    """Audit trail for one IPO and its documents, newest first."""
+    repo.get_ipo(ipo_id)
+    ids = {str(ipo_id), *(str(d.id) for d in repo.list_documents(ipo_id))}
+    events = [e for e in audit.store.all() if e.entity_id in ids]
+    return events[::-1][:limit]
+
+
+@app.get("/api/audit", response_model=list[AuditEvent])
+def all_audit(audit: AuditDep, _user: AdminDep, limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+              action: str | None = None) -> list[AuditEvent]:
+    """Whole audit log, newest first (sign-ins included). Admins only."""
+    events = [e for e in audit.store.all() if action is None or e.action == action]
+    return events[::-1][:limit]
 
 
 @app.get("/api/audit/verify")

@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import openpyxl
 import pytest
 
-from tests.helpers import new_ipo, upload
+from tests.helpers import new_ipo, sign_in, upload
 from tests.test_excel import compile_book
 from tests.test_upload_checks import make_pdf
 from tests.test_working import tonbo_like
@@ -174,3 +174,32 @@ def test_end_to_end_tonbo(env):
     wb, xl = compile_book(xlsx, tmp_path)
     assert xl.evaluate("Reconciliation!B3") == 0 and xl.evaluate("Reconciliation!B4") >= 18
 
+
+def test_viewer_gets_only_the_sanitised_copy(env):
+    client, _, audit, tmp_path = env
+    ipo_id = new_ipo(client)
+    doc = upload(client, ipo_id, make_pdf(2, javascript=True)).json()
+    r = client.get(f"/api/documents/{doc['id']}/file")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/pdf"
+    assert r.content == (tmp_path / "sanitised" / f"{doc['sha256']}.pdf").read_bytes()
+    assert b"/JavaScript" not in r.content and b"/OpenAction" not in r.content
+    assert r.headers["content-security-policy"] == "sandbox" and r.headers["cache-control"] == "private, no-store"
+    assert r.headers["content-disposition"].startswith("inline;")
+    event = audit.store.all()[-1]
+    assert (event.action, event.actor, event.entity_id) == ("document_opened", "maker.1", doc["id"])
+    client.cookies.clear()
+    assert client.get(f"/api/documents/{doc['id']}/file").status_code == 401
+
+
+def test_audit_trail_per_ipo_and_whole_log_for_admins(env):
+    client, *_ = env
+    ipo_id, other = new_ipo(client), new_ipo(client)
+    doc = upload(client, ipo_id, make_pdf()).json()
+    trail = client.get(f"/api/ipos/{ipo_id}/audit").json()
+    assert [e["action"] for e in trail] == ["document_uploaded", "ipo_created"]  # newest first, this IPO only
+    assert trail[0]["entity_id"] == doc["id"] and len(trail[0]["hash"]) == 64
+    assert other not in {e["entity_id"] for e in trail}
+    assert client.get("/api/audit").status_code == 403  # whole log: admins only
+    sign_in(client, "admin.1")
+    logins = client.get("/api/audit", params={"action": "login"}).json()
+    assert [e["actor"] for e in logins] == ["admin.1", "maker.1"]
