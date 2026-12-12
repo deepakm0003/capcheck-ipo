@@ -1,0 +1,81 @@
+# CapCheck policy rules, version 1 (DRAFT).
+#
+# Thresholds come from the UC2 brief. Clause references are filled in after the scanned
+# Investment Policy extract is OCR'd, and every rule must be confirmed by a checker before
+# the engine will give an automated conclusion. Until then results are marked for review.
+
+policy:
+  version: policy_v1-draft
+  source: "AU Bank Investment Policy extract for equity/IPO investments (scanned, 13 pages)"
+  effective_date: null        # set from the policy document
+  confirmed_by: null          # checker user id; null blocks automated conclusions
+
+rules:
+  - id: rating_floor
+    kind: rating_floor
+    description: "Credit rating at least BBB- with Stable outlook"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      min_rating: "BBB-"
+      required_outlook: "Stable"
+
+  - id: min_market_cap
+    kind: min_value
+    description: "Post-issue market capitalisation at least INR 2,000 crore"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      fact: market_cap_crore
+      min: "2000"
+      unit: "INR crore"
+
+  - id: profitability_3y
+    kind: profitability
+    description: "Profitable (PAT > 0) in each of the preceding three financial years"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      years: 3
+
+  - id: min_free_float
+    kind: min_value
+    description: "Post-issue free float at least 10%"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      fact: free_float_pct
+      min: "10"
+      unit: "percent"
+
+  - id: bank_holding_lt_1pct
+    kind: holding_limit
+    description: "Bank holding below 1% of post-issue share capital"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      max_pct: "1"
+
+  - id: group_industry_cap
+    kind: exposure_cap
+    description: "Industry / group allotment concentration at most INR 50 crore"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      cap_crore: "50"
+
+  - id: stop_loss_5pct
+    kind: stop_loss
+    description: "5% stop-loss from acquisition price (post-listing monitoring)"
+    clause: "TBC (to be linked from policy OCR)"
+    params:
+      loss_pct: "5"
+
+# Regulatory capital-market-exposure limits. Values are from RBI DRAFT directions for
+# SFBs (Oct 2025) and must be verified by Compliance before use.
+limits:
+  - id: cme_aggregate
+    description: "Aggregate capital market exposure within 40% of Tier 1 capital"
+    max_pct_of_tier1: "40"
+    source: "RBI draft SFB (Capital Market Exposure) Directions, 24 Oct 2025"
+    status: draft_verify_with_compliance
+
+  - id: cme_direct
+    description: "Direct investment exposure within 20% of Tier 1 capital"
+    max_pct_of_tier1: "20"
+    source: "RBI draft SFB (Capital Market Exposure) Directions, 24 Oct 2025"
+    status: draft_verify_with_compliance

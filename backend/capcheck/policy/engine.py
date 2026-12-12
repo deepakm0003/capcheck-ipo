@@ -1,0 +1,230 @@
+"""Policy-as-code engine.
+
+Loads versioned YAML rules and evaluates them against verified facts. Each rule returns a
+ComplianceTest record with pass / fail / conditional / manual_review. Missing inputs never
+pass: they produce manual_review. Headroom is a formula, never a bid suggestion.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from importlib import resources
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+import yaml
+
+from capcheck.domain.records import ComplianceStatus, ComplianceTest
+
+HUNDRED = Decimal(100)
+CRORE = Decimal(10) ** 7
+
+# Long-term rating scale, best to worst (CRISIL / ICRA / CARE / India Ratings use the same
+# letter grades; agency prefixes such as "CRISIL" are stripped before lookup).
+RATING_SCALE = [
+    "AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-",
+    "BB+", "BB", "BB-", "B+", "B", "B-", "C", "D",
+]
+
+
+@dataclass(frozen=True)
+class PolicyFacts:
+    """Verified inputs for the policy checks. None means not available / not verified."""
+
+    rating: str | None = None
+    rating_outlook: str | None = None
+    market_cap_crore: Decimal | None = None
+    free_float_pct: Decimal | None = None
+    annual_pat_crore: dict[str, Decimal] = field(default_factory=dict)  # e.g. {"FY24": ..}, oldest first
+    stub_pat_crore: dict[str, Decimal] = field(default_factory=dict)  # e.g. {"Q1FY27": ..}
+    post_issue_shares: Decimal | None = None
+    price: Decimal | None = None
+    bank_existing_shares: Decimal | None = None
+    proposed_allotment_crore: Decimal | None = None
+    group_existing_exposure_crore: Decimal | None = None
+    acquisition_price: Decimal | None = None
+    current_price: Decimal | None = None
+
+
+@dataclass(frozen=True)
+class Policy:
+    version: str
+    source: str
+    confirmed_by: str | None
+    rules: list[dict[str, Any]]
+    limits: list[dict[str, Any]]
+
+    @property
+    def confirmed(self) -> bool:
+        return bool(self.confirmed_by)
+
+
+def load_policy(path: str | Path | None = None) -> Policy:
+    if path is None:
+        text = resources.files("capcheck.policy").joinpath("rules/policy_v1.yaml").read_text("utf-8")
+    else:
+        text = Path(path).read_text("utf-8")
+    raw = yaml.safe_load(text)
+    meta = raw["policy"]
+    return Policy(
+        version=meta["version"],
+        source=meta["source"],
+        confirmed_by=meta.get("confirmed_by"),
+        rules=raw["rules"],
+        limits=raw.get("limits", []),
+    )
+
+
+def _fmt(value: Decimal | None, places: int = 2) -> str | None:
+    if value is None:
+        return None
+    return f"{value.quantize(Decimal(1).scaleb(-places)):,}"
+
+
+def _normalise_rating(rating: str) -> str:
+    token = rating.upper().replace("CRISIL", "").replace("ICRA", "").replace("CARE", "")
+    token = token.replace("IND", "").replace("(", "").replace(")", "").strip()
+    return token.replace("–", "-").replace("−", "-").split()[0] if token else token
+
+
+class _Evaluator:
+    def __init__(self, ipo_id: UUID, policy: Policy, facts: PolicyFacts):
+        self.ipo_id, self.policy, self.f = ipo_id, policy, facts
+
+    def record(self, rule: dict, status: ComplianceStatus, actual: str | None, threshold: str,
+               reason: str, headroom: Decimal | None = None) -> ComplianceTest:
+        return ComplianceTest(
+            ipo_id=self.ipo_id, rule_id=rule["id"], description=rule["description"],
+            clause=rule["clause"], threshold=threshold, actual=actual, status=status,
+            headroom_crore=headroom, policy_version=self.policy.version, reason=reason,
+        )
+
+    def missing(self, rule: dict, threshold: str, what: str) -> ComplianceTest:
+        return self.record(rule, ComplianceStatus.MANUAL_REVIEW, None, threshold,
+                           f"input not verified: {what}")
+
+    # --- rule kinds -------------------------------------------------------------------
+
+    def rating_floor(self, rule: dict) -> ComplianceTest:
+        p = rule["params"]
+        threshold = f"{p['min_rating']} / {p['required_outlook']}"
+        if not self.f.rating:
+            return self.missing(rule, threshold, "credit rating")
+        grade = _normalise_rating(self.f.rating)
+        if grade not in RATING_SCALE:
+            return self.record(rule, ComplianceStatus.MANUAL_REVIEW, self.f.rating, threshold,
+                               f"unrecognised rating grade {grade!r}")
+        actual = f"{self.f.rating} / {self.f.rating_outlook or 'outlook not stated'}"
+        if RATING_SCALE.index(grade) > RATING_SCALE.index(p["min_rating"]):
+            return self.record(rule, ComplianceStatus.FAIL, actual, threshold, "rating below floor")
+        if not self.f.rating_outlook:
+            return self.record(rule, ComplianceStatus.MANUAL_REVIEW, actual, threshold, "outlook not stated")
+        if self.f.rating_outlook.strip().lower() != p["required_outlook"].lower():
+            return self.record(rule, ComplianceStatus.CONDITIONAL, actual, threshold,
+                               f"grade meets floor but outlook is {self.f.rating_outlook}")
+        return self.record(rule, ComplianceStatus.PASS, actual, threshold, "rating and outlook meet floor")
+
+    def min_value(self, rule: dict) -> ComplianceTest:
+        p = rule["params"]
+        minimum = Decimal(p["min"])
+        threshold = f">= {_fmt(minimum)} {p['unit']}"
+        value = getattr(self.f, p["fact"])
+        if value is None:
+            return self.missing(rule, threshold, p["fact"])
+        status = ComplianceStatus.PASS if value >= minimum else ComplianceStatus.FAIL
+        return self.record(rule, status, f"{_fmt(value)} {p['unit']}", threshold,
+                           "meets minimum" if status is ComplianceStatus.PASS else "below minimum")
+
+    def profitability(self, rule: dict) -> ComplianceTest:
+        years = int(rule["params"]["years"])
+        threshold = f"PAT > 0 in each of the last {years} financial years"
+        annual = list(self.f.annual_pat_crore.items())
+        if len(annual) < years:
+            return self.missing(rule, threshold, f"PAT for {years} years (have {len(annual)})")
+        last = annual[-years:]
+        actual = "; ".join(f"{period}: {_fmt(v)}" for period, v in last)
+        if any(v <= 0 for _, v in last):
+            return self.record(rule, ComplianceStatus.FAIL, actual, threshold, "loss in a required year")
+        stub_losses = {k: v for k, v in self.f.stub_pat_crore.items() if v < 0}
+        if stub_losses:
+            stub = "; ".join(f"{k}: {_fmt(v)}" for k, v in stub_losses.items())
+            return self.record(rule, ComplianceStatus.CONDITIONAL, f"{actual}; stub {stub}", threshold,
+                               "full years profitable but latest stub period is a loss; "
+                               "reviewer to decide whether the policy counts stub periods")
+        return self.record(rule, ComplianceStatus.PASS, actual, threshold, "profitable in every required year")
+
+    def holding_limit(self, rule: dict) -> ComplianceTest:
+        max_pct = Decimal(rule["params"]["max_pct"])
+        threshold = f"< {max_pct}% of post-issue shares"
+        f = self.f
+        if f.post_issue_shares is None or f.price is None:
+            return self.missing(rule, threshold, "post-issue shares and price")
+        if f.bank_existing_shares is None or f.proposed_allotment_crore is None:
+            return self.missing(rule, threshold, "existing holding (exposure book) and proposed allotment")
+        limit_crore = f.post_issue_shares * max_pct / HUNDRED * f.price / CRORE
+        existing_crore = f.bank_existing_shares * f.price / CRORE
+        total_crore = existing_crore + f.proposed_allotment_crore
+        holding_pct = total_crore * CRORE / f.price / f.post_issue_shares * HUNDRED
+        headroom = limit_crore - total_crore
+        status = ComplianceStatus.PASS if holding_pct < max_pct else ComplianceStatus.FAIL
+        return self.record(rule, status, f"{_fmt(holding_pct, 4)}% (limit value {_fmt(limit_crore)} cr)",
+                           threshold, "headroom = limit - (existing + proposed allotment)", headroom)
+
+    def exposure_cap(self, rule: dict) -> ComplianceTest:
+        cap = Decimal(rule["params"]["cap_crore"])
+        threshold = f"<= {_fmt(cap)} INR crore (industry / group)"
+        f = self.f
+        if f.group_existing_exposure_crore is None or f.proposed_allotment_crore is None:
+            return self.missing(rule, threshold, "group exposure (exposure book) and proposed allotment")
+        total = f.group_existing_exposure_crore + f.proposed_allotment_crore
+        headroom = cap - total
+        status = ComplianceStatus.PASS if total <= cap else ComplianceStatus.FAIL
+        return self.record(rule, status, f"{_fmt(total)} INR crore", threshold,
+                           "headroom = cap - (existing group exposure + proposed allotment)", headroom)
+
+    def stop_loss(self, rule: dict) -> ComplianceTest:
+        loss = Decimal(rule["params"]["loss_pct"])
+        threshold = f"exit review if price falls {loss}% below acquisition price"
+        if self.f.acquisition_price is None:
+            return self.missing(rule, threshold, "acquisition price")
+        trigger = self.f.acquisition_price * (HUNDRED - loss) / HUNDRED
+        if self.f.current_price is None:
+            return self.record(rule, ComplianceStatus.CONDITIONAL, f"trigger price {_fmt(trigger)}", threshold,
+                               "monitoring parameter until listing")
+        status = ComplianceStatus.FAIL if self.f.current_price <= trigger else ComplianceStatus.PASS
+        return self.record(rule, status, f"price {_fmt(self.f.current_price)} vs trigger {_fmt(trigger)}",
+                           threshold, "stop-loss triggered" if status is ComplianceStatus.FAIL else "above trigger")
+
+
+@dataclass(frozen=True)
+class PolicyResult:
+    tests: list[ComplianceTest]
+    conclusion: str  # "all checks passed" | "breach" | "blocked: ..."
+    binding_rule: str | None
+
+
+def evaluate(ipo_id: UUID, facts: PolicyFacts, policy: Policy | None = None) -> PolicyResult:
+    policy = policy or load_policy()
+    ev = _Evaluator(ipo_id, policy, facts)
+    tests = [getattr(ev, rule["kind"])(rule) for rule in policy.rules]
+
+    # Mark the limit with the least headroom as binding.
+    with_headroom = [t for t in tests if t.headroom_crore is not None]
+    binding = min(with_headroom, key=lambda t: t.headroom_crore) if with_headroom else None
+    if binding:
+        tests = [t.model_copy(update={"binding": t.id == binding.id}) for t in tests]
+
+    statuses = {t.status for t in tests}
+    if not policy.confirmed:
+        conclusion = "blocked: policy rules not yet confirmed by a checker"
+    elif ComplianceStatus.MANUAL_REVIEW in statuses:
+        conclusion = "blocked: inputs need manual review"
+    elif ComplianceStatus.FAIL in statuses:
+        conclusion = "breach"
+    elif ComplianceStatus.CONDITIONAL in statuses:
+        conclusion = "conditional: reviewer decision required"
+    else:
+        conclusion = "all checks passed"
+    return PolicyResult(tests, conclusion, binding.rule_id if binding else None)

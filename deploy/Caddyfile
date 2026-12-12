@@ -1,0 +1,17 @@
+# Local: self-signed TLS on https://localhost. On AWS, replace localhost with the domain
+# and Caddy obtains a Let's Encrypt certificate automatically.
+localhost {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	reverse_proxy /api/* api:8000
+	reverse_proxy /health api:8000
+}

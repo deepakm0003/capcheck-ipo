@@ -1,0 +1,58 @@
+# Planning and helper material (kept out of the repo)
+BUILD_PLAN.md
+*Booklet*.pdf
+research_notes/
+reports/
+deck_source/
+scratch/
+tools/local/
+*.local.md
+
+# Secrets and environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Data pack and confidential inputs (never commit bank documents)
+data_pack/
+data/raw/
+data/confidential/
+*.xlsx.tmp
+
+# Generated outputs (sample outputs go in samples/ explicitly)
+outputs/
+runs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Node / front end
+node_modules/
+ui/dist/
+.vite/
+
+# Docker volumes and local services
+pgdata/
+miniodata/
+ollama/
+
+# Editors and OS
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db

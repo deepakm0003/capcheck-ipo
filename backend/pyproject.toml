@@ -1,0 +1,57 @@
+[project]
+name = "capcheck"
+version = "0.1.0"
+description = "CapCheck IPO: evidence-grounded decision support for IPO notes and investment workings"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyyaml>=6.0",
+    "cryptography>=43",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.13",
+    "redis>=5.0",
+    "rq>=1.16",
+    "boto3>=1.34",
+    "pymupdf>=1.24",
+    "pdfplumber>=0.11",
+    "pikepdf>=9.0",
+    "rapidfuzz>=3.9",
+    "xlsxwriter>=3.2",
+    "docxtpl>=0.18",
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "bandit>=1.7",
+    "pip-audit>=2.7",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["capcheck*"]
+
+[tool.setuptools.package-data]
+capcheck = ["policy/rules/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]

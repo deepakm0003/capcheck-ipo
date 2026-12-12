@@ -1,0 +1,87 @@
+# CapCheck IPO
+
+**No cap. Every number checked.**
+
+Evidence-grounded decision support for AU Small Finance Bank's Debt Capital Markets team.
+CapCheck reads an IPO offer document, extracts every required fact with a page-level
+citation, runs all calculations in deterministic code, applies the bank's Investment
+Policy as versioned rules, and drafts the IPO Working, IC Note, exception report and
+audit trail for people to review and approve.
+
+> AI reads, code calculates, a person decides. The language model never produces a number,
+> and CapCheck never makes or suggests an investment decision.
+
+Team IIIT Delhi · AUreka 2026 · UC2 (AI-Powered IPO Note and Investment Working Automation)
+
+## Status
+
+Prototype in progress (prototype phase 10–20 Dec 2026).
+
+| Component | State |
+|---|---|
+| Number normaliser (Indian grouping, brackets, ₹ lakh / million / crore) | done, tested |
+| Decimal calculation engine with lineage and math exceptions | done, tested |
+| Policy-as-code engine: 7 mandatory checks, headroom, binding limit | done, tested |
+| Tamper-evident audit log with signed checkpoints | done, tested |
+| API skeleton (health, AI kill switch, policy, audit verify) | done, tested |
+| Ingestion, PDF parsing, extraction, review UI, outputs | in progress |
+
+## Design principles
+
+- **Every number has a receipt:** source file, page, bounding box and verbatim quote.
+- **The LLM picks, it never writes numbers:** it chooses among candidate spans found by
+  the rules extractor; values are copied from the document and checked in code.
+- **Never guess, never silently choose:** missing fields stay blank and flagged;
+  conflicting sources go to a conflict register for a reviewer.
+- **Policy as code:** versioned YAML rules with clause references, confirmed by a checker
+  before the engine gives an automated conclusion.
+- **Tamper-evident history:** hash-chained events plus Ed25519-signed checkpoints held
+  outside the database.
+- **Data stays in the bank:** confidential documents are processed only by local models;
+  an AI kill switch offers remote, local-only and deterministic-only modes.
+
+## Repository layout
+
+```
+backend/
+  capcheck/
+    domain/     records (the brief's 5 record types) and number parsing
+    engine/     Decimal metrics and identity checks
+    policy/     policy engine and rules/policy_v1.yaml
+    audit/      hash-chained audit log and signed checkpoints
+    api/        FastAPI application
+  tests/        unit tests (pytest)
+db/init/        least-privilege database roles
+deploy/         Caddy reverse proxy with security headers
+docker-compose.yml
+```
+
+## Run the tests
+
+```bash
+cd backend
+uv venv .venv && uv pip install --python .venv -e ".[dev]"
+.venv/Scripts/python -m pytest        # Windows (use .venv/bin/python on Linux/macOS)
+```
+
+## Run the stack
+
+```bash
+cp .env.example .env      # fill in passwords and keys; never commit .env
+docker compose up --build
+```
+
+The API is served behind Caddy at `https://localhost` (health check: `/health`,
+interactive API docs: `/docs` on the API container).
+
+## Security notes
+
+- Containers run as non-root with read-only filesystems, all Linux capabilities dropped
+  and `no-new-privileges`.
+- The PDF-parsing worker sits on an internal network with no internet access.
+- The application database role can insert and read evidence and audit rows but cannot
+  update, delete or truncate them.
+- Secrets are read from the environment only; `.env` is git-ignored.
+- Designed to align with RBI's Guidance on Model Risk Management (Dec 2026), the RBI IT
+  Governance Master Direction (2023), CERT-In Directions (2022) and the OWASP Top 10 for
+  LLM Applications (2025).

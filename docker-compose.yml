@@ -1,0 +1,98 @@
+# CapCheck IPO — local stack. Same images deploy to AWS (EC2 + RDS + S3).
+# Security defaults: non-root containers, read-only filesystems, all capabilities dropped,
+# parsing worker on an internal network with no internet access.
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp"]
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: capcheck
+      POSTGRES_USER: capcheck_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      CAPCHECK_APP_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U capcheck_owner -d capcheck"]
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [internal]
+    <<: *hardening
+
+  minio:
+    image: minio/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in .env}
+    volumes:
+      - miniodata:/data
+    networks: [internal]
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    env_file: .env
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    networks: [internal, edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      retries: 5
+    <<: *hardening
+
+  # Parses untrusted PDFs: internal network only, so a compromised parser cannot reach the internet.
+  worker-parse:
+    build: ./backend
+    command: ["rq", "worker", "--url", "redis://redis:6379/0", "parse"]
+    env_file: .env
+    depends_on: [redis, postgres]
+    networks: [internal]
+    mem_limit: 6g
+    pids_limit: 256
+    <<: *hardening
+
+  # Calls the LLM gateway (needs egress to the model provider) on already-parsed, public text.
+  worker-llm:
+    build: ./backend
+    command: ["rq", "worker", "--url", "redis://redis:6379/0", "llm"]
+    env_file: .env
+    depends_on: [redis, postgres]
+    networks: [internal, edge]
+    <<: *hardening
+
+  caddy:
+    image: caddy:2-alpine
+    ports: ["443:443", "80:80"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+    depends_on: [api]
+    networks: [edge]
+    restart: unless-stopped
+
+networks:
+  internal:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata:
+  miniodata:
+  caddydata:
