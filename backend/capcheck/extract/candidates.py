@@ -20,7 +20,7 @@ from typing import Any
 import yaml
 
 from capcheck.domain.numbers import NumberParseError, Unit, parse_number
-from capcheck.pdf.model import BBox, Page
+from capcheck.pdf.model import BBox, Page, Word
 from capcheck.pdf.sections import SectionMap
 from capcheck.pdf.tables import PLACEHOLDER, Row, Table, read_table
 
@@ -128,6 +128,11 @@ def _table_candidates(spec: FieldSpec, table: Table, section: str) -> list[Candi
     return out
 
 
+def _is_token(word: Word, token: str) -> bool:
+    """The printed word is the value itself, allowing a currency sign or trailing punctuation."""
+    return word.text.strip(",.;").removeprefix("₹") == token
+
+
 def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidate]:
     assert spec.pattern is not None
     out = []
@@ -140,8 +145,8 @@ def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidat
             continue
         # Locate the printed token on the page for the citation box (first match after the label).
         label_start = joined[: m.start()].count(" ")
-        word = next((w for w in page.words[label_start:] if w.text.strip(",.;") == token), None)
-        word = word or next((w for w in page.words if w.text.strip(",.;") == token), None)
+        word = next((w for w in page.words[label_start:] if _is_token(w, token)), None)
+        word = word or next((w for w in page.words if _is_token(w, token)), None)
         if word is None:
             continue  # cannot point to it on the page: not a usable candidate
         unit = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE,
@@ -149,7 +154,7 @@ def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidat
         quote = joined[max(0, m.start() - 40): m.end() + 40].strip()
         out.append(Candidate(
             id=_candidate_id(spec.id, page.number, word.bbox, None), field=spec.id, period=None, value=value,
-            placeholder=token == PLACEHOLDER, unit=unit, printed=token, page=page.number, bbox=word.bbox,
+            placeholder=token == PLACEHOLDER, unit=unit, printed=word.text, page=page.number, bbox=word.bbox,
             quote=quote, section=section, label=m.group(0)[:120],
         ))
     return out
@@ -163,6 +168,10 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
     def table_on(n: int) -> Table | None:
         if n not in tables:
             tables[n] = read_table(by_number[n]) if n in by_number else None
+            table = tables[n]
+            prev = tables.get(n - 1) if n - 1 in tables else (table_on(n - 1) if n - 1 in by_number else None)
+            if table and prev and all(c.period is None for c in table.columns):
+                tables[n] = _continue_header(table, prev)
         return tables[n]
 
     result: dict[str, list[Candidate]] = {}
@@ -185,6 +194,23 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
                     found += _text_candidates(spec, by_number[n], section.title)
         result[spec.id] = _dedupe(found)
     return result
+
+
+def _continue_header(table: Table, prev: Table) -> Table:
+    """A statement that runs onto the next page often omits the period header. Reuse the
+    previous page's periods only when every column lines up with one of its columns."""
+    labelled = [c for c in prev.columns if c.period]
+    if not labelled:
+        return table
+    columns = []
+    for col in table.columns:
+        match = min(prev.columns, key=lambda c: abs(c.right - col.right))
+        if abs(match.right - col.right) > 6:
+            return table  # layout differs: leave periods unknown
+        columns.append(match)
+    if [c.period for c in columns].count(None) == len(columns):
+        return table
+    return Table(table.page, table.unit or prev.unit, table.unit_caption or prev.unit_caption, columns, table.rows)
 
 
 def _dedupe(cands: list[Candidate]) -> list[Candidate]:

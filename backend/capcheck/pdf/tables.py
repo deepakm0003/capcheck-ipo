@@ -206,7 +206,7 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
         return all(_YEAR.match(w.text) for w, _ in vals)
 
     data = [(r, lw, vals) for r, lw, vals in parsed if len(vals) >= min_value_columns and not is_header(vals)]
-    if len(data) < 3:
+    if len(data) < 2:
         return None
 
     rights = _cluster([w.bbox[2] for _, _, vals in data for w, _ in vals])
