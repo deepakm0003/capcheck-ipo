@@ -1,0 +1,28 @@
+# Answer key: Tonbo Imaging India Limited, price band advertisement.
+#
+# Built by reading the page text directly, independently of the CapCheck extractor.
+# Pages are physical PDF pages. Values as printed, commas removed.
+
+document: Tonbo_Price_Band_Ad.pdf
+doc_type: price_band_ad
+sha256: 947211830c22f409884f24df2a43d88bb504f5d64861b4ae96fc3111a3a7ac7a
+source_url: https://live.jmfl.com/od/UploadedFiles/1ACACE31-A0DB-415D-B763-B1A5992D36D6.pdf
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+fields:
+  - {field: price_band_lower, unit: INR, page: 1, value: "665.00"}
+  - {field: price_band_upper, unit: INR, page: 1, value: "700.00"}
+  - {field: floor_price_times_face_value, unit: x, page: 1, value: "332.50"}
+  - {field: cap_price_times_face_value, unit: x, page: 1, value: "350.00"}
+  - {field: min_bid_lot, unit: count, page: 1, value: "21"}
+  - {field: employee_discount, unit: INR, page: 1, value: "65"}
+  - {field: offer_size_at_floor_million, unit: INR million, page: 1, value: "8094.83"}
+  - {field: offer_size_at_cap_million, unit: INR million, page: 1, value: "8520.92"}
+  - {field: market_cap_at_floor_million, unit: INR million, page: 1, value: "38092.60"}
+  - {field: market_cap_at_cap_million, unit: INR million, page: 1, value: "40097.47"}
+  - {field: pe_diluted_at_floor, unit: x, page: 1, value: "74.89"}
+  - {field: pe_diluted_at_cap, unit: x, page: 1, value: "78.83"}
+  - {field: peer_average_pe, unit: x, page: 1, value: "81.62"}
+  - {field: weighted_average_ronw, unit: percent, page: 1, value: "20.40"}

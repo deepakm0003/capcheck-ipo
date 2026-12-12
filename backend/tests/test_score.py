@@ -1,0 +1,90 @@
+import os
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from capcheck.domain.records import Basis, Confidence, ValidationStatus
+from capcheck.evaluation.score import AnswerKey, KeyValue, Outcome, judge, load_key, main, score, to_markdown
+from tests.test_working import fld
+
+KEYS = Path(__file__).parent.parent / "eval" / "answer_keys"
+RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
+AD_PATH = os.environ.get("CAPCHECK_TONBO_AD", "../../data_pack/public/Tonbo_Price_Band_Ad.pdf")
+
+
+def kv(value, unit="INR million", period="FY26"):
+    return KeyValue("pat", period, unit, None if value is None else Decimal(value), 334)
+
+
+def test_outcomes():
+    assert judge(kv("508.80"), fld("pat", "508.80", "FY26", "INR million")) is Outcome.CORRECT_GREEN
+    assert judge(kv("508.80"), fld("pat", "508.8", "FY26", "INR million")) is Outcome.CORRECT_GREEN  # same number
+    assert judge(kv("508.80"), fld("pat", "50.88", "FY26", "INR crore")) is Outcome.CORRECT_GREEN  # same rupees
+    assert judge(kv("508.80"), fld("pat", "580.80", "FY26", "INR million")) is Outcome.WRONG_GREEN
+    amber = fld("pat", "580.80", "FY26", "INR million", confidence=Confidence.AMBER)
+    assert judge(kv("508.80"), amber) is Outcome.WRONG_REVIEW
+    # a person confirming a wrong value makes it a silent error too
+    assert judge(kv("508.80"), amber.model_copy(update={"created_by": "checker.1"})) is Outcome.WRONG_GREEN
+    red = fld("pat", None, "FY26", "INR million", confidence=Confidence.RED, status=ValidationStatus.CONFLICT)
+    assert judge(kv("508.80"), red) is Outcome.WITHHELD
+    assert judge(kv("508.80"), None) is Outcome.NOT_EXTRACTED
+    missing = fld("x", None, confidence=Confidence.RED, status=ValidationStatus.MISSING)
+    assert judge(kv(None, "x", None), missing) is Outcome.PLACEHOLDER_OK
+    assert judge(kv(None, "x", None), fld("x", "350", unit="x")) is Outcome.PLACEHOLDER_MISSED
+
+
+def test_score_summary_and_report():
+    key = AnswerKey("RHP.pdf", "rhp", "0" * 64, {"FY24": "standalone"},
+                    [kv("508.80"), kv("685.43", period="FY24"), kv("727.57", period="FY25")], None)
+    fields = [fld("pat", "508.80", "FY26", "INR million"),
+              fld("pat", "685.43", "FY24", "INR million", basis=Basis.CONSOLIDATED),
+              fld("pat", "999.99", "FY25", "INR million", confidence=Confidence.AMBER),
+              fld("revenue_from_operations", "1", "FY26", "INR million")]
+    s = score(key, fields)
+    assert s.silent_errors == 0 and s.green_precision == 1.0
+    assert s.auto_coverage == pytest.approx(2 / 3) and s.caught_or_correct == 1.0
+    assert s.basis_mismatches == 1  # FY24 is standalone in the key
+    assert s.extra_fields == ["revenue_from_operations FY26"]
+    report = to_markdown([s])
+    assert "| RHP.pdf | development | 3 | 0 |" in report and "not yet spot-checked" in report
+    assert "999.99" in report  # every problem row is listed
+
+
+def test_answer_keys_load_and_are_internally_consistent():
+    """The key was read by hand, so check it against the RHP's own accounting identities:
+    a misread figure shows up here."""
+    rhp = load_key(KEYS / "tonbo_rhp.yaml")
+    ad = load_key(KEYS / "tonbo_price_band_ad.yaml")
+    assert len(rhp.values) == 90 and len(ad.values) == 14
+    v = {(x.field, x.period): x.value for x in rhp.values}
+    for p in ("Jun-2026", "FY26", "FY25", "FY24"):
+        assert v[("total_income", p)] == v[("revenue_from_operations", p)] + v[("other_income", p)]
+        assert v[("profit_before_exceptional_items_and_tax", p)] == v[("total_income", p)] - v[("total_expenses", p)]
+        ebitda = (v[("profit_before_exceptional_items_and_tax", p)] + v[("finance_costs", p)]
+                  + v[("depreciation_amortisation", p)] - v[("other_income", p)])
+        assert abs(ebitda - v[("ebitda_reported", p)]) <= Decimal("0.04")  # RHP rounds each line
+        margin = v[("pat", p)] / v[("total_income", p)] * 100
+        assert abs(margin - v[("pat_margin_reported", p)]) <= Decimal("0.005")
+    a = {x.field: x.value for x in ad.values}
+    assert a["market_cap_at_cap_million"] == v[("post_offer_shares", None)] * a["price_band_upper"] / 10**6
+    assert a["cap_price_times_face_value"] == a["price_band_upper"] / v[("face_value", None)]
+
+
+def test_duplicate_key_entries_are_rejected(tmp_path):
+    path = tmp_path / "k.yaml"
+    path.write_text("document: a\ndoc_type: rhp\nsha256: x\nfields:\n"
+                    "  - {field: pat, unit: x, page: 1, value: '1'}\n  - {field: pat, unit: x, page: 2, value: '2'}\n")
+    with pytest.raises(ValueError, match="duplicate"):
+        load_key(path)
+
+
+@pytest.mark.skipif(not (os.path.exists(RHP_PATH) and os.path.exists(AD_PATH)), reason="Tonbo documents not downloaded")
+def test_tonbo_scores(tmp_path):
+    out = tmp_path / "report.md"
+    code = main(["--doc", f"{RHP_PATH}:rhp:{KEYS / 'tonbo_rhp.yaml'}",
+                 "--doc", f"{AD_PATH}:price_band_ad:{KEYS / 'tonbo_price_band_ad.yaml'}", "--out", str(out)])
+    assert code == 0  # no silent errors
+    text = out.read_text("utf-8")
+    assert "| Tonbo_RHP.pdf | development | 90 | 0 | 100.0% |" in text
+    assert "| Tonbo_Price_Band_Ad.pdf | development | 14 | 0 | 100.0% |" in text
