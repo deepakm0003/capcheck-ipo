@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     s3_bucket: str = "capcheck-documents"
     s3_access_key: SecretStr | None = None
     s3_secret_key: SecretStr | None = None
+    s3_kms_key_id: str | None = None
+    storage_backend: str = "local"  # local | s3
+    local_storage_dir: str = "data/objects"
+    clamd_host: str | None = None
+    clamd_port: int = 3310
 
     ai_mode: AIMode = AIMode.REMOTE
     openai_api_key: SecretStr | None = None

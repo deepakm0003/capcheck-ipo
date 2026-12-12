@@ -37,3 +37,41 @@ def test_policy_endpoint_and_audit():
 def test_unknown_fields_rejected():
     r = client.post(f"/api/ipos/{uuid4()}/policy/evaluate", json={"recommend": "subscribe"})
     assert r.status_code == 422
+
+
+def test_upload_registers_and_sanitises(tmp_path, monkeypatch):
+    from capcheck.api import main
+    from capcheck.ingest.storage import LocalStore
+    from tests.test_upload_checks import make_pdf
+
+    monkeypatch.setattr(main, "get_store", lambda: LocalStore(tmp_path))
+    r = client.post(f"/api/ipos/{uuid4()}/documents",
+                    files={"file": ("../../Tonbo RHP.pdf", make_pdf(2, javascript=True), "application/pdf")},
+                    data={"doc_type": "rhp", "confidentiality": "public"})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["page_count"] == 2
+    assert body["file_name"] == "Tonbo RHP.pdf"  # path parts stripped
+    assert "/OpenAction" in body["active_content_removed"]
+    assert (tmp_path / "originals" / f"{body['sha256']}.pdf").exists()
+    assert (tmp_path / "sanitised" / f"{body['sha256']}.pdf").exists()
+
+
+def test_upload_rejects_non_pdf_and_logs_it(tmp_path, monkeypatch):
+    from capcheck.api import main
+    from capcheck.ingest.storage import LocalStore
+
+    monkeypatch.setattr(main, "get_store", lambda: LocalStore(tmp_path))
+    r = client.post(f"/api/ipos/{uuid4()}/documents",
+                    files={"file": ("invoice.pdf", b"MZ\x90 not a pdf", "application/pdf")},
+                    data={"doc_type": "rhp", "confidentiality": "public"})
+    assert r.status_code == 422 and "not a PDF" in r.json()["detail"]
+    assert not any(tmp_path.iterdir())
+    events = main.audit_log.store.all()
+    assert events[-1].action == "upload_rejected"
+
+
+def test_upload_rejects_unknown_doc_type():
+    r = client.post(f"/api/ipos/{uuid4()}/documents", files={"file": ("a.pdf", b"%PDF-", "application/pdf")},
+                    data={"doc_type": "shell_script", "confidentiality": "public"})
+    assert r.status_code == 422

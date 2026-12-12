@@ -56,3 +56,5 @@ ollama/
 .claude/
 .DS_Store
 Thumbs.db
+data/objects/
+backend/data/
