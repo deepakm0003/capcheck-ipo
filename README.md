@@ -33,6 +33,9 @@ Prototype in progress (prototype phase 10–20 Dec 2026).
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
+| Accuracy scoring against hand-built answer keys (Tonbo: 104 of 104 right, 0 silent errors) | done, tested |
+| LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
+| AI label check (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | IC note, review UI | in progress |
 
 ## Design principles
