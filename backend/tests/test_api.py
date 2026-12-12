@@ -25,6 +25,7 @@ AD_PATH = os.environ.get("CAPCHECK_TONBO_AD", "../../data_pack/public/Tonbo_Pric
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     monkeypatch.setenv("CAPCHECK_JOB_BACKEND", "inline")
+    monkeypatch.setenv("CAPCHECK_AI_MODE", "deterministic_only")  # tests never call a model
     get_settings.cache_clear()
     repo, audit, store = InMemoryRepository(), AuditLog(InMemoryAuditStore()), LocalStore(tmp_path)
     main.app.dependency_overrides.update({
@@ -50,7 +51,8 @@ def upload(client, ipo_id, data, name="Tonbo RHP.pdf", doc_type="rhp"):
 def test_health(env):
     client, *_ = env
     assert client.get("/health").json()["status"] == "ok"
-    assert client.get("/api/ai-mode").json()["ai_mode"] in {"remote", "local_only", "deterministic_only"}
+    mode = client.get("/api/ai-mode").json()
+    assert mode["ai_mode"] == "deterministic_only" and "key" not in str(mode).lower()
 
 
 def test_ipo_lifecycle_and_user_header(env):

@@ -69,9 +69,14 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/ai-mode")
-def ai_mode() -> dict[str, str]:
-    """Current AI kill-switch position: remote, local_only or deterministic_only."""
-    return {"ai_mode": get_settings().ai_mode.value}
+def ai_mode() -> dict[str, Any]:
+    """Current AI kill-switch position (remote, local_only or deterministic_only) and what is
+    configured behind it. Never returns a key."""
+    s = get_settings()
+    return {"ai_mode": s.ai_mode.value, "remote_model": s.openai_model if s.openai_api_key else None,
+            "local_model": s.ollama_model if s.ollama_url else None, "label_check": s.ai_label_check,
+            "max_tokens_per_ipo": s.llm_max_tokens_per_ipo,
+            "rule": "public documents may use the remote model; internal and confidential stay local"}
 
 
 # --- IPOs ------------------------------------------------------------------------------
