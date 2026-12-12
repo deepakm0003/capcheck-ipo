@@ -1,13 +1,22 @@
 import json
 from decimal import Decimal
+from uuid import uuid4
 
 import pytest
 
+from capcheck.config import get_settings
 from capcheck.domain.numbers import Unit
-from capcheck.domain.records import Confidence, ValidationStatus
+from capcheck.domain.records import Confidence, ExtractedField, SourceRef, ValidationStatus
 from capcheck.extract.candidates import Candidate, load_specs
 from capcheck.extract.verify import FieldResult
-from capcheck.llm.label_check import apply_label_check, build_request, items_for, parser_for, run_label_check
+from capcheck.llm.label_check import (
+    LabelCheckOutcome,
+    build_request,
+    downgrade_latest,
+    items_from_map,
+    label_map_for,
+    parser_for,
+)
 from tests.test_llm_gateway import IPO, Fake, gateway, ok
 
 # --- label check -----------------------------------------------------------------------
@@ -27,7 +36,10 @@ def result(label, confidence=Confidence.GREEN):
 
 
 def test_label_request_allows_only_our_ids_and_verdicts():
-    items = items_for([result("Restated Profit for the year"), result("Total comprehensive income")], SPECS)
+    label_map = label_map_for([result("Restated Profit for the year"), result("Total comprehensive income")], SPECS)
+    assert label_map == [["pat", "FY26", ["Restated Profit for the year"]],
+                         ["pat", "FY26", ["Total comprehensive income"]]]
+    items = items_from_map(label_map)
     req = build_request(items)
     entry = req.schema["properties"]["verdicts"]["items"]["properties"]
     assert entry["id"]["enum"] == ["L1", "L2"] and entry["verdict"]["enum"] == ["matches", "does_not_match", "unsure"]
@@ -42,20 +54,23 @@ def test_label_request_allows_only_our_ids_and_verdicts():
             parse(bad)
 
 
-def test_label_check_downgrades_but_never_upgrades():
-    gw, _ = gateway(Fake(replies=[ok(json.dumps({"verdicts": [
-        {"id": "L1", "verdict": "matches"}, {"id": "L2", "verdict": "does_not_match"}]}))]))
-    good, wrong = result("Restated Profit for the year"), result("Total comprehensive income")
-    amber = FieldResult("pat", "FY25", Decimal("1"), Unit.MILLION, Confidence.AMBER, ValidationStatus.NEEDS_REVIEW,
-                        [cand("Restated Profit for the year")], [], ["agreement: single location only"])
-    outcome = run_label_check(gw, [good, wrong, amber], SPECS, ipo_id=IPO, classification="public", actor="a")
-    out, downgraded = apply_label_check([good, wrong, amber], outcome)
-    assert downgraded == 1
-    assert out[0].confidence is Confidence.GREEN and any("agrees" in c for c in out[0].checks_passed)
-    assert out[1].confidence is Confidence.AMBER and out[1].status is ValidationStatus.NEEDS_REVIEW
-    assert "is not pat" in out[1].checks_failed[-1]
-    assert out[2].confidence is Confidence.AMBER  # "matches" never raises confidence
-    assert all(r.value == Decimal("508.80") for r in out[:2])  # values untouched
+def test_downgrade_only_green_machine_values_from_this_document():
+    doc, other = uuid4(), uuid4()
+
+    def rec(period, *, confidence=Confidence.GREEN, created_by="system", document=doc):
+        return ExtractedField(ipo_id=IPO, field="pat", period=period, value=Decimal("1"), confidence=confidence,
+                              status=ValidationStatus.VERIFIED, created_by=created_by,
+                              source=SourceRef(document_id=document, file_name="f.pdf", page=1, quote="q"))
+
+    latest = [rec("FY26"), rec("FY25", confidence=Confidence.AMBER), rec("FY24", created_by="maker.1"),
+              rec("FY23", document=other), rec("FY22")]
+    wrong, right = "Total comprehensive income", "Restated Profit for the year"
+    label_map = [["pat", p, [wrong]] for p in ("FY26", "FY25", "FY24", "FY23")] + [["pat", "FY22", [right]]]
+    items = items_from_map(label_map)
+    outcome = LabelCheckOutcome({"L1": "does_not_match", "L2": "matches"}, items, "fake", "m")
+    [down] = downgrade_latest(latest, label_map, outcome, doc)
+    assert down.period == "FY26" and down.confidence is Confidence.AMBER and down.value == Decimal("1")
+    assert down.id != latest[0].id and "is not pat" in down.checks_failed[-1] and down.reason
 
 
 # --- extraction job integration --------------------------------------------------------
@@ -83,28 +98,54 @@ def stub_analyse(results):
     return lambda data, doc_type: Analysis(1, SectionMap([], 0, 0), None, results, "fields_v1", 0.1, [], [])
 
 
-def test_job_applies_label_check(tmp_path):
-    from capcheck.pipeline.extraction import run_job
+def test_extraction_hands_labels_to_the_llm_step(tmp_path, monkeypatch):
+    from capcheck.pipeline.extraction import run_job, run_label_check_job
 
+    monkeypatch.setenv("CAPCHECK_AI_MODE", "remote")
+    get_settings.cache_clear()
     repo, store, ipo, job = job_setup(tmp_path)
     reply = json.dumps({"verdicts": [{"id": "L1", "verdict": "does_not_match"}]})
     gw, audit = gateway(Fake(replies=[ok(reply)]))
+    handed = []
     run_job(job.id, repo=repo, store=store, audit=audit, analyse=stub_analyse([result("Total comprehensive income")]),
-            gateway=gw)
+            after=handed.append)
+    parsed = repo.get_job(job.id)
+    assert handed == [job.id] and parsed.summary["ai_label_check"] == {"status": "queued", "labels": 1}
+    assert parsed.summary["label_map"] == [["pat", "FY26", ["Total comprehensive income"]]]
+    assert next(f for f in repo.latest_fields(ipo.id) if f.field == "pat").confidence is Confidence.GREEN
+    assert "label_map" not in audit.store.all()[-1].after  # labels stay on the job, not in the audit log
+
+    run_label_check_job(job.id, repo=repo, audit=audit, gateway=gw)
     done = repo.get_job(job.id)
     assert done.status == "done" and done.summary["ai_label_check"]["downgraded"] == 1
-    pat = next(f for f in repo.latest_fields(ipo.id) if f.field == "pat")
-    assert pat.confidence is Confidence.AMBER and pat.value == Decimal("508.80")
+    history = repo.field_history(ipo.id, "pat", "FY26")
+    assert [(h.version, h.confidence) for h in history] == [(1, Confidence.GREEN), (2, Confidence.AMBER)]
+    assert history[1].value == Decimal("508.80")
+    assert [e.action for e in audit.store.all()][-2:] == ["llm_call", "ai_label_check_finished"]
+    get_settings.cache_clear()
 
 
-def test_job_without_ai_keeps_rules_result(tmp_path):
-    from capcheck.pipeline.extraction import run_job
+def test_confidential_document_keeps_rules_result(tmp_path):
+    from capcheck.pipeline.extraction import run_job, run_label_check_job
 
     repo, store, ipo, job = job_setup(tmp_path, classification="confidential")
     gw, audit = gateway(Fake(replies=[ok()]))  # remote only, and the document is confidential
-    run_job(job.id, repo=repo, store=store, audit=audit, analyse=stub_analyse([result("Restated Profit")]),
-            gateway=gw)
+    run_job(job.id, repo=repo, store=store, audit=audit, analyse=stub_analyse([result("Restated Profit")]))
+    run_label_check_job(job.id, repo=repo, audit=audit, gateway=gw)
     done = repo.get_job(job.id)
     assert done.status == "done" and done.summary["ai_label_check"]["status"] == "skipped"
     assert "confidential" in done.summary["ai_label_check"]["reason"]
     assert next(f for f in repo.latest_fields(ipo.id) if f.field == "pat").confidence is Confidence.GREEN
+
+
+def test_ai_off_means_no_hand_over(tmp_path, monkeypatch):
+    from capcheck.pipeline.extraction import run_job
+
+    monkeypatch.setenv("CAPCHECK_AI_MODE", "deterministic_only")
+    get_settings.cache_clear()
+    repo, store, _, job = job_setup(tmp_path)
+    handed = []
+    run_job(job.id, repo=repo, store=store, audit=gateway()[1], analyse=stub_analyse([result("Restated Profit")]),
+            after=handed.append)
+    assert handed == [] and repo.get_job(job.id).summary["ai_label_check"]["status"] == "skipped"
+    get_settings.cache_clear()

@@ -8,16 +8,21 @@ a number. A "does_not_match" moves a GREEN value to AMBER for a person to look a
 can never raise a value's confidence.
 
 Only short row labels and field definitions are sent, never page text.
+
+In production the check runs in its own worker, apart from PDF parsing: the parsing worker
+has no internet access by design. Parsing saves the rules result and a label map (which row
+labels each value came from); the LLM worker asks the model about those labels and adds an
+AMBER version of any GREEN value whose label it rejects.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from capcheck.domain.records import Confidence, ValidationStatus
+from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus, utcnow
 from capcheck.extract.candidates import FieldSpec
 from capcheck.extract.verify import FieldResult
 from capcheck.llm.gateway import Gateway, LLMRequest
@@ -73,18 +78,56 @@ class LabelCheckOutcome:
     model: str
 
 
-def items_for(results: Sequence[FieldResult], specs: Sequence[FieldSpec]) -> list[LabelItem]:
-    """One item per distinct (field, label) among values found in tables."""
+LabelMap = list[list]  # [[field, period, [label, ...]], ...]  (JSON-safe, stored on the job)
+
+
+def label_map_for(results: Sequence[FieldResult], specs: Sequence[FieldSpec]) -> LabelMap:
+    """Which table row labels each checkable value was read from."""
     table_fields = {s.id for s in specs if s.kind == "table" and s.id in DEFINITIONS}
-    seen: dict[tuple[str, str], LabelItem] = {}
+    out = []
     for r in results:
-        if r.field not in table_fields:
-            continue
-        for c in r.sources:
-            key = (r.field, c.label.strip())
-            if key[1] and key not in seen:
-                seen[key] = LabelItem(f"L{len(seen) + 1}", r.field, key[1][:160])
+        labels = sorted({c.label.strip()[:160] for c in r.sources if c.label.strip()})
+        if r.field in table_fields and labels:
+            out.append([r.field, r.period, labels])
+    return out
+
+
+def items_from_map(label_map: LabelMap) -> list[LabelItem]:
+    seen: dict[tuple[str, str], LabelItem] = {}
+    for field, _period, labels in label_map:
+        for label in labels:
+            if field in DEFINITIONS and (field, label) not in seen:
+                seen[(field, label)] = LabelItem(f"L{len(seen) + 1}", field, label)
     return list(seen.values())
+
+
+def ask(gateway: Gateway, items: Sequence[LabelItem], *, ipo_id: UUID, classification: str,
+        actor: str) -> LabelCheckOutcome:
+    response = gateway.call(build_request(items), parser_for(items), ipo_id=ipo_id, classification=classification,
+                            actor=actor)
+    return LabelCheckOutcome(response.data, list(items), response.provider, response.model)
+
+
+def downgrade_latest(latest: Sequence[ExtractedField], label_map: LabelMap, outcome: LabelCheckOutcome,
+                     document_id: UUID) -> list[ExtractedField]:
+    """New AMBER versions for GREEN, machine-made values from this document whose label the
+    model rejected. Values a person reviewed, or read from another document, are left alone."""
+    verdict = {(i.field, i.label): outcome.verdicts[i.id] for i in outcome.items}
+    by_key = {(f.field, f.period): f for f in latest}
+    out = []
+    for field, period, labels in label_map:
+        rec = by_key.get((field, period))
+        if (rec is None or rec.created_by != "system" or rec.confidence is not Confidence.GREEN
+                or rec.source is None or rec.source.document_id != document_id):
+            continue
+        rejected = sorted(lbl for lbl in labels if verdict.get((field, lbl)) == "does_not_match")
+        if rejected:
+            why = f"meaning: AI label check ({outcome.model}) says {rejected[0]!r} is not {field}"
+            out.append(rec.model_copy(update={
+                "id": uuid4(), "created_at": utcnow(), "confidence": Confidence.AMBER,
+                "status": ValidationStatus.NEEDS_REVIEW, "checks_failed": (*rec.checks_failed, why),
+                "reason": "AI label check: the row label may not mean this field"}))
+    return out
 
 
 def build_request(items: Sequence[LabelItem]) -> LLMRequest:
@@ -121,37 +164,3 @@ def parser_for(items: Sequence[LabelItem]):
         return out
 
     return parse
-
-
-def run_label_check(gateway: Gateway, results: Sequence[FieldResult], specs: Sequence[FieldSpec], *,
-                    ipo_id: UUID, classification: str, actor: str) -> LabelCheckOutcome | None:
-    items = items_for(results, specs)
-    if not items:
-        return None
-    response = gateway.call(build_request(items), parser_for(items), ipo_id=ipo_id,
-                            classification=classification, actor=actor)
-    return LabelCheckOutcome(response.data, items, response.provider, response.model)
-
-
-def apply_label_check(results: Sequence[FieldResult], outcome: LabelCheckOutcome) -> tuple[list[FieldResult], int]:
-    """Downgrade GREEN values whose label the model says does not mean the field. Returns the
-    new results and how many were downgraded. Never raises a confidence."""
-    verdict = {(i.field, i.label): outcome.verdicts[i.id] for i in outcome.items}
-    out, downgraded = [], 0
-    for r in results:
-        labels = {c.label.strip()[:160] for c in r.sources}
-        said = {lbl: verdict.get((r.field, lbl)) for lbl in labels}
-        rejected = sorted(lbl for lbl, v in said.items() if v == "does_not_match")
-        unsure = sorted(lbl for lbl, v in said.items() if v == "unsure")
-        passed, failed = list(r.checks_passed), list(r.checks_failed)
-        if rejected:
-            failed.append(f"meaning: AI label check ({outcome.model}) says {rejected[0]!r} is not {r.field}")
-        elif unsure:
-            passed.append(f"meaning: AI label check unsure about {unsure[0]!r}")
-        elif any(v == "matches" for v in said.values()):
-            passed.append(f"meaning: AI label check agrees ({outcome.model})")
-        if rejected and r.confidence is Confidence.GREEN:
-            r = replace(r, confidence=Confidence.AMBER, status=ValidationStatus.NEEDS_REVIEW)
-            downgraded += 1
-        out.append(replace(r, checks_passed=passed, checks_failed=failed))
-    return out, downgraded

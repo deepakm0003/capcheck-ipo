@@ -327,7 +327,8 @@ class JobOut(BaseModel):
 
 
 def _job_out(j: JobRecord) -> JobOut:
-    return JobOut(id=j.id, ipo_id=j.ipo_id, document_id=j.document_id, status=j.status, summary=j.summary,
+    summary = {k: v for k, v in j.summary.items() if k != "label_map"} if j.summary else None  # internal hand-over
+    return JobOut(id=j.id, ipo_id=j.ipo_id, document_id=j.document_id, status=j.status, summary=summary,
                   error=j.error)
 
 

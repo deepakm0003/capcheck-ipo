@@ -10,7 +10,7 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -20,7 +20,7 @@ from capcheck.extract.basis import BasisStatement, find_basis_statement
 from capcheck.extract.candidates import extract_candidates, load_specs
 from capcheck.extract.verify import FieldResult, to_records, verify
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
-from capcheck.llm.label_check import apply_label_check, run_label_check
+from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
 from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
 from capcheck.pdf.sections import SectionMap, locate_sections
 from capcheck.review import reviewed_by_person
@@ -105,47 +105,39 @@ def respect_reviews(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[E
 
 def _default_gateway(audit) -> Gateway | None:
     settings = get_settings()
-    if not settings.ai_label_check or settings.ai_mode is AIMode.DETERMINISTIC_ONLY:
+    if not ai_check_enabled():
         return None
     return build_gateway(settings, audit)
 
 
-def ai_label_check(gateway: Gateway | None, analysis: Analysis, specs, *, ipo_id: UUID, classification: str,
-                   actor: str) -> tuple[Analysis, dict]:
-    """Second reader. Any failure leaves the rules result unchanged: AI is never required."""
-    if gateway is None:
-        return analysis, {"status": "skipped", "reason": "AI label check switched off"}
-    try:
-        outcome = run_label_check(gateway, analysis.results, specs, ipo_id=ipo_id, classification=classification,
-                                  actor=actor)
-    except AIUnavailable as exc:
-        return analysis, {"status": "skipped", "reason": str(exc)[:300]}
-    if outcome is None:
-        return analysis, {"status": "skipped", "reason": "no table labels to check"}
-    results, downgraded = apply_label_check(analysis.results, outcome)
-    disagreed = sorted({i.label for i in outcome.items if outcome.verdicts[i.id] == "does_not_match"})
-    return replace(analysis, results=results), {
-        "status": "done", "provider": outcome.provider, "model": outcome.model, "labels": len(outcome.items),
-        "downgraded": downgraded, "labels_rejected": disagreed[:20]}
+def ai_check_enabled() -> bool:
+    s = get_settings()
+    return s.ai_label_check and s.ai_mode is not AIMode.DETERMINISTIC_ONLY
 
 
 def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str], Analysis] = analyse_pdf,
-            gateway: Gateway | None | bool = True) -> None:
-    """gateway=True builds the configured gateway; None or False runs without AI."""
+            after: Callable[[UUID], None] | None = None) -> None:
+    """Rules extraction. Runs in the parsing worker, which has no internet access. When the AI
+    label check is on and there are labels to check, `after` hands the job to the LLM worker."""
     job = repo.update_job(job_id, status="running")
     try:
         doc = repo.get_document(job.document_id)
         data = store.get(doc.sanitised_key or doc.original_key)  # parse the copy without active content
         analysis = analyse(data, doc.doc_type)
         _, specs = load_specs(doc.doc_type)
-        gw = _default_gateway(audit) if gateway is True else (gateway or None)
-        analysis, ai = ai_label_check(gw, analysis, specs, ipo_id=doc.ipo_id, classification=doc.confidentiality,
-                                      actor=job.requested_by)
         records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
         records = respect_reviews(repo, doc.ipo_id, keep_stated_values(repo, doc.ipo_id, records))
         repo.add_fields(records, reason=f"extraction job {job_id}")
+        label_map = label_map_for(analysis.results, specs)
+        if not ai_check_enabled():
+            ai = {"status": "skipped", "reason": "AI label check switched off"}
+        elif not label_map:
+            ai = {"status": "skipped", "reason": "no table labels to check"}
+        else:
+            ai = {"status": "queued", "labels": len(items_from_map(label_map))}
         summary = {**analysis.summary(), "ai_label_check": ai}
-        repo.update_job(job_id, status="done", summary=summary, finished_at=datetime.now(UTC))
+        repo.update_job(job_id, status="done", summary={**summary, "label_map": label_map},
+                        finished_at=datetime.now(UTC))
         audit.record(actor=job.requested_by, role="maker", action="extraction_completed", entity="document",
                      entity_id=str(doc.id), after=summary)
     except Exception as exc:  # noqa: BLE001 - every failure must be recorded on the job
@@ -154,10 +146,52 @@ def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str],
         repo.update_job(job_id, status="failed", error=message, finished_at=datetime.now(UTC))
         audit.record(actor=job.requested_by, role="maker", action="extraction_failed", entity="document",
                      entity_id=str(job.document_id), after={"error": message})
+        return
+    if ai["status"] == "queued" and after is not None:
+        after(job_id)
+
+
+def run_label_check_job(job_id: UUID, *, repo, audit, gateway: Gateway | None | bool = True) -> None:
+    """Second reader, in the LLM worker. Any failure leaves the rules result as it is: AI is
+    never required. gateway=True builds the configured gateway; None or False skips."""
+    job = repo.get_job(job_id)
+    doc = repo.get_document(job.document_id)
+    label_map = (job.summary or {}).get("label_map") or []
+    items = items_from_map(label_map)
+    gw = _default_gateway(audit) if gateway is True else (gateway or None)
+    if gw is None:
+        ai = {"status": "skipped", "reason": "AI label check switched off"}
+    elif not items:
+        ai = {"status": "skipped", "reason": "no table labels to check"}
+    else:
+        try:
+            outcome = ask(gw, items, ipo_id=doc.ipo_id, classification=doc.confidentiality, actor=job.requested_by)
+        except AIUnavailable as exc:
+            ai = {"status": "skipped", "reason": str(exc)[:300]}
+        except Exception as exc:  # noqa: BLE001 - AI is optional; record and carry on
+            log.exception("label check for job %s failed", job_id)
+            ai = {"status": "skipped", "reason": f"{type(exc).__name__}: {exc}"[:300]}
+        else:
+            downgraded = downgrade_latest(repo.latest_fields(doc.ipo_id), label_map, outcome, doc.id)
+            repo.add_fields(downgraded, reason=f"AI label check for extraction job {job_id}")
+            rejected = sorted({i.label for i in outcome.items if outcome.verdicts[i.id] == "does_not_match"})
+            ai = {"status": "done", "provider": outcome.provider, "model": outcome.model, "labels": len(items),
+                  "downgraded": len(downgraded), "labels_rejected": rejected[:20]}
+    repo.update_job(job_id, summary={**(job.summary or {}), "ai_label_check": ai})
+    audit.record(actor=job.requested_by, role="maker", action="ai_label_check_finished", entity="document",
+                 entity_id=str(doc.id), after={"job_id": str(job_id), **ai})
 
 
 def run_job_by_id(job_id: str) -> None:
-    """Entry point for the RQ worker."""
+    """Entry point for the parsing worker (RQ queue "parse")."""
+    from capcheck.pipeline.jobs import enqueue_label_check
     from capcheck.services import get_audit_log, get_repo, get_store
 
-    run_job(UUID(job_id), repo=get_repo(), store=get_store(), audit=get_audit_log())
+    run_job(UUID(job_id), repo=get_repo(), store=get_store(), audit=get_audit_log(), after=enqueue_label_check)
+
+
+def run_label_check_by_id(job_id: str) -> None:
+    """Entry point for the LLM worker (RQ queue "llm")."""
+    from capcheck.services import get_audit_log, get_repo
+
+    run_label_check_job(UUID(job_id), repo=get_repo(), audit=get_audit_log())

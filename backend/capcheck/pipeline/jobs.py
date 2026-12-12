@@ -1,6 +1,10 @@
 """Dispatches extraction jobs.
 
-rq      Redis queue consumed by the isolated parsing worker (Docker / production)
+Extraction runs in two steps on two workers. The parsing worker reads the PDF and has no
+internet access; when the AI label check is on, it hands the job to the LLM worker, which can
+reach the model provider but never parses a PDF.
+
+rq      Redis queues "parse" and "llm", consumed by the two workers (Docker / production)
 thread  background thread in the API process (local development without Redis)
 inline  run before returning (tests)
 """
@@ -11,22 +15,36 @@ import threading
 from uuid import UUID
 
 from capcheck.config import get_settings
-from capcheck.pipeline.extraction import run_job, run_job_by_id
+from capcheck.pipeline.extraction import run_job, run_job_by_id, run_label_check_by_id, run_label_check_job
 
 PARSE_QUEUE = "parse"
+LLM_QUEUE = "llm"
 JOB_TIMEOUT_SECONDS = 600
+LLM_TIMEOUT_SECONDS = 300
+
+
+def _queue(name: str):
+    from redis import Redis
+    from rq import Queue
+
+    return Queue(name, connection=Redis.from_url(get_settings().redis_url))
+
+
+def enqueue_label_check(job_id: UUID) -> None:
+    _queue(LLM_QUEUE).enqueue(run_label_check_by_id, str(job_id), job_timeout=LLM_TIMEOUT_SECONDS)
 
 
 def dispatch(job_id: UUID, *, repo, store, audit) -> None:
     backend = get_settings().job_backend
     if backend == "rq":
-        from redis import Redis
-        from rq import Queue
+        _queue(PARSE_QUEUE).enqueue(run_job_by_id, str(job_id), job_timeout=JOB_TIMEOUT_SECONDS)
+        return
 
-        queue = Queue(PARSE_QUEUE, connection=Redis.from_url(get_settings().redis_url))
-        queue.enqueue(run_job_by_id, str(job_id), job_timeout=JOB_TIMEOUT_SECONDS)
-    elif backend == "thread":
-        threading.Thread(target=run_job, args=(job_id,), kwargs={"repo": repo, "store": store, "audit": audit},
-                         daemon=True).start()
+    def then(jid: UUID) -> None:
+        run_label_check_job(jid, repo=repo, audit=audit)
+
+    kwargs = {"repo": repo, "store": store, "audit": audit, "after": then}
+    if backend == "thread":
+        threading.Thread(target=run_job, args=(job_id,), kwargs=kwargs, daemon=True).start()
     else:
-        run_job(job_id, repo=repo, store=store, audit=audit)
+        run_job(job_id, **kwargs)
