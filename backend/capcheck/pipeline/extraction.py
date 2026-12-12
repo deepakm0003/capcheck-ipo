@@ -52,13 +52,16 @@ class Analysis:
         }
 
 
-def analyse_pdf(data: bytes) -> Analysis:
+def analyse_pdf(data: bytes, doc_type: str = "rhp") -> Analysis:
     started = time.perf_counter()
     with PyMuPDFBackend(data) as backend:
         pages = [backend.read_page(i) for i in range(backend.page_count())]
-    sections = locate_sections(pages)
-    version, specs = load_specs()
-    basis = find_basis_statement(pages, sections)
+    version, specs = load_specs(doc_type)
+    if doc_type in {"rhp", "drhp"}:
+        sections = locate_sections(pages)
+        basis = find_basis_statement(pages, sections)
+    else:  # short documents (price band advertisement): no contents page, search every page
+        sections, basis = SectionMap([], 0, 0), None
     results = verify(specs, extract_candidates(pages, sections, specs), pages, basis)
     return Analysis(
         page_count=len(pages), sections=sections, basis=basis, results=results, spec_version=version,
@@ -68,13 +71,13 @@ def analyse_pdf(data: bytes) -> Analysis:
     )
 
 
-def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes], Analysis] = analyse_pdf) -> None:
+def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str], Analysis] = analyse_pdf) -> None:
     job = repo.update_job(job_id, status="running")
     try:
         doc = repo.get_document(job.document_id)
         data = store.get(doc.sanitised_key or doc.original_key)  # parse the copy without active content
-        analysis = analyse(data)
-        _, specs = load_specs()
+        analysis = analyse(data, doc.doc_type)
+        _, specs = load_specs(doc.doc_type)
         records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
         repo.add_fields(records, reason=f"extraction job {job_id}")
         summary = analysis.summary()

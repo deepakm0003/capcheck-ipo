@@ -21,6 +21,7 @@ from capcheck import __version__
 from capcheck.audit.chain import AuditLog, verify_chain
 from capcheck.config import get_settings
 from capcheck.domain.records import ComplianceTest, Confidence, ExtractedField
+from capcheck.extract.candidates import SPEC_FILES
 from capcheck.ingest.scan import VirusScanner
 from capcheck.ingest.storage import ObjectStore, document_keys
 from capcheck.ingest.validate import UploadRejected, check_pdf
@@ -222,8 +223,8 @@ def _job_out(j: JobRecord) -> JobOut:
 @app.post("/api/documents/{document_id}/extract", response_model=JobOut, status_code=202)
 def start_extraction(document_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: UserDep) -> JobOut:
     doc = repo.get_document(document_id)
-    if doc.doc_type not in {DocType.RHP.value, DocType.DRHP.value}:
-        raise HTTPException(status_code=422, detail=f"extraction is available for offer documents, not {doc.doc_type}")
+    if doc.doc_type not in SPEC_FILES:
+        raise HTTPException(status_code=422, detail=f"no extraction is defined for {doc.doc_type} documents")
     job = repo.create_job(JobRecord(ipo_id=doc.ipo_id, document_id=doc.id, requested_by=user))
     audit.record(actor=user, role="analyst", action="extraction_requested", entity="document",
                  entity_id=str(doc.id), after={"job_id": str(job.id)})

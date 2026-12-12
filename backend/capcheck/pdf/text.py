@@ -16,13 +16,17 @@ _REPLACEMENTS = {
 _INVISIBLE = re.compile("[​-‏‪-‮⁠-⁤﻿]")
 
 
+_RUPEE_BACKTICK = re.compile(r"`(?=\s?(?:\d|\[|in\b|million\b|crore\b|lakh\b))")
+
+
 def clean(text: str) -> str:
     # NFC, not NFKC: NFKC turns superscript footnote marks into digits (852.18¹ -> 852.181).
     text = unicodedata.normalize("NFC", text)
     text = _INVISIBLE.sub("", text)
     for bad, good in _REPLACEMENTS.items():
         text = text.replace(bad, good)
-    return text
+    # Rupee fonts used in Indian filings often map the ₹ glyph to a backtick: "`665.00".
+    return _RUPEE_BACKTICK.sub("₹", text)
 
 
 def heading_key(text: str) -> str:

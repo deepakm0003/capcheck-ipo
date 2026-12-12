@@ -1,0 +1,111 @@
+# Field specifications for the price band advertisement (version 1).
+#
+# The advertisement fixes what the RHP leaves as [●]: the price band, lot size, offer size and
+# market capitalisation at the floor and cap prices, and the P/E at both ends of the band.
+# It has no table of contents, so every pattern searches the whole document. Several
+# fields are printed twice (headline and Basis for Offer Price table); both are captured
+# so the two printings must agree.
+
+version: price_band_ad_v1
+
+fields:
+  - id: price_band_lower
+    kind: text
+    patterns:
+      - 'PRICE BAND\s*(?::|of)\s*₹\s?(?P<value>\d[\d,]*\.\d+)\s+TO\s+₹'
+      - 'At Floor Price of ₹\s?(?P<value>\d[\d,]*\.\d+) per Equity Share'
+    unit: rupee
+    criticality: critical
+
+  - id: price_band_upper
+    kind: text
+    patterns:
+      - 'PRICE BAND\s*(?::|of)\s*₹\s?\d[\d,]*\.\d+\s+TO\s+₹\s?(?P<value>\d[\d,]*\.\d+)'
+      - 'At Cap Price of ₹\s?(?P<value>\d[\d,]*\.\d+) per Equity Share'
+    unit: rupee
+    criticality: critical
+
+  - id: floor_price_times_face_value
+    kind: text
+    patterns: ['FLOOR PRICE IS (?P<value>\d[\d,]*\.?\d*) TIMES (?:OF )?THE FACE VALUE']
+    unit: multiple
+    criticality: non_critical
+
+  - id: cap_price_times_face_value
+    kind: text
+    patterns: ['CAP PRICE IS (?P<value>\d[\d,]*\.?\d*) TIMES (?:OF )?THE FACE VALUE']
+    unit: multiple
+    criticality: non_critical
+
+  - id: min_bid_lot
+    kind: text
+    patterns: ['MINIMUM OF (?P<value>\d+) EQUITY SHARES']
+    unit: count
+    criticality: critical
+
+  - id: employee_discount
+    kind: text
+    patterns: ['employee discount of ₹\s?(?P<value>\d[\d,]*(?:\.\d+)?) per Equity Share']
+    unit: rupee
+    criticality: non_critical
+
+  # Table "details of the Offer for Sale and the post-Offer market capitalization": each row
+  # gives shares and amount at the Floor Price, then shares and amount at the Cap Price.
+  - id: offer_size_at_cap_million
+    kind: row
+    label: 'offer for sale'
+    cell: -1
+    unit: money
+    criticality: critical
+    note: "After the employee discount on the Employee Reservation Portion."
+
+  - id: offer_size_at_floor_million
+    kind: row
+    label: 'offer for sale'
+    cell: 1
+    unit: money
+    criticality: non_critical
+
+  - id: market_cap_at_cap_million
+    kind: row
+    label: 'post-offer market capitali[sz]ation of the company'
+    cell: -1
+    unit: money
+    criticality: critical
+
+  - id: market_cap_at_floor_million
+    kind: row
+    label: 'post-offer market capitali[sz]ation of the company'
+    cell: 1
+    unit: money
+    criticality: non_critical
+
+  - id: pe_diluted_at_cap
+    kind: text
+    patterns:
+      - 'BASED ON DILUTED EPS FOR FISCAL \d{4} FOR THE COMPANY AT THE UPPER END OF THE PRICE BAND IS (?P<value>\d+\.\d+)'
+      - 'Based on diluted EPS for Fiscal \d{4}\s+\d+\.\d+\s+(?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: critical
+
+  - id: pe_diluted_at_floor
+    kind: text
+    patterns:
+      - 'AT THE LOWER END OF THE PRICE BAND IS (?P<value>\d+\.\d+) TIMES'
+      - 'Based on diluted EPS for Fiscal \d{4}\s+(?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: non_critical
+
+  - id: peer_average_pe
+    kind: text
+    patterns:
+      - 'AVERAGE INDUSTRY PEER GROUP P/E RATIO OF (?P<value>\d+\.\d+)'
+      - 'the average P/E ratio\s+is (?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: non_critical
+
+  - id: weighted_average_ronw
+    kind: text
+    patterns: ['WEIGHTED AVERAGE RETURN ON NET WORTH FOR LAST THREE FISCAL YEARS IS (?P<value>\d+\.\d+)%']
+    unit: percent
+    criticality: non_critical

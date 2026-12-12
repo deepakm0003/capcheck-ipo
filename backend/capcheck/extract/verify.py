@@ -21,7 +21,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from capcheck.domain.numbers import NumberParseError, Unit, convert, parse_number
@@ -135,6 +135,22 @@ CHECKS = [
 ]
 
 
+def _agree(cands: list[Candidate]) -> tuple[bool, str]:
+    """All printings give the same amount. Where one source prints fewer decimals (78.8 next to
+    78.83), they agree if the precise figure rounds to the coarse one; units must then match."""
+    values = [c.value for c in cands]
+    if any(v is None for v in values):
+        return all(v is None for v in values), ""
+    units = {c.unit for c in cands}
+    exponents = {v.as_tuple().exponent for v in values}
+    if len(exponents) > 1 and len(units) == 1:
+        coarse = Decimal(1).scaleb(max(exponents))
+        rounded = {v.quantize(coarse, rounding=ROUND_HALF_UP) for v in values}
+        places = -max(exponents)
+        return len(rounded) == 1, f"; agree at {places} decimal place{'s' if places != 1 else ''}"
+    return len({comparable(v, c.unit) for v, c in zip(values, cands, strict=True)}) == 1, ""
+
+
 def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
                pages: dict[int, Page]) -> FieldResult:
     passed, failed = [], []
@@ -164,17 +180,24 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
                            ["anchor", "round_trip"], failed, note)
     good = [c for c in good if not c.placeholder]
 
-    amounts = {comparable(c.value, c.unit) if c.value is not None else None for c in good}
+    agreed, precision_note = _agree(good)
     pages_seen = sorted({c.page for c in good})
-    if len(amounts) > 1:
+    if not agreed:
         detail = "; ".join(f"p{c.page}: {c.printed}" for c in good)
         return FieldResult(spec.id, period, None, None, Confidence.RED, ValidationStatus.CONFLICT, good,
                            ["anchor", "round_trip"], [*failed, f"agreement: sources disagree ({detail})"])
 
     passed += ["anchor", "round_trip", "unit"]
-    best = good[0]  # sections are searched in order of authority
-    if len(pages_seen) >= 2:
-        passed.append(f"agreement: {len(pages_seen)} locations (pages {', '.join(map(str, pages_seen))})")
+    # Report the most precise printing; among equals, the first found (sections are searched
+    # in order of authority, and max() keeps the first of equal keys).
+    def decimals(c: Candidate) -> int:
+        return -c.value.as_tuple().exponent if c.value is not None else -1
+
+    best = max(good, key=decimals)
+    locations = len({(c.page, c.bbox) for c in good})
+    if locations >= 2:
+        where = ", ".join(map(str, pages_seen))
+        passed.append(f"agreement: {locations} locations (pages {where}){precision_note}")
         confidence, status = Confidence.GREEN, ValidationStatus.VERIFIED
     else:
         confidence, status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW

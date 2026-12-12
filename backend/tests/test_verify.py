@@ -166,3 +166,19 @@ def test_real_rhp_verification():
     assert res[("price_band_upper", None)].status is ValidationStatus.MISSING
     assert res[("revenue_from_operations", "FY24")].basis is Basis.STANDALONE
     assert not [k for k, r in res.items() if r.status is ValidationStatus.CONFLICT]
+
+
+def test_coarser_printing_agrees_after_rounding():
+    d = Doc()
+    d.add("price_band_upper", "78.83", 1, period=None, unit=Unit.MULTIPLE)
+    d.add("price_band_upper", "78.8", 5, period=None, unit=Unit.MULTIPLE)
+    r = d.run(["price_band_upper"])[("price_band_upper", None)]
+    assert r.confidence is Confidence.GREEN and r.value == Decimal("78.83")  # the precise printing is kept
+    assert any("agree at 1 decimal place" in c for c in r.checks_passed)
+
+
+def test_coarser_printing_that_does_not_round_is_conflict():
+    d = Doc()
+    d.add("price_band_upper", "78.83", 1, period=None, unit=Unit.MULTIPLE)
+    d.add("price_band_upper", "78.9", 5, period=None, unit=Unit.MULTIPLE)
+    assert d.run(["price_band_upper"])[("price_band_upper", None)].status is ValidationStatus.CONFLICT

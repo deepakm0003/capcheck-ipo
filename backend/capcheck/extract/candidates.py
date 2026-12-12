@@ -19,10 +19,10 @@ from typing import Any
 
 import yaml
 
-from capcheck.domain.numbers import NumberParseError, Unit, parse_number
+from capcheck.domain.numbers import NumberParseError, Unit, detect_unit, parse_number
 from capcheck.pdf.model import BBox, Page, Word
 from capcheck.pdf.sections import SectionMap
-from capcheck.pdf.tables import PLACEHOLDER, Row, Table, read_table
+from capcheck.pdf.tables import PLACEHOLDER, Row, Table, group_rows, read_table
 
 _UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple"}
 _LABEL_NOISE = [
@@ -41,7 +41,9 @@ class FieldSpec:
     criticality: str
     sections: tuple[str, ...]
     label: re.Pattern[str] | None = None
-    pattern: re.Pattern[str] | None = None
+    patterns: tuple[re.Pattern[str], ...] = ()
+    unit_from: re.Pattern[str] | None = None  # caption on the page that states the money unit
+    cell: int | None = None  # kind "row": which value in the row (0 = first, -1 = last)
     cover: bool = False
     primary_source: str | None = None
     note: str | None = None
@@ -63,9 +65,19 @@ class Candidate:
     label: str
 
 
-def load_specs(path: str | Path | None = None) -> tuple[str, list[FieldSpec]]:
+def _flexible_spaces(pattern: str) -> str:
+    """A space in a spec pattern matches any run of whitespace (PDF text spacing varies)."""
+    return re.sub(r"(?<!\\) ", r"\\s+", pattern)
+
+
+SPEC_FILES = {"rhp": "fields_v1.yaml", "drhp": "fields_v1.yaml", "price_band_ad": "price_band_ad_v1.yaml"}
+
+
+def load_specs(doc_type: str = "rhp", path: str | Path | None = None) -> tuple[str, list[FieldSpec]]:
     if path is None:
-        text = resources.files("capcheck.extract").joinpath("fields_v1.yaml").read_text("utf-8")
+        if doc_type not in SPEC_FILES:
+            raise ValueError(f"no field specification for document type {doc_type!r}")
+        text = resources.files("capcheck.extract").joinpath(SPEC_FILES[doc_type]).read_text("utf-8")
     else:
         text = Path(path).read_text("utf-8")
     raw = yaml.safe_load(text)
@@ -73,12 +85,15 @@ def load_specs(path: str | Path | None = None) -> tuple[str, list[FieldSpec]]:
     for f in raw["fields"]:
         if f["unit"] not in _UNIT_KINDS:
             raise ValueError(f"{f['id']}: unknown unit kind {f['unit']!r}")
+        patterns = f.get("patterns") or ([f["pattern"]] if f.get("pattern") else [])
         specs.append(FieldSpec(
             id=f["id"], kind=f["kind"], unit=f["unit"], criticality=f["criticality"],
             sections=tuple(f.get("sections", ())),
             label=re.compile(rf"^(?:{f['label']})$", re.I) if f.get("label") else None,
-            pattern=re.compile(f["pattern"], re.I | re.S) if f.get("pattern") else None,
+            patterns=tuple(re.compile(_flexible_spaces(p), re.I | re.S) for p in patterns),
+            unit_from=re.compile(f["unit_from"], re.I) if f.get("unit_from") else None,
             cover=bool(f.get("cover")), primary_source=f.get("primary_source"), note=f.get("note"),
+            cell=f.get("cell"),
         ))
     return raw["version"], specs
 
@@ -130,33 +145,73 @@ def _table_candidates(spec: FieldSpec, table: Table, section: str) -> list[Candi
 
 def _is_token(word: Word, token: str) -> bool:
     """The printed word is the value itself, allowing a currency sign or trailing punctuation."""
-    return word.text.strip(",.;").removeprefix("₹") == token
+    return word.text.strip(",.;*#%").removeprefix("₹") == token
+
+
+def _caption_unit_above(page: Page, y: float, reach: float = 90.0) -> Unit | None:
+    """Money unit from the nearest caption printed above a row, e.g. "(₹ in million)". Used on
+    pages that carry several tables, where the page-level caption may belong to another one."""
+    lines = [r for r in group_rows(page.words) if y - reach <= r[0].bbox[1] < y]
+    for line in sorted(lines, key=lambda r: -r[0].bbox[1]):  # nearest first
+        unit = detect_unit(" ".join(w.text for w in line))
+        if unit is not None:
+            return unit
+    return None
+
+
+def _row_candidates(spec: FieldSpec, table: Table, section: str, page: Page) -> list[Candidate]:
+    """A labelled row whose columns are not periods (e.g. "at Floor Price" / "at Cap Price"):
+    the spec names which value in the row is wanted."""
+    out = []
+    for row in table.rows:
+        if not spec.label or spec.cell is None or not spec.label.match(clean_label(row.label)):
+            continue
+        try:
+            cell = row.cells[spec.cell]
+        except IndexError:
+            continue
+        value = cell.value if isinstance(cell.value, Decimal) else None
+        out.append(Candidate(
+            id=_candidate_id(spec.id, table.page, cell.bbox, None), field=spec.id, period=None, value=value,
+            placeholder=cell.value == PLACEHOLDER,
+            unit=_caption_unit_above(page, row.y) if spec.unit == "money" else _unit_for(spec, table, row),
+            printed=cell.text,
+            page=table.page, bbox=cell.bbox, quote=row.text[:500], section=section, label=row.label,
+        ))
+    return out
+
+
+def _text_unit(spec: FieldSpec, joined: str) -> Unit | None:
+    fixed = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE, "percent": Unit.PERCENT}
+    if spec.unit in fixed:
+        return fixed[spec.unit]
+    if spec.unit_from is not None and (m := spec.unit_from.search(joined)):
+        return detect_unit(m.group(0))
+    return None  # money with no stated unit on the page: verification will refuse it
 
 
 def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidate]:
-    assert spec.pattern is not None
     out = []
     joined = " ".join(page.lines)
-    for m in spec.pattern.finditer(joined):
-        token = m.group("value")
-        try:
-            value = None if token == PLACEHOLDER else parse_number(token)
-        except NumberParseError:
-            continue
-        # Locate the printed token on the page for the citation box (first match after the label).
-        label_start = joined[: m.start()].count(" ")
-        word = next((w for w in page.words[label_start:] if _is_token(w, token)), None)
-        word = word or next((w for w in page.words if _is_token(w, token)), None)
-        if word is None:
-            continue  # cannot point to it on the page: not a usable candidate
-        unit = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE,
-                "percent": Unit.PERCENT}.get(spec.unit)
-        quote = joined[max(0, m.start() - 40): m.end() + 40].strip()
-        out.append(Candidate(
-            id=_candidate_id(spec.id, page.number, word.bbox, None), field=spec.id, period=None, value=value,
-            placeholder=token == PLACEHOLDER, unit=unit, printed=word.text, page=page.number, bbox=word.bbox,
-            quote=quote, section=section, label=m.group(0)[:120],
-        ))
+    for pattern in spec.patterns:
+        for m in pattern.finditer(joined):
+            token = m.group("value")
+            try:
+                value = None if token == PLACEHOLDER else parse_number(token)
+            except NumberParseError:
+                continue
+            # Locate the printed token on the page for the citation box (first match after the label).
+            value_start = joined[: m.start("value")].count(" ")
+            word = next((w for w in page.words[value_start:] if _is_token(w, token)), None)
+            word = word or next((w for w in page.words if _is_token(w, token)), None)
+            if word is None:
+                continue  # cannot point to it on the page: not a usable candidate
+            quote = joined[max(0, m.start() - 40): m.end() + 40].strip()
+            out.append(Candidate(
+                id=_candidate_id(spec.id, page.number, word.bbox, None), field=spec.id, period=None, value=value,
+                placeholder=token == PLACEHOLDER, unit=_text_unit(spec, joined), printed=word.text,
+                page=page.number, bbox=word.bbox, quote=quote, section=section, label=m.group(0)[:120],
+            ))
     return out
 
 
@@ -179,6 +234,13 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
         found: list[Candidate] = []
         if spec.cover and 1 in by_number and spec.kind == "text":
             found += _text_candidates(spec, by_number[1], "COVER PAGE")
+        if not spec.sections and spec.kind == "text":  # short documents: search every page
+            for page in pages:
+                found += _text_candidates(spec, page, "WHOLE DOCUMENT")
+        if not spec.sections and spec.kind == "row":
+            for page in pages:
+                table = table_on(page.number)
+                found += _row_candidates(spec, table, "WHOLE DOCUMENT", page) if table else []
         for name in spec.sections:
             section = sections.find(name)
             if section is None:
