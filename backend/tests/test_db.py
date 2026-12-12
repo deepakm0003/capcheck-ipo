@@ -4,7 +4,6 @@ Set CAPCHECK_TEST_DATABASE_URL (owner role) and CAPCHECK_TEST_APP_DATABASE_URL (
 to run; otherwise these tests are skipped. scripts/test-db.sh starts a throwaway database.
 """
 
-import os
 import uuid
 from decimal import Decimal
 

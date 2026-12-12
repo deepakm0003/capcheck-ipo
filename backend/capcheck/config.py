@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     env: str = "dev"
     database_url: str = "postgresql+psycopg://capcheck_app:capcheck@localhost:5432/capcheck"
     redis_url: str = "redis://localhost:6379/0"
+    repository: str = "memory"  # memory | postgres
+    job_backend: str = "thread"  # rq | thread | inline
 
     s3_endpoint_url: str | None = "http://localhost:9000"
     s3_bucket: str = "capcheck-documents"

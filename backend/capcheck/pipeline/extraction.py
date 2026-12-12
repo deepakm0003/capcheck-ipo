@@ -1,0 +1,96 @@
+"""Extraction pipeline: sanitised PDF -> pages -> sections -> candidates -> verified fields.
+
+Runs in the parsing worker (no internet access). The job record tracks progress; the
+fields themselves are written as append-only versions.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from uuid import UUID
+
+from capcheck.extract.basis import BasisStatement, find_basis_statement
+from capcheck.extract.candidates import extract_candidates, load_specs
+from capcheck.extract.verify import FieldResult, to_records, verify
+from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
+from capcheck.pdf.sections import SectionMap, locate_sections
+
+log = logging.getLogger(__name__)
+
+
+@dataclass
+class Analysis:
+    page_count: int
+    sections: SectionMap
+    basis: BasisStatement | None
+    results: list[FieldResult]
+    spec_version: str
+    seconds: float
+    pages_needing_ocr: list[int]
+    hidden_text_pages: list[int]
+
+    def summary(self) -> dict:
+        tiers = Counter(r.confidence.value for r in self.results)
+        return {
+            "fields_version": self.spec_version,
+            "pages": self.page_count,
+            "seconds": round(self.seconds, 1),
+            "sections_found": len(self.sections.sections),
+            "sections_unconfirmed": [s.title for s in self.sections.unverified],
+            "basis_statement_page": self.basis.page if self.basis else None,
+            "standalone_periods": sorted(self.basis.standalone_periods) if self.basis else [],
+            "GREEN": tiers.get("GREEN", 0),
+            "AMBER": tiers.get("AMBER", 0),
+            "RED": tiers.get("RED", 0),
+            "pages_needing_ocr": self.pages_needing_ocr,
+            "pages_with_hidden_text_removed": self.hidden_text_pages,
+        }
+
+
+def analyse_pdf(data: bytes) -> Analysis:
+    started = time.perf_counter()
+    with PyMuPDFBackend(data) as backend:
+        pages = [backend.read_page(i) for i in range(backend.page_count())]
+    sections = locate_sections(pages)
+    version, specs = load_specs()
+    basis = find_basis_statement(pages, sections)
+    results = verify(specs, extract_candidates(pages, sections, specs), pages, basis)
+    return Analysis(
+        page_count=len(pages), sections=sections, basis=basis, results=results, spec_version=version,
+        seconds=time.perf_counter() - started,
+        pages_needing_ocr=[p.number for p in pages if p.needs_ocr],
+        hidden_text_pages=[p.number for p in pages if p.hidden],
+    )
+
+
+def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes], Analysis] = analyse_pdf) -> None:
+    job = repo.update_job(job_id, status="running")
+    try:
+        doc = repo.get_document(job.document_id)
+        data = store.get(doc.sanitised_key or doc.original_key)  # parse the copy without active content
+        analysis = analyse(data)
+        _, specs = load_specs()
+        records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
+        repo.add_fields(records, reason=f"extraction job {job_id}")
+        summary = analysis.summary()
+        repo.update_job(job_id, status="done", summary=summary, finished_at=datetime.now(UTC))
+        audit.record(actor=job.requested_by, role="analyst", action="extraction_completed", entity="document",
+                     entity_id=str(doc.id), after=summary)
+    except Exception as exc:  # noqa: BLE001 - every failure must be recorded on the job
+        log.exception("extraction job %s failed", job_id)
+        message = f"{type(exc).__name__}: {exc}"[:500]
+        repo.update_job(job_id, status="failed", error=message, finished_at=datetime.now(UTC))
+        audit.record(actor=job.requested_by, role="analyst", action="extraction_failed", entity="document",
+                     entity_id=str(job.document_id), after={"error": message})
+
+
+def run_job_by_id(job_id: str) -> None:
+    """Entry point for the RQ worker."""
+    from capcheck.services import get_audit_log, get_repo, get_store
+
+    run_job(UUID(job_id), repo=get_repo(), store=get_store(), audit=get_audit_log())
