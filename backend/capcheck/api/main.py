@@ -8,14 +8,17 @@ from the X-CapCheck-User header and defaults to "analyst".
 
 from __future__ import annotations
 
+import hashlib
+import re
 from dataclasses import replace
+from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from capcheck import __version__
@@ -23,6 +26,7 @@ from capcheck.audit.chain import AuditLog, verify_chain
 from capcheck.config import get_settings
 from capcheck.domain.records import CalculatedMetric, ComplianceTest, Confidence, ExtractedField
 from capcheck.engine.working import Working, build_working
+from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
 from capcheck.ingest.scan import VirusScanner
 from capcheck.ingest.storage import ObjectStore, document_keys
@@ -330,18 +334,51 @@ class PolicyResultOut(BaseModel):
     gaps: list[str]
 
 
-@app.post("/api/ipos/{ipo_id}/policy/evaluate", response_model=PolicyResultOut)
-def evaluate_policy(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, audit: AuditDep, user: UserDep,
-                    price_point: PricePoint = "cap") -> PolicyResultOut:
+def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs, price_point: str):
     w = _working(repo, ipo_id, price_point)
     facts = replace(w.facts, **inputs.model_dump())
     policy = load_policy()
-    result = evaluate(ipo_id, facts, policy)
+    return w, facts, policy, evaluate(ipo_id, facts, policy)
+
+
+@app.post("/api/ipos/{ipo_id}/policy/evaluate", response_model=PolicyResultOut)
+def evaluate_policy(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, audit: AuditDep, user: UserDep,
+                    price_point: PricePoint = "cap") -> PolicyResultOut:
+    w, _, policy, result = _policy(repo, ipo_id, inputs, price_point)
     audit.record(actor=user, role="analyst", action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
                  after={"conclusion": result.conclusion, "price_point": price_point,
                         "analyst_inputs": inputs.model_dump(mode="json", exclude_none=True)}, version=1)
     return PolicyResultOut(policy_version=policy.version, price_point=price_point, conclusion=result.conclusion,
                            binding_rule=result.binding_rule, tests=result.tests, gaps=w.gaps)
+
+
+# --- Exports -------------------------------------------------------------------------------
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.post("/api/ipos/{ipo_id}/exports/working.xlsx", response_class=Response,
+          responses={200: {"content": {XLSX: {}}}})
+def export_working(ipo_id: UUID, inputs: AnalystInputs, repo: RepoDep, store: StoreDep, audit: AuditDep,
+                   user: UserDep, price_point: PricePoint = "cap") -> Response:
+    """Excel IPO Working with live formulas, exception report and conflict register. A copy is
+    kept in object storage and its SHA-256 goes into the audit log, so any copy can be checked."""
+    ipo = repo.get_ipo(ipo_id)
+    w, facts, policy, result = _policy(repo, ipo_id, inputs, price_point)
+    now = datetime.now(UTC)
+    data = build_ipo_working_xlsx(ipo=ipo, documents=repo.list_documents(ipo_id), fields=repo.latest_fields(ipo_id),
+                                  working=w, policy=policy, result=result, facts=facts, generated_by=user,
+                                  generated_at=now)
+    digest = hashlib.sha256(data).hexdigest()
+    key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
+    store.put(key, data)
+    audit.record(actor=user, role="analyst", action="working_exported", entity="ipo", entity_id=str(ipo_id),
+                 after={"sha256": digest, "key": key, "price_point": price_point,
+                        "policy_conclusion": result.conclusion}, version=1)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", ipo.issuer_name).strip("_")[:60] or "IPO"
+    return Response(content=data, media_type=XLSX, headers={
+        "Content-Disposition": f'attachment; filename="{name}_IPO_Working_{now:%Y%m%d}.xlsx"',
+        "X-Content-SHA256": digest})
 
 
 # --- Audit ---------------------------------------------------------------------------------
