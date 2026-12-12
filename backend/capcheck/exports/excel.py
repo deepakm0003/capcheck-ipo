@@ -1,0 +1,776 @@
+"""Excel IPO Working.
+
+The workbook is a second, independent implementation of the working: every figure on the
+Working sheet is a live Excel formula over the cited values on the Sources sheet, and the
+Reconciliation sheet compares each formula with the Decimal engine's result. Formula cells
+carry the engine's value as their cached result, so the file shows numbers in viewers that
+do not recalculate; Excel recalculates on open.
+
+Colours follow the usual model convention: blue = value taken from a document, black =
+formula, green = link to another sheet, yellow fill = input typed by a person.
+"""
+
+from __future__ import annotations
+
+import io
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+import xlsxwriter
+from xlsxwriter.utility import xl_rowcol_to_cell
+
+from capcheck.domain.numbers import Unit, convert
+from capcheck.domain.records import (
+    CalculatedMetric,
+    ComplianceStatus,
+    Confidence,
+    Criticality,
+    ExtractedField,
+    ValidationStatus,
+)
+from capcheck.engine.working import MONEY_UNITS, PRICE_POINTS, Working, usable
+from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult
+from capcheck.store.repo import DocumentRecord, IPORecord
+
+FONT = "Arial"
+NOT_VERIFIED = "not verified"
+DISCLAIMER = (
+    "Working paper to support the bank's investment process. It is not investment advice and makes no "
+    "recommendation to subscribe. Extracted figures cite the page they come from; formulas recalculate when "
+    "the file is opened in Excel. Policy rules are draft until confirmed by a checker."
+)
+
+# Line items on the Working sheet: (field, label). Money is shown in INR crore.
+FINANCIAL_ROWS = [
+    ("revenue_from_operations", "Revenue from operations"),
+    ("other_income", "Other income"),
+    ("total_income", "Total income"),
+    ("total_expenses", "Total expenses"),
+    ("ebitda_reported", "EBITDA (as defined in the RHP)"),
+    ("finance_costs", "Finance costs"),
+    ("depreciation_amortisation", "Depreciation and amortisation"),
+    ("profit_before_tax", "Profit before tax"),
+    ("pat", "Profit after tax"),
+    ("total_equity", "Total equity"),
+    ("long_term_borrowings", "Long-term borrowings"),
+    ("short_term_borrowings", "Short-term borrowings"),
+    ("cash_and_bank_balances", "Cash and bank balances"),
+]
+
+
+def ref(sheet: str, row: int, col: int) -> str:
+    return f"'{sheet}'!{xl_rowcol_to_cell(row, col, row_abs=True, col_abs=True)}"
+
+
+def num(value: Decimal | None) -> float | None:
+    return None if value is None else float(value)
+
+
+def _guard(expr: str, refs: Sequence[str], *, positive: Sequence[str] = ()) -> str:
+    """Formula that only calculates when every input is a number (and denominators > 0),
+    mirroring the engine, which refuses unverified inputs and non-positive denominators."""
+    out = expr
+    for d in positive:
+        out = f'IF({d}<=0,"n/a: denominator <= 0",{out})'
+    return f'=IF(COUNT({",".join(refs)})={len(refs)},{out},"input {NOT_VERIFIED}")'
+
+
+@dataclass
+class _Formats:
+    wb: Any
+
+    def __post_init__(self) -> None:
+        base = {"font_name": FONT, "font_size": 10, "valign": "top"}
+
+        def f(**kw: Any) -> Any:
+            return self.wb.add_format({**base, **kw})
+
+        self.text = f()
+        self.wrap = f(text_wrap=True)
+        self.title = f(bold=True, font_size=14)
+        self.subtitle = f(italic=True, font_color="#555555")
+        self.section = f(bold=True, font_size=11, bottom=1)
+        self.header = f(bold=True, bg_color="#D9E1F2", border=1, text_wrap=True)
+        self.label = f()
+        self.bold = f(bold=True)
+        self.missing = f(italic=True, font_color="#C00000")
+        self.note = f(italic=True, font_color="#555555", text_wrap=True)
+        # number formats: zero shows as "-", negatives in brackets
+        crore = '#,##0.00;(#,##0.00);"-"'
+        self.fmt = {
+            "crore": crore, "count": '#,##0;(#,##0);"-"', "rupee": '#,##0.00;(#,##0.00);"-"',
+            "percent": '0.00%;(0.00%);"-"', "multiple": '0.00"x";(0.00"x");"-"', "raw": "General",
+        }
+        self.cache: dict[tuple[str, str], Any] = {}
+
+    def num(self, kind: str, colour: str = "black", fill: str | None = None, bold: bool = False) -> Any:
+        key = (kind, f"{colour}{fill}{bold}")
+        if key not in self.cache:
+            props: dict[str, Any] = {"font_name": FONT, "font_size": 10, "num_format": self.fmt[kind],
+                                     "font_color": {"blue": "#0000FF", "green": "#008000"}.get(colour, "#000000")}
+            if fill:
+                props["bg_color"] = fill
+            if bold:
+                props["bold"] = True
+            self.cache[key] = self.wb.add_format(props)
+        return self.cache[key]
+
+    def status(self, value: str) -> Any:
+        fill = {"GREEN": "#C6EFCE", "pass": "#C6EFCE", "yes": "#C6EFCE", "AMBER": "#FFEB9C", "conditional": "#FFEB9C",
+                "manual_review": "#FFEB9C", "Medium": "#FFEB9C", "RED": "#FFC7CE", "fail": "#FFC7CE",
+                "NO": "#FFC7CE", "High": "#FFC7CE"}.get(value)
+        key = ("status", str(fill))
+        if key not in self.cache:
+            props = {"font_name": FONT, "font_size": 10}
+            if fill:
+                props["bg_color"] = fill
+            self.cache[key] = self.wb.add_format(props)
+        return self.cache[key]
+
+    def input(self, kind: str = "raw") -> Any:
+        return self.num(kind, "blue", fill="#FFFF00")
+
+
+def _kind(unit: str | None) -> str:
+    return {"count": "count", "INR": "rupee", "x": "multiple", "percent": "raw"}.get(unit or "", "rupee")
+
+
+@dataclass
+class _Source:
+    row: int
+    field: ExtractedField
+
+    @property
+    def usable(self) -> bool:
+        return usable(self.field)
+
+    @property
+    def money(self) -> bool:
+        return self.field.unit in {u.value for u in MONEY_UNITS}
+
+    def value_ref(self, crore: bool = False) -> str:
+        """The value in INR crore (amounts) or as printed (prices per share, counts, ratios)."""
+        if crore and not self.money:
+            raise ValueError(f"{self.field.field} is not an amount of money")
+        return ref("Sources", self.row, 7 if crore else 4)
+
+    def cached(self, crore: bool = False) -> float | None:
+        if self.field.value is None:
+            return None
+        value = Decimal(self.field.value)
+        return float(convert(value, Unit(self.field.unit), Unit.CRORE)) if crore else float(value)
+
+
+class _Book:
+    def __init__(self, ipo: IPORecord, documents: Sequence[DocumentRecord], fields: Sequence[ExtractedField],
+                 working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
+                 generated_by: str, generated_at: datetime):
+        self.ipo, self.documents, self.working, self.policy, self.result = ipo, documents, working, policy, result
+        self.facts, self.generated_by, self.generated_at = facts, generated_by, generated_at
+        self.fields = sorted(fields, key=lambda f: (f.field, f.period or ""))
+        self.docs_by_id = {d.id: d for d in documents}
+        self.buffer = io.BytesIO()
+        self.wb = xlsxwriter.Workbook(self.buffer, {"in_memory": True, "strings_to_numbers": False})
+        self.wb.set_properties({"title": f"IPO Working - {ipo.issuer_name}", "author": "CapCheck IPO",
+                                "comments": "Generated from cited, verified fields. Not investment advice."})
+        self.f = _Formats(self.wb)
+        self.sources: dict[tuple[str, str | None], _Source] = {}
+        self.cells: dict[tuple[str, str | None], tuple[str, float | str | None]] = {}  # metric -> (ref, cached)
+        self.checks_rows: list[int] = []
+        # Sheet order as the reader sees it; Sources is written first because others link to it.
+        self.ws = {name: self.wb.add_worksheet(name) for name in
+                   ["Cover", "Working", "Reconciliation", "Policy", "Exceptions", "Conflicts", "Sources"]}
+
+    # --- Sources --------------------------------------------------------------------
+
+    def write_sources(self) -> None:
+        ws, f = self.ws["Sources"], self.f
+        ws.write(0, 0, "Sources: every value read from the documents, with the page and words it came from", f.title)
+        ws.write(1, 0, "Blue values are as printed. Only GREEN values, or values a person has confirmed, are used "
+                       "on the Working sheet.", f.subtitle)
+        headers = ["Ref", "Field", "Period", "Basis", "Value as printed", "Unit", "Rupees per unit",
+                   "Value (INR crore)", "Confidence", "Status", "Document", "Page", "Quote", "Checks passed",
+                   "Checks failed / note", "Version", "Record ID"]
+        widths = [6, 30, 10, 13, 16, 13, 14, 16, 11, 12, 26, 6, 60, 40, 50, 8, 38]
+        for c, (h, w) in enumerate(zip(headers, widths, strict=True)):
+            ws.write(3, c, h, f.header)
+            ws.set_column(c, c, w)
+        for i, fld in enumerate(self.fields):
+            r = 4 + i
+            src = _Source(r, fld)
+            self.sources[(fld.field, fld.period)] = src
+            ws.write(r, 0, f"S{i + 1}", f.text)
+            ws.write(r, 1, fld.field, f.text)
+            ws.write(r, 2, fld.period or "", f.text)
+            ws.write(r, 3, fld.basis.value, f.text)
+            if fld.value is None:
+                ws.write(r, 4, "[●]" if fld.status is ValidationStatus.MISSING else NOT_VERIFIED, f.missing)
+            else:
+                ws.write_number(r, 4, float(Decimal(fld.value)), f.num(_kind(fld.unit), "blue"))
+            ws.write(r, 5, fld.unit or "", f.text)
+            if src.money:
+                ws.write_number(r, 6, float(convert(Decimal(1), Unit(fld.unit), Unit.RUPEE)), f.num("count", "blue"))
+                e, g = xl_rowcol_to_cell(r, 4), xl_rowcol_to_cell(r, 6)
+                ws.write_formula(r, 7, f'=IF(ISNUMBER({e}),{e}*{g}/10^7,"")', f.num("crore"),
+                                 src.cached(crore=True) if fld.value is not None else "")
+            ws.write(r, 8, fld.confidence.value, f.status(fld.confidence.value))
+            ws.write(r, 9, fld.status.value, f.text)
+            if fld.source:
+                ws.write(r, 10, fld.source.file_name, f.text)
+                ws.write_number(r, 11, fld.source.page, f.text)
+                ws.write(r, 12, fld.source.quote[:500], f.text)
+            ws.write(r, 13, "; ".join(fld.checks_passed), f.text)
+            ws.write(r, 14, "; ".join([*fld.checks_failed, *([fld.note] if fld.note else [])]), f.text)
+            ws.write_number(r, 15, fld.version, f.text)
+            ws.write(r, 16, str(fld.id), f.text)
+        ws.freeze_panes(4, 2)
+        ws.autofilter(3, 0, 3 + max(1, len(self.fields)), len(headers) - 1)
+
+    # --- Working --------------------------------------------------------------------
+
+    def _link(self, ws: Any, r: int, c: int, name: str, period: str | None, kind: str) -> str | None:
+        """Write a link to a source value; returns the cell address, or None if not usable."""
+        src = self.sources.get((name, period))
+        if src is None or not src.usable:
+            state = "not in documents" if src is None else (
+                "[●] in document" if src.field.status is ValidationStatus.MISSING else
+                f"{src.field.confidence.value}: {NOT_VERIFIED}")
+            ws.write(r, c, state, self.f.missing)
+            return None
+        crore = kind == "crore"
+        if crore and not src.money:
+            ws.write(r, c, "no money unit stated", self.f.missing)
+            return None
+        ws.write_formula(r, c, f"={src.value_ref(crore)}", self.f.num(kind, "green"), src.cached(crore))
+        return xl_rowcol_to_cell(r, c)
+
+    def _formula(self, ws: Any, r: int, c: int, expr: str, refs: Sequence[str | None], kind: str,
+                 cached: float | str | None, positive: Sequence[str] = ()) -> str:
+        if any(x is None for x in refs):
+            ws.write(r, c, f"input {NOT_VERIFIED}", self.f.missing)
+        else:
+            ws.write_formula(r, c, _guard(expr, refs, positive=positive), self.f.num(kind), cached
+                             if cached is not None else f"input {NOT_VERIFIED}")
+        return xl_rowcol_to_cell(r, c)
+
+    def _engine(self, metric: str, period: str | None = None) -> CalculatedMetric | None:
+        return next((m for m in self.working.metrics if m.metric == metric and m.period == period), None)
+
+    def _cached(self, metric: str, period: str | None = None, *, fraction: bool = False) -> float | str | None:
+        m = self._engine(metric, period)
+        if m is None:
+            return None
+        if m.result is None:
+            return m.exception
+        return float(m.result / 100) if fraction else float(m.result)
+
+    def write_working(self) -> None:
+        ws, f, w = self.ws["Working"], self.f, self.working
+        ws.set_column(0, 0, 44)
+        ws.set_column(1, 6, 15)
+        ws.set_column(7, 7, 62)
+        ws.write(0, 0, f"IPO Working: {self.ipo.issuer_name}", f.title)
+        ws.write(1, 0, f"Money in INR crore unless stated. Price point: {w.price_point} price. Green cells link to "
+                       "the Sources sheet; black cells are formulas.", f.subtitle)
+
+        # Offer block
+        r = 3
+        ws.write(r, 0, "Offer", f.section)
+        ws.write_row(r, 1, ["Value", "Unit", "", "", "", "", "How it is calculated"], f.bold)
+        offer_rows = [
+            ("price_band_lower", "Price band: floor (INR per share)", "rupee", "INR"),
+            ("price_band_upper", "Price band: cap (INR per share)", "rupee", "INR"),
+            ("face_value", "Face value (INR per share)", "rupee", "INR"),
+            ("post_offer_shares", "Post-offer equity shares", "count", "shares"),
+            ("offer_for_sale_shares", "Offer for sale (shares)", "count", "shares"),
+            ("employee_reservation_shares", "Employee reservation (shares)", "count", "shares"),
+            ("employee_discount", "Employee discount (INR per share)", "rupee", "INR"),
+        ]
+        cell: dict[str, str | None] = {}
+        for name, label, kind, unit in offer_rows:
+            r += 1
+            ws.write(r, 0, label, f.label)
+            cell[name] = self._link(ws, r, 1, name, None, kind)
+            ws.write(r, 2, unit, f.text)
+            src = self.sources.get((name, None))
+            if src and src.field.source:
+                ws.write(r, 7, f"{src.field.source.file_name}, page {src.field.source.page}", f.note)
+        latest = w.annual_periods[-1] if w.annual_periods else None
+        r += 1
+        ws.write(r, 0, f"Diluted EPS {latest or ''} (INR)", f.label)
+        cell["eps"] = self._link(ws, r, 1, "eps_diluted", latest, "rupee")
+        ws.write(r, 2, "INR", f.text)
+        r += 1
+        ws.write(r, 0, f"Price used ({w.price_point} price)", f.bold)
+        price_src = cell[PRICE_POINTS[w.price_point]]
+        if price_src:
+            ws.write_formula(r, 1, f"={price_src}", f.num("rupee", bold=True), num(w.price))
+            cell["price"] = xl_rowcol_to_cell(r, 1)
+        else:
+            ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
+            cell["price"] = None
+        ws.write(r, 2, "INR", f.text)
+
+        p, post, ofs = cell["price"], cell["post_offer_shares"], cell["offer_for_sale_shares"]
+        emp, disc, eps, fv = cell["employee_reservation_shares"], cell["employee_discount"], cell["eps"], cell[
+            "face_value"]
+        derived = [
+            ("market_cap", None, "Market capitalisation at price used", f"{post}*{p}/10^7", [post, p], "crore",
+             "INR crore", "post-offer shares x price / 1 crore", (), False),
+            ("offer_size", None, "Offer size, net of employee discount", f"({ofs}*{p}-{emp}*{disc})/10^7",
+             [ofs, p, emp, disc], "crore", "INR crore",
+             "(offer shares x price - employee shares x discount) / 1 crore", (), False),
+            ("offer_pct_of_post_offer_shares", None, "Offer as % of post-offer shares", f"{ofs}/{post}",
+             [ofs, post], "percent", "%", "offer shares / post-offer shares", (post,), True),
+            ("pe", latest, f"P/E at price used (diluted EPS {latest})", f"{p}/{eps}", [p, eps], "multiple", "x",
+             "price / diluted EPS", (eps,), False),
+        ]
+        for metric, period, label, expr, refs, kind, unit, how, positive, fraction in derived:
+            r += 1
+            ws.write(r, 0, label, f.bold if metric == "market_cap" else f.label)
+            addr = self._formula(ws, r, 1, expr, refs, kind, self._cached(metric, period, fraction=fraction),
+                                 positive=[x for x in positive if x])
+            self.cells[(metric, period)] = (addr, self._cached(metric, period, fraction=fraction))
+            ws.write(r, 2, unit, f.text)
+            ws.write(r, 7, how, f.note)
+        r += 1
+        ws.write(r, 0, "Price as multiple of face value", f.label)
+        self._formula(ws, r, 1, f"{p}/{fv}", [p, fv], "multiple",
+                      num(self.facts.price / Decimal(self.sources[("face_value", None)].field.value))
+                      if p and fv and self.facts.price else None, positive=[fv] if fv else [])
+        ws.write(r, 2, "x", f.text)
+
+        # Financials block
+        r += 2
+        periods = [*w.annual_periods, *[s for s in sorted(self.facts.stub_pat_crore)]]
+        periods = periods or ["-"]
+        ws.write(r, 0, "Financials (INR crore)", f.section)
+        for j, period in enumerate(periods):
+            ws.write(r, 1 + j, period, f.header)
+        ws.write(r, 7, "Source", f.bold)
+        r += 1
+        ws.write(r, 0, "Basis", f.label)
+        basis_cells: dict[str, str] = {}
+        for j, period in enumerate(periods):
+            bases = {fl.basis.value for fl in self.fields if fl.period == period and fl.basis.value != "n/a"}
+            ws.write(r, 1 + j, bases.pop() if len(bases) == 1 else "not stated", f.text)
+            basis_cells[period] = xl_rowcol_to_cell(r, 1 + j)
+        line: dict[tuple[str, str], str | None] = {}
+        for name, label in FINANCIAL_ROWS:
+            if not any((name, p_) in self.sources for p_ in periods):
+                continue
+            r += 1
+            ws.write(r, 0, label, f.label)
+            for j, period in enumerate(periods):
+                line[(name, period)] = self._link(ws, r, 1 + j, name, period, "crore")
+            src = next((self.sources[(name, p_)] for p_ in periods if (name, p_) in self.sources), None)
+            if src and src.field.source:
+                ws.write(r, 7, f"{src.field.source.file_name}, page {src.field.source.page}", f.note)
+
+        r += 2
+        ws.write(r, 0, "Ratios (full financial years)", f.section)
+        for j, period in enumerate(w.annual_periods):
+            ws.write(r, 1 + j, period, f.header)
+        ratios = [
+            ("pat_margin", "PAT margin (PAT / revenue from operations)", "pat", "revenue_from_operations"),
+            ("ebitda_margin", "EBITDA margin (EBITDA / revenue from operations)", "ebitda_reported",
+             "revenue_from_operations"),
+            ("ronw", "Return on net worth (PAT / total equity)", "pat", "total_equity"),
+        ]
+        for metric, label, top, bottom in ratios:
+            r += 1
+            ws.write(r, 0, label, f.label)
+            for j, fy in enumerate(w.annual_periods):
+                a, b = line.get((top, fy)), line.get((bottom, fy))
+                cached = self._cached(metric, fy, fraction=True)
+                addr = self._formula(ws, r, 1 + j, f"{a}/{b}", [a, b], "percent", cached, positive=[b] if b else [])
+                self.cells[(metric, fy)] = (addr, cached)
+        r += 1
+        ws.write(r, 0, "Debt to equity ((long + short borrowings) / equity)", f.label)
+        for j, fy in enumerate(w.annual_periods):
+            lt, st, eq = (line.get((n, fy)) for n in ("long_term_borrowings", "short_term_borrowings", "total_equity"))
+            cached = self._cached("debt_to_equity", fy)
+            addr = self._formula(ws, r, 1 + j, f"({lt}+{st})/{eq}", [lt, st, eq], "multiple", cached,
+                                 positive=[eq] if eq else [])
+            self.cells[("debt_to_equity", fy)] = (addr, cached)
+        for metric, name, label in (("revenue_growth", "revenue_from_operations", "Revenue growth"),
+                                    ("pat_growth", "pat", "PAT growth")):
+            r += 1
+            ws.write(r, 0, f"{label} (on the previous year, same basis only)", f.label)
+            for j, fy in enumerate(w.annual_periods):
+                if j == 0:
+                    ws.write(r, 1, "-", f.text)
+                    continue
+                prev = w.annual_periods[j - 1]
+                a, b = line.get((name, fy)), line.get((name, prev))
+                period = f"{prev}-{fy}"
+                cached = self._cached(metric, period, fraction=True)
+                if a is None or b is None:
+                    ws.write(r, 1 + j, f"input {NOT_VERIFIED}", f.missing)
+                    addr = xl_rowcol_to_cell(r, 1 + j)
+                else:
+                    ba, bb = basis_cells[fy], basis_cells[prev]
+                    inner = _guard(f"({a}-{b})/{b}", [a, b], positive=[b])[1:]
+                    ws.write_formula(r, 1 + j, f'=IF({ba}<>{bb},"n/c: basis differs",{inner})', f.num("percent"),
+                                     cached if cached is not None else "")
+                    addr = xl_rowcol_to_cell(r, 1 + j)
+                self.cells[(metric, period)] = (addr, cached)
+
+        # Document figures recomputed
+        r += 2
+        ws.write(r, 0, "Figures the documents print, recomputed", f.section)
+        ws.write_row(r, 1, ["Recomputed", "Document", "Tolerance", "Agrees", "", "", "How it is recomputed"], f.bold)
+        cap, floor = cell["price_band_upper"], cell["price_band_lower"]
+        specs = [
+            ("Market cap at cap price", "market_cap_at_cap_million", lambda g: f"{post}*{cap}/{g}", [post, cap]),
+            ("Market cap at floor price", "market_cap_at_floor_million", lambda g: f"{post}*{floor}/{g}",
+             [post, floor]),
+            ("Offer size at cap price", "offer_size_at_cap_million", lambda g: f"({ofs}*{cap}-{emp}*{disc})/{g}",
+             [ofs, cap, emp, disc]),
+            ("P/E at cap price", "pe_diluted_at_cap", lambda g: f"{cap}/{eps}", [cap, eps]),
+            ("Cap price as multiple of face value", "cap_price_times_face_value", lambda g: f"{cap}/{fv}", [cap, fv]),
+        ]
+        engine_checks = {c.name.lower(): c for c in w.checks}
+        for name, stated_field, build, refs in specs:
+            stated = self.sources.get((stated_field, None))
+            if stated is None:
+                continue
+            r += 1
+            ws.write(r, 0, name, f.label)
+            g = ref("Sources", stated.row, 6) if stated.money else "1"
+            check = engine_checks.get(name.lower())
+            kind = "crore" if stated.money else "multiple"
+            self._formula(ws, r, 1, build(g), refs, kind, num(check.computed) if check else None)
+            if stated.usable or stated.field.value is not None:
+                ws.write_formula(r, 2, f"={ref('Sources', stated.row, 4)}", f.num(kind, "green"),
+                                 float(Decimal(stated.field.value)))
+            else:
+                ws.write(r, 2, NOT_VERIFIED, f.missing)
+            places = max(0, -Decimal(stated.field.value).as_tuple().exponent) if stated.field.value is not None else 2
+            ws.write_number(r, 3, 0.5 * 10 ** -places, f.num("raw", "blue"))
+            b_, c_, d_ = (xl_rowcol_to_cell(r, k) for k in (1, 2, 3))
+            agrees = ("yes" if check and check.ok else "NO") if check and check.ok is not None else "not compared"
+            ws.write_formula(r, 4, f'=IF(AND(ISNUMBER({b_}),ISNUMBER({c_})),IF(ABS({b_}-{c_})<={d_},"yes","NO"),'
+                                   f'"not compared")', f.status(agrees), agrees)
+            self.checks_rows.append(r)
+            unit = stated.field.unit or ""
+            ws.write(r, 7, f"in the document's unit ({unit}); tolerance is half the last printed digit", f.note)
+        ws.freeze_panes(3, 1)
+
+    # --- Reconciliation -------------------------------------------------------------
+
+    def write_reconciliation(self) -> None:
+        ws, f = self.ws["Reconciliation"], self.f
+        ws.write(0, 0, "Reconciliation: Excel formulas against the CapCheck calculation engine", f.title)
+        ws.write(1, 0, "Two independent implementations of the same working. Every row should agree.", f.subtitle)
+        widths = [32, 12, 12, 16, 16, 14, 10, 52, 40, 80]
+        headers = ["Metric", "Period", "Unit", "Engine result", "Excel result", "Difference", "Agrees",
+                   "Engine formula", "Engine exception", "Input records"]
+        for c, (h, wd) in enumerate(zip(headers, widths, strict=True)):
+            ws.write(4, c, h, f.header)
+            ws.set_column(c, c, wd)
+        r = 4
+        for m in self.working.metrics:
+            key = (m.metric, m.period)
+            if key not in self.cells:
+                continue
+            r += 1
+            addr, cached = self.cells[key]
+            fraction = m.unit == "percent"
+            kind = {"INR crore": "crore", "percent": "percent", "x": "multiple"}.get(m.unit, "raw")
+            ws.write(r, 0, m.metric, f.text)
+            ws.write(r, 1, m.period or "", f.text)
+            ws.write(r, 2, m.unit, f.text)
+            if m.result is not None:
+                ws.write_number(r, 3, float(m.result / 100 if fraction else m.result), f.num(kind, "blue"))
+            else:
+                ws.write(r, 3, "not calculated", f.missing)
+            ws.write_formula(r, 4, f"='Working'!{addr}", f.num(kind, "green"), cached if cached is not None else "")
+            d, e = xl_rowcol_to_cell(r, 3), xl_rowcol_to_cell(r, 4)
+            ws.write_formula(r, 5, f'=IF(AND(ISNUMBER({d}),ISNUMBER({e})),{e}-{d},"")', f.num("raw"),
+                             0 if m.result is not None else "")
+            ws.write_formula(r, 6, f'=IF(ISNUMBER({d}),IF(ISNUMBER({e}),IF(ABS({e}-{d})<=1E-9*MAX(1,ABS({d})),'
+                                   f'"yes","NO"),"NO"),IF(ISNUMBER({e}),"NO","yes"))', f.status("yes"), "yes")
+            ws.write(r, 7, m.formula, f.text)
+            ws.write(r, 8, m.exception or "", f.text)
+            ws.write(r, 9, ", ".join(str(i) for i in m.input_record_ids), f.text)
+        last = max(r, 5)
+        ws.write(2, 0, "Rows that disagree", f.bold)
+        ws.write_formula(2, 1, f'=COUNTIF(G6:G{last + 1},"NO")', f.num("count", bold=True), 0)
+        ws.write(3, 0, "Rows compared", f.label)
+        ws.write_formula(3, 1, f'=COUNTIF(A6:A{last + 1},"?*")', f.num("count"), r - 4)
+        ws.freeze_panes(5, 1)
+
+    # --- Policy ---------------------------------------------------------------------
+
+    def write_policy(self) -> None:
+        ws, f, res, facts = self.ws["Policy"], self.f, self.result, self.facts
+        ws.write(0, 0, "Investment policy checks", f.title)
+        state = (f"confirmed by {self.policy.confirmed_by}" if self.policy.confirmed
+                 else "DRAFT: rules not yet confirmed by a checker")
+        ws.write(1, 0, f"Policy {self.policy.version}; {state}", f.subtitle)
+        ws.write(2, 0, "Conclusion", f.bold)
+        ws.write(2, 1, res.conclusion, f.status("fail" if "breach" in res.conclusion else "manual_review"))
+        ws.set_column(0, 0, 34)
+        ws.set_column(1, 1, 44)
+        ws.set_column(2, 9, 16)
+        ws.set_column(10, 10, 60)
+
+        ws.write(4, 0, "Inputs typed by the analyst (not in the offer documents)", f.section)
+        inputs = [("Credit rating", facts.rating, "raw"), ("Rating outlook", facts.rating_outlook, "raw"),
+                  ("Free float after the offer (%)", facts.free_float_pct, "raw"),
+                  ("Bank's existing shares (exposure book)", facts.bank_existing_shares, "count"),
+                  ("Proposed allotment (INR crore)", facts.proposed_allotment_crore, "crore"),
+                  ("Group exposure (INR crore, exposure book)", facts.group_existing_exposure_crore, "crore"),
+                  ("Acquisition price (INR)", facts.acquisition_price, "rupee"),
+                  ("Current price (INR)", facts.current_price, "rupee")]
+        input_cell: dict[str, str] = {}
+        for i, (label, value, kind) in enumerate(inputs):
+            r = 5 + i
+            ws.write(r, 0, label, f.label)
+            if isinstance(value, Decimal):
+                ws.write_number(r, 1, float(value), f.input(kind))
+            else:
+                ws.write(r, 1, value or "", f.input())
+            input_cell[label] = xl_rowcol_to_cell(r, 1)
+
+        top = 5 + len(inputs) + 1
+        headers = ["Rule", "Description", "Clause", "Threshold", "Limit", "Actual (engine)", "Status (engine)",
+                   "Live check", "Headroom (INR crore)", "Binding", "Reason"]
+        for c, h in enumerate(headers):
+            ws.write(top, c, h, f.header)
+        mcap = self.cells.get(("market_cap", None), (None, None))[0]
+        pat_cells = [self.cells.get(("pat_margin", fy)) for fy in self.working.annual_periods]
+        params = {r_["id"]: r_.get("params", {}) for r_ in self.policy.rules}
+        for i, t in enumerate(res.tests):
+            r = top + 1 + i
+            ws.write(r, 0, t.rule_id, f.text)
+            ws.write(r, 1, t.description, f.wrap)
+            ws.write(r, 2, t.clause, f.text)
+            ws.write(r, 3, t.threshold, f.wrap)
+            ws.write(r, 5, t.actual or "", f.wrap)
+            ws.write(r, 6, t.status.value, f.status(t.status.value))
+            p = params.get(t.rule_id, {})
+            limit = xl_rowcol_to_cell(r, 4)
+            live = None
+            if t.rule_id == "min_market_cap" and "min" in p:
+                ws.write_number(r, 4, float(Decimal(p["min"])), f.num("crore", "blue"))
+                if mcap:
+                    m_ = f"'Working'!{mcap}"
+                    live = f'=IF(ISNUMBER({m_}),IF({m_}>={limit},"pass","fail"),"manual_review")'
+            elif t.rule_id == "min_free_float" and "min" in p:
+                ws.write_number(r, 4, float(Decimal(p["min"])), f.num("raw", "blue"))
+                c_ = input_cell["Free float after the offer (%)"]
+                live = f'=IF(ISNUMBER({c_}),IF({c_}>={limit},"pass","fail"),"manual_review")'
+            elif t.rule_id == "profitability_3y" and pat_cells:
+                years = int(p.get("years", 3))
+                pats = [self.sources.get(("pat", fy)) for fy in self.working.annual_periods[-years:]]
+                stubs = [self.sources.get(("pat", s)) for s in sorted(self.facts.stub_pat_crore)]
+                if len(pats) == years and all(s and s.usable for s in pats):
+                    refs = ",".join(s.value_ref(crore=True) for s in pats)
+                    stub = ",".join(s.value_ref(crore=True) for s in stubs if s and s.usable)
+                    tail = f'IF(MIN({stub})<0,"conditional","pass")' if stub else '"pass"'
+                    live = f'=IF(COUNT({refs})={years},IF(MIN({refs})>0,{tail},"fail"),"manual_review")'
+            if live:
+                ws.write_formula(r, 7, live, f.status(t.status.value), t.status.value)
+            else:
+                ws.write(r, 7, "engine only", f.note)
+            if t.headroom_crore is not None:
+                ws.write_number(r, 8, float(t.headroom_crore), f.num("crore"))
+            ws.write(r, 9, "binding" if t.binding else "", f.text)
+            ws.write(r, 10, t.reason, f.wrap)
+        ws.write(top + len(res.tests) + 2, 0, "Headroom is a formula on the bank's limits, not a bid suggestion.",
+                 f.note)
+
+    # --- Exceptions and conflicts ---------------------------------------------------
+
+    def exceptions(self) -> list[dict[str, str]]:
+        rows: list[dict[str, str]] = []
+
+        def add(severity: str, category: str, item: str, period: str | None, detail: str, source: str,
+                action: str, owner: str) -> None:
+            rows.append({"severity": severity, "category": category, "item": item, "period": period or "",
+                         "detail": detail, "source": source, "action": action, "owner": owner})
+
+        # Fields a calculation needed but could not use, and printed figures code reproduced.
+        blocking = {tuple(g.split(":")[0].split(" ", 1)) for g in self.working.gaps if "not extracted" not in g}
+        corroborated = {c.stated_field_id: c.name for c in self.working.checks if c.ok}
+        for fl in self.fields:
+            if usable(fl):
+                continue
+            where = f"{fl.source.file_name} p{fl.source.page}" if fl.source else ""
+            critical = fl.criticality is Criticality.CRITICAL or (fl.field, *([fl.period] if fl.period else []),
+                                                                   ) in blocking
+            detail = "; ".join([*fl.checks_failed, *([fl.note] if fl.note else [])])
+            if fl.status is ValidationStatus.CONFLICT:
+                add("High", "Sources disagree", fl.field, fl.period, detail, where,
+                    "Checker to decide which source is right (see Conflicts)", "Checker")
+            elif fl.status is ValidationStatus.MISSING:
+                add("Medium" if critical else "Low", "Not disclosed ([●])", fl.field, fl.period, detail, where,
+                    "Take from the primary source named in the note", "Analyst")
+            elif fl.confidence is Confidence.RED:
+                add("High" if critical else "Medium", "Value not verified", fl.field, fl.period, detail, where,
+                    "Checker to read the cited page and enter the value with a reason", "Checker")
+            elif fl.id in corroborated:
+                add("Low", "Single source, reproduced by calculation", fl.field, fl.period,
+                    f"{detail}; recomputed from verified fields and matches ({corroborated[fl.id]})", where,
+                    "Checker to confirm against the cited page", "Checker")
+            else:
+                blocks = " It blocks a calculation." if (fl.field, *([fl.period] if fl.period else [])) in blocking \
+                    else ""
+                add("Medium" if critical else "Low", "Awaiting review", fl.field, fl.period, detail, where,
+                    f"Checker to confirm against the cited page.{blocks}", "Checker")
+        for gap in self.working.gaps:
+            if gap.endswith("not extracted"):
+                name, _, rest = gap.partition(":")
+                add("Low", "Not found in the documents", name, None, rest.strip(), "",
+                    "Analyst to locate the figure or mark it not applicable", "Analyst")
+        for m in self.working.metrics:
+            if m.exception and not m.exception.startswith("input not verified"):
+                add("Medium", "Metric not calculated", m.metric, m.period, m.exception, "",
+                    "Reviewer to note in the IC note; no number is shown", "Analyst")
+        for c in self.working.checks:
+            if c.ok is False:
+                add("High", "Recomputed figure differs from document", c.name, None, c.note, "",
+                    "Checker to reconcile before the working is used", "Checker")
+        for t in self.result.tests:
+            if t.status in {ComplianceStatus.FAIL, ComplianceStatus.MANUAL_REVIEW, ComplianceStatus.CONDITIONAL}:
+                sev = "High" if t.status is ComplianceStatus.FAIL else "Medium"
+                add(sev, f"Policy: {t.status.value}", t.rule_id, None, t.reason, t.clause,
+                    "Reviewer decision recorded in the IC note", "Checker")
+        order = {"High": 0, "Medium": 1, "Low": 2}
+        return sorted(rows, key=lambda x: order[x["severity"]])
+
+    def write_exceptions(self) -> int:
+        ws, f = self.ws["Exceptions"], self.f
+        rows = self.exceptions()
+        ws.write(0, 0, "Exception report: what needs a person before this working is used", f.title)
+        ws.write(1, 0, "Resolution and sign-off columns are for the reviewer.", f.subtitle)
+        headers = ["#", "Severity", "Category", "Item", "Period", "Detail", "Source", "Action", "Owner", "Status",
+                   "Resolution", "Resolved by"]
+        widths = [5, 10, 30, 30, 12, 70, 26, 50, 10, 10, 40, 14]
+        for c, (h, wd) in enumerate(zip(headers, widths, strict=True)):
+            ws.write(3, c, h, f.header)
+            ws.set_column(c, c, wd)
+        for i, x in enumerate(rows):
+            r = 4 + i
+            ws.write_number(r, 0, i + 1, f.text)
+            ws.write(r, 1, x["severity"], f.status(x["severity"]))
+            for c, key in enumerate(["category", "item", "period", "detail", "source", "action", "owner"], start=2):
+                ws.write(r, c, x[key], f.wrap if key in {"detail", "action"} else f.text)
+            ws.write(r, 9, "open", f.text)
+            ws.write_blank(r, 10, None, f.input())
+            ws.write_blank(r, 11, None, f.input())
+        if not rows:
+            ws.write(4, 0, "No exceptions.", f.bold)
+        ws.freeze_panes(4, 0)
+        ws.autofilter(3, 0, 3 + max(1, len(rows)), len(headers) - 1)
+        return len(rows)
+
+    def write_conflicts(self) -> int:
+        ws, f = self.ws["Conflicts"], self.f
+        ws.write(0, 0, "Conflict register: places where sources disagree", f.title)
+        ws.write(1, 0, "A value in conflict is withheld (shown as not verified) until a checker resolves it.",
+                 f.subtitle)
+        headers = ["#", "Field", "Period", "What disagrees", "Value used", "Status", "Resolution", "Resolved by",
+                   "Date"]
+        widths = [5, 30, 12, 80, 24, 10, 40, 14, 12]
+        for c, (h, wd) in enumerate(zip(headers, widths, strict=True)):
+            ws.write(3, c, h, f.header)
+            ws.set_column(c, c, wd)
+        rows = []
+        for fl in self.fields:
+            if fl.status is ValidationStatus.CONFLICT:
+                what = next((x for x in fl.checks_failed if x.startswith("agreement:")), "; ".join(fl.checks_failed))
+                rows.append((fl.field, fl.period or "", re.sub(r"^agreement:\s*", "", what)))
+        for c in self.working.checks:
+            if c.ok is False:
+                rows.append((c.name, "", f"calculation vs document: {c.note}"))
+        for i, (name, period, what) in enumerate(rows):
+            r = 4 + i
+            ws.write_number(r, 0, i + 1, f.text)
+            ws.write(r, 1, name, f.text)
+            ws.write(r, 2, period, f.text)
+            ws.write(r, 3, what, f.wrap)
+            ws.write(r, 4, "none until resolved", f.missing)
+            ws.write(r, 5, "open", f.status("fail"))
+            for c in (6, 7, 8):
+                ws.write_blank(r, c, None, f.input())
+        if not rows:
+            agreed = sum(1 for fl in self.fields if any(x.startswith("agreement:") for x in fl.checks_passed))
+            matched = sum(1 for c in self.working.checks if c.ok)
+            ws.write(4, 1, "No conflicts found.", f.bold)
+            ws.write(5, 1, f"{agreed} values were found in two or more places and agreed; {matched} figures the "
+                           "documents print were recomputed and matched.", f.text)
+        return len(rows)
+
+    # --- Cover ----------------------------------------------------------------------
+
+    def write_cover(self, n_exceptions: int, n_conflicts: int) -> None:
+        ws, f = self.ws["Cover"], self.f
+        ws.set_column(0, 0, 30)
+        ws.set_column(1, 1, 40)
+        ws.set_column(2, 5, 16)
+        ws.write(0, 0, f"IPO Working: {self.ipo.issuer_name}", f.title)
+        ws.write(1, 0, "Prepared by CapCheck IPO. AI reads, code calculates, a person decides.", f.subtitle)
+        info = [("Board", self.ipo.board), ("Generated at (UTC)", self.generated_at.strftime("%Y-%m-%d %H:%M")),
+                ("Generated by", self.generated_by), ("Price point", f"{self.working.price_point} price"),
+                ("Policy", self.policy.version), ("Policy conclusion", self.result.conclusion)]
+        for i, (k, v) in enumerate(info):
+            ws.write(3 + i, 0, k, f.bold)
+            ws.write(3 + i, 1, v, f.text)
+        r = 3 + len(info) + 1
+        ws.write(r, 0, "Documents", f.section)
+        for c, h in enumerate(["File", "Type", "Pages", "SHA-256 (first 16)", "Uploaded by"]):
+            ws.write(r + 1, c, h, f.header)
+        for i, d in enumerate(self.documents):
+            ws.write_row(r + 2 + i, 0, [d.file_name, d.doc_type, d.page_count, d.sha256[:16], d.uploaded_by], f.text)
+        r = r + 3 + len(self.documents)
+        counts = {c: sum(1 for fl in self.fields if fl.confidence is c) for c in Confidence}
+        ws.write(r, 0, "Status", f.section)
+        status_rows = [
+            ("Fields GREEN / AMBER / RED", f"{counts[Confidence.GREEN]} / {counts[Confidence.AMBER]} / "
+                                           f"{counts[Confidence.RED]}", None),
+            ("Excel vs engine disagreements", "='Reconciliation'!B3", 0),
+            ("Open exceptions", f"=COUNTIF('Exceptions'!J5:J{5 + max(n_exceptions, 1)},\"open\")", n_exceptions),
+            ("Open conflicts", f"=COUNTIF('Conflicts'!F5:F{5 + max(n_conflicts, 1)},\"open\")", n_conflicts),
+        ]
+        for i, (k, v, cached) in enumerate(status_rows):
+            ws.write(r + 1 + i, 0, k, f.bold)
+            if isinstance(v, str) and v.startswith("="):
+                ws.write_formula(r + 1 + i, 1, v, f.num("count", "green"), cached)
+            else:
+                ws.write(r + 1 + i, 1, v, f.text)
+        r += len(status_rows) + 2
+        ws.write(r, 0, "Legend", f.section)
+        legend = [(f.num("raw", "blue"), "Blue", "value as printed in a document (Sources sheet)"),
+                  (f.num("raw"), "Black", "formula"),
+                  (f.num("raw", "green"), "Green", "link to another sheet"),
+                  (f.input(), "Yellow", "typed by a person (analyst inputs, resolutions)")]
+        for i, (fmt, name, meaning) in enumerate(legend):
+            ws.write(r + 1 + i, 0, name, fmt)
+            ws.write(r + 1 + i, 1, meaning, f.text)
+        r += len(legend) + 2
+        ws.merge_range(r, 0, r + 2, 5, DISCLAIMER, f.note)
+        ws.activate()
+
+    def build(self) -> bytes:
+        self.write_sources()
+        self.write_working()
+        self.write_reconciliation()
+        self.write_policy()
+        n_exc = self.write_exceptions()
+        n_con = self.write_conflicts()
+        self.write_cover(n_exc, n_con)
+        self.wb.close()
+        return self.buffer.getvalue()
+
+
+def build_ipo_working_xlsx(*, ipo: IPORecord, documents: Sequence[DocumentRecord], fields: Sequence[ExtractedField],
+                           working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
+                           generated_by: str, generated_at: datetime) -> bytes:
+    return _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at).build()
