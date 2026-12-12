@@ -14,7 +14,8 @@ import base64
 import hashlib
 import json
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -59,15 +60,28 @@ def _body(event: AuditEvent) -> dict[str, Any]:
     return event.model_dump(exclude={"hash"})
 
 
-class AuditStore(Protocol):
-    def append(self, event: AuditEvent) -> None: ...
-    def all(self) -> list[AuditEvent]: ...
+class AuditWriter(Protocol):
     def last(self) -> AuditEvent | None: ...
+    def append(self, event: AuditEvent) -> None: ...
+
+
+class AuditStore(Protocol):
+    def writer(self) -> AbstractContextManager[AuditWriter]:
+        """Exclusive write section: reading the head and appending must not interleave."""
+        ...
+
+    def all(self) -> list[AuditEvent]: ...
 
 
 class InMemoryAuditStore:
     def __init__(self) -> None:
         self._events: list[AuditEvent] = []
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def writer(self) -> Iterator[InMemoryAuditStore]:
+        with self._lock:
+            yield self
 
     def append(self, event: AuditEvent) -> None:
         self._events.append(event)
@@ -79,25 +93,28 @@ class InMemoryAuditStore:
         return self._events[-1] if self._events else None
 
 
-class AuditLog:
-    """Serialises writers so the chain never forks (an advisory lock does this in Postgres)."""
+def _json_safe(value: dict | None) -> dict | None:
+    """Store exactly what is hashed: decimals and dates become strings before hashing, so
+    a JSON round trip through the database gives back the same bytes."""
+    return None if value is None else json.loads(canonical_json(value))
 
+
+class AuditLog:
     def __init__(self, store: AuditStore):
         self.store = store
-        self._lock = threading.Lock()
 
     def record(self, *, actor: str, role: str, action: str, entity: str, entity_id: str | None = None,
                before: dict | None = None, after: dict | None = None, reason: str | None = None,
                version: int | None = None) -> AuditEvent:
-        with self._lock:
-            last = self.store.last()
+        with self.store.writer() as w:
+            last = w.last()
             seq = last.seq + 1 if last else 1
             prev = last.hash if last else GENESIS_HASH
             draft = AuditEvent(seq=seq, actor=actor, role=role, action=action, entity=entity,
-                               entity_id=entity_id, before=before, after=after, reason=reason,
-                               version=version, prev_hash=prev, hash="pending")
+                               entity_id=entity_id, before=_json_safe(before), after=_json_safe(after),
+                               reason=reason, version=version, prev_hash=prev, hash="pending")
             event = draft.model_copy(update={"hash": event_hash(prev, _body(draft))})
-            self.store.append(event)
+            w.append(event)
             return event
 
 
