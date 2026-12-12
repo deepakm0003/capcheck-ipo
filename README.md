@@ -27,7 +27,12 @@ Prototype in progress (prototype phase 10–20 Dec 2026).
 | PostgreSQL schema, append-only triggers, maker-checker constraint | done, tested |
 | Secure upload: PDF checks, active-content removal, virus scan, file registry | done, tested |
 | PDF reader: word positions, hidden-text removal, section locator (43/43 Tonbo sections confirmed) | done, tested |
-| Field extraction, review UI, outputs | in progress |
+| Table reader and rules extractor: 27 RHP fields with page, box and quote for every value | done, tested |
+| Verification tiers: anchor, round trip, agreement across pages, accounting identities (Tonbo: 81 GREEN, 0 conflicts) | done, tested |
+| Price band advertisement: price band, lot, market cap, offer size, P/E (no RED fields) | done, tested |
+| Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
+| IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
+| Excel working, IC note, review UI | in progress |
 
 ## Design principles
 
