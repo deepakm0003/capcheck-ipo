@@ -1,0 +1,289 @@
+"""Deterministic verification of extracted values. Tiers come only from these checks.
+
+Per value:
+  anchor      the printed token is really on the cited page, at the cited box
+  round_trip  re-parsing the printed token gives exactly the stored value
+  unit        the unit was stated in the document (never assumed)
+Across sources:
+  agreement   every independent location gives the same amount (after unit conversion)
+Across fields:
+  identities  published arithmetic holds (Total income = Revenue + Other income, ...),
+              allowing only the rounding of two-decimal figures
+
+GREEN  all checks pass and the value is confirmed by a second location or an identity
+AMBER  checks pass but the value has a single source, or an identity is off by more than
+       rounding (often a definition difference): an analyst reviews
+RED    conflict between sources, failed anchor, unknown unit, or not disclosed: left blank
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
+from uuid import UUID
+
+from capcheck.domain.numbers import NumberParseError, Unit, convert, parse_number
+from capcheck.domain.records import (
+    Basis,
+    Confidence,
+    Criticality,
+    ExtractedField,
+    SourceRef,
+    ValidationStatus,
+)
+from capcheck.extract.basis import BasisStatement
+from capcheck.extract.candidates import Candidate, FieldSpec
+from capcheck.pdf.model import Page
+
+_MONEY = {Unit.RUPEE, Unit.THOUSAND, Unit.LAKH, Unit.MILLION, Unit.CRORE, Unit.BILLION}
+_ROUNDING = Decimal("0.01")  # published figures are rounded to two decimals
+
+
+def _overlap(a: tuple, b: tuple) -> float:
+    w = min(a[2], b[2]) - max(a[0], b[0])
+    h = min(a[3], b[3]) - max(a[1], b[1])
+    area = (a[2] - a[0]) * (a[3] - a[1])
+    return 0.0 if w <= 0 or h <= 0 or area <= 0 else w * h / area
+
+
+def anchor_ok(c: Candidate, pages: dict[int, Page]) -> bool:
+    page = pages.get(c.page)
+    if page is None:
+        return False
+    return any(w.text == c.printed and _overlap(w.bbox, c.bbox) > 0.8 for w in page.words)
+
+
+def round_trip_ok(c: Candidate) -> bool:
+    if c.placeholder:
+        return True
+    text = c.printed.strip().rstrip("#*^,.;")
+    if text.startswith("(") and text.endswith("%)"):
+        text = f"({text[1:-2]})"
+    if c.value is None:
+        return text in {"-", "–", "—", "Nil", "nil", "NIL"}
+    try:
+        return parse_number(text) == c.value
+    except NumberParseError:
+        return False
+
+
+def comparable(value: Decimal, unit: Unit | None) -> Decimal:
+    """Amounts in rupees for money, unchanged otherwise, so sources in lakh and crore compare."""
+    return convert(value, unit, Unit.RUPEE) if unit in _MONEY else value
+
+
+@dataclass
+class FieldResult:
+    field: str
+    period: str | None
+    value: Decimal | None
+    unit: Unit | None
+    confidence: Confidence
+    status: ValidationStatus
+    sources: list[Candidate]
+    checks_passed: list[str] = field(default_factory=list)
+    checks_failed: list[str] = field(default_factory=list)
+    note: str | None = None
+    basis: Basis = Basis.NOT_APPLICABLE
+
+    @property
+    def key(self) -> tuple[str, str | None]:
+        return self.field, self.period
+
+
+@dataclass(frozen=True)
+class Identity:
+    name: str
+    target: str
+    terms: tuple[tuple[int, str], ...]  # (+1 / -1, field)
+    applies_to_periods: bool = True
+
+
+IDENTITIES = [
+    Identity("total income = revenue from operations + other income", "total_income",
+             ((1, "revenue_from_operations"), (1, "other_income"))),
+    # The RHP's own EBITDA definition (Basis for Offer Price, KPI note 5).
+    Identity("EBITDA (reported) = profit before exceptional items and tax + finance costs + depreciation"
+             " - other income", "ebitda_reported",
+             ((1, "profit_before_exceptional_items_and_tax"), (1, "finance_costs"), (1, "depreciation_amortisation"),
+              (-1, "other_income"))),
+    Identity("profit before exceptional items and tax = total income - total expenses",
+             "profit_before_exceptional_items_and_tax", ((1, "total_income"), (-1, "total_expenses"))),
+]
+
+
+@dataclass(frozen=True)
+class Check:
+    """A cross-field check that is not a plain sum (ratios, share capital)."""
+
+    name: str
+    fields: tuple[str, ...]
+    compute: Callable[[dict[str, Decimal]], Decimal]
+    target: str
+    places: int = 2
+    applies_to_periods: bool = True
+
+
+CHECKS = [
+    Check("PAT margin (reported) = PAT / total income x 100", ("pat", "total_income"),
+          lambda v: v["pat"] / v["total_income"] * 100, "pat_margin_reported"),
+    Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
+          ("issued_capital_shares",), lambda v: v["issued_capital_shares"], "post_offer_shares", places=0,
+          applies_to_periods=False),
+]
+
+
+def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
+               pages: dict[int, Page]) -> FieldResult:
+    passed, failed = [], []
+    good = []
+    for c in cands:
+        problems = []
+        if not anchor_ok(c, pages):
+            problems.append(f"anchor: '{c.printed}' not found at the cited box on page {c.page}")
+        if not round_trip_ok(c):
+            problems.append(f"round_trip: '{c.printed}' does not re-parse to {c.value}")
+        if spec.unit == "money" and c.unit not in _MONEY:
+            problems.append(f"unit: no money unit stated for the table on page {c.page}")
+        if problems:
+            failed += problems
+        else:
+            good.append(c)
+
+    if not good:
+        return FieldResult(spec.id, period, None, None, Confidence.RED, ValidationStatus.NEEDS_REVIEW, cands,
+                           passed, failed or ["no candidate found"])
+
+    if all(c.placeholder for c in good):
+        note = "printed as [●]: not disclosed in this document"
+        if spec.primary_source:
+            note += f"; primary source is the {spec.primary_source}"
+        return FieldResult(spec.id, period, None, None, Confidence.RED, ValidationStatus.MISSING, good,
+                           ["anchor", "round_trip"], failed, note)
+    good = [c for c in good if not c.placeholder]
+
+    amounts = {comparable(c.value, c.unit) if c.value is not None else None for c in good}
+    pages_seen = sorted({c.page for c in good})
+    if len(amounts) > 1:
+        detail = "; ".join(f"p{c.page}: {c.printed}" for c in good)
+        return FieldResult(spec.id, period, None, None, Confidence.RED, ValidationStatus.CONFLICT, good,
+                           ["anchor", "round_trip"], [*failed, f"agreement: sources disagree ({detail})"])
+
+    passed += ["anchor", "round_trip", "unit"]
+    best = good[0]  # sections are searched in order of authority
+    if len(pages_seen) >= 2:
+        passed.append(f"agreement: {len(pages_seen)} locations (pages {', '.join(map(str, pages_seen))})")
+        confidence, status = Confidence.GREEN, ValidationStatus.VERIFIED
+    else:
+        confidence, status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW
+        failed.append("agreement: single location only")
+    return FieldResult(spec.id, period, best.value, best.unit, confidence, status, good, passed, failed, spec.note)
+
+
+def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> None:
+    def value(f: str, period: str | None) -> tuple[Decimal, Unit | None] | None:
+        r = results.get((f, period))
+        if r is None or r.value is None or r.confidence is Confidence.RED:
+            return None
+        return r.value, r.unit
+
+    periods = {p for _, p in results}
+    for ident in IDENTITIES:
+        for period in periods:
+            target = value(ident.target, period)
+            terms = [(sign, value(f, period)) for sign, f in ident.terms]
+            if target is None or any(t is None for _, t in terms):
+                continue
+            unit = target[1]
+            total = sum((sign * comparable(t[0], t[1]) for sign, t in terms), Decimal(0))
+            gap = abs(comparable(target[0], unit) - total)
+            tolerance = comparable(_ROUNDING * len(terms), unit)
+            _record(results, [ident.target, *(f for _, f in ident.terms)], period, ident.name, gap <= tolerance,
+                    f"off by {convert(gap, Unit.RUPEE, unit) if unit in _MONEY else gap} {unit.value if unit else ''}")
+
+    for check in CHECKS:
+        for period in (periods if check.applies_to_periods else {None}):
+            inputs = {f: value(f, period) for f in check.fields}
+            target = value(check.target, period)
+            if target is None or any(v is None for v in inputs.values()):
+                continue
+            try:
+                computed = check.compute({f: v[0] for f, v in inputs.items()})
+            except ArithmeticError:
+                continue
+            q = Decimal(1).scaleb(-check.places)
+            ok = abs(computed.quantize(q) - target[0].quantize(q)) <= q
+            _record(results, [check.target, *check.fields], period, check.name, ok,
+                    f"computed {computed.quantize(q)} vs stated {target[0]}")
+
+
+def _record(results: dict, fields: list[str], period: str | None, name: str, ok: bool, detail: str) -> None:
+    for f in fields:
+        r = results.get((f, period))
+        if r is None or r.confidence is Confidence.RED:
+            continue
+        if ok:
+            r.checks_passed.append(f"identity: {name}")
+            if r.confidence is Confidence.AMBER and r.checks_failed == ["agreement: single location only"]:
+                # An arithmetic identity over independently printed figures is a second confirmation.
+                r.checks_failed = []
+                r.confidence, r.status = Confidence.GREEN, ValidationStatus.VERIFIED
+        else:
+            r.checks_failed.append(f"identity: {name} ({detail})")
+            if r.confidence is Confidence.GREEN:
+                r.confidence, r.status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW
+
+
+def _apply_basis(results: dict, specs: Sequence[FieldSpec], statement: BasisStatement | None) -> None:
+    table_fields = {s.id for s in specs if s.kind == "table"}
+    for (f, period), r in results.items():
+        if f not in table_fields or period is None:
+            continue
+        if statement is None:
+            r.checks_failed.append("basis: consolidated/standalone basis not stated in the document")
+            continue
+        standalone = period in statement.standalone_periods
+        r.basis = Basis.STANDALONE if standalone else Basis.CONSOLIDATED
+        r.checks_passed.append(f"basis: {r.basis.value} (stated on page {statement.page})")
+        if standalone:
+            extra = f"{period} figures are standalone; other periods are consolidated (not like-for-like)"
+            r.note = f"{r.note} {extra}" if r.note else extra
+
+
+def verify(specs: Sequence[FieldSpec], candidates: dict[str, list[Candidate]],
+           pages: Sequence[Page], basis: BasisStatement | None = None) -> list[FieldResult]:
+    by_page = {p.number: p for p in pages}
+    results: dict[tuple[str, str | None], FieldResult] = {}
+    for spec in specs:
+        groups: dict[str | None, list[Candidate]] = defaultdict(list)
+        for c in candidates.get(spec.id, []):
+            groups[c.period].append(c)
+        if not groups:
+            results[(spec.id, None)] = FieldResult(spec.id, None, None, None, Confidence.RED,
+                                                   ValidationStatus.MISSING, [], [], ["no candidate found"])
+        for period, cands in groups.items():
+            results[(spec.id, period)] = _consensus(spec, period, cands, by_page)
+    _apply_identities(results)
+    _apply_basis(results, specs, basis)
+    return list(results.values())
+
+
+def to_records(results: Sequence[FieldResult], specs: Sequence[FieldSpec], ipo_id: UUID, document_id: UUID,
+               file_name: str) -> list[ExtractedField]:
+    crit = {s.id: s.criticality for s in specs}
+    records = []
+    for r in results:
+        src = r.sources[0] if r.sources else None
+        records.append(ExtractedField(
+            ipo_id=ipo_id, field=r.field, period=r.period, basis=r.basis,
+            # RED values are never written: the field stays blank until a person resolves it.
+            value=None if r.confidence is Confidence.RED else r.value,
+            unit=r.unit.value if r.unit else None,
+            source=SourceRef(document_id=document_id, file_name=file_name, page=src.page, bbox=src.bbox,
+                             quote=src.quote) if src else None,
+            extractors=("rules",), confidence=r.confidence, status=r.status,
+            criticality=Criticality(crit.get(r.field, "critical")), checks_failed=tuple(r.checks_failed),
+        ))
+    return records

@@ -1,0 +1,168 @@
+import os
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+
+from capcheck.domain.numbers import Unit
+from capcheck.domain.records import Basis, Confidence, ValidationStatus
+from capcheck.extract.basis import BasisStatement
+from capcheck.extract.candidates import Candidate, FieldSpec, load_specs
+from capcheck.extract.verify import to_records, verify
+from capcheck.pdf.model import Page, Word
+
+RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
+_, SPECS = load_specs()
+SPEC = {s.id: s for s in SPECS}
+
+
+class Doc:
+    """Builds pages and candidates together, so every candidate is really printed on its page."""
+
+    def __init__(self):
+        self.words: dict[int, list[Word]] = {}
+        self.cands: dict[str, list[Candidate]] = {}
+
+    def add(self, field: str, printed: str, page: int, *, period: str | None = "FY26", unit=Unit.MILLION,
+            value: Decimal | None = None, placeholder: bool = False, on_page: bool = True) -> None:
+        row = len(self.words.setdefault(page, []))
+        bbox = (400.0, 100.0 + 15 * row, 450.0, 110.0 + 15 * row)
+        if on_page:
+            self.words[page].append(Word(printed, bbox, row))
+        if value is None and not placeholder and printed not in {"-"}:
+            value = Decimal(printed.replace(",", "").replace("(", "-").replace(")", ""))
+        self.cands.setdefault(field, []).append(Candidate(
+            id=f"c{len(self.cands)}{row}{page}", field=field, period=period, value=value, placeholder=placeholder,
+            unit=unit, printed=printed, page=page, bbox=bbox, quote=f"{field} {printed}", section="S",
+            label=field))
+
+    def run(self, fields: list[str], basis: BasisStatement | None = None):
+        pages = [Page(index=n - 1, width=595, height=842, words=w) for n, w in self.words.items()]
+        results = verify([SPEC[f] for f in fields], self.cands, pages, basis)
+        return {(r.field, r.period): r for r in results}
+
+
+def test_two_locations_agree_is_green():
+    d = Doc()
+    d.add("revenue_from_operations", "3,626.48", 94)
+    d.add("revenue_from_operations", "3,626.48", 334)
+    r = d.run(["revenue_from_operations"])[("revenue_from_operations", "FY26")]
+    assert r.confidence is Confidence.GREEN and r.value == Decimal("3626.48")
+    assert any("2 locations" in c for c in r.checks_passed)
+
+
+def test_units_compared_after_conversion():
+    d = Doc()
+    d.add("revenue_from_operations", "3,626.48", 94)
+    d.add("revenue_from_operations", "362.648", 200, unit=Unit.CRORE)
+    assert d.run(["revenue_from_operations"])[("revenue_from_operations", "FY26")].confidence is Confidence.GREEN
+
+
+def test_single_location_is_amber():
+    d = Doc()
+    d.add("order_book", "2,790.16", 149)
+    r = d.run(["order_book"])[("order_book", "FY26")]
+    assert r.confidence is Confidence.AMBER and r.status is ValidationStatus.NEEDS_REVIEW
+
+
+def test_conflict_is_red_and_value_left_blank():
+    d = Doc()
+    d.add("pat", "508.80", 94)
+    d.add("pat", "580.80", 334)
+    r = d.run(["pat"])[("pat", "FY26")]
+    assert r.confidence is Confidence.RED and r.status is ValidationStatus.CONFLICT
+    conflict = next(f for f in r.checks_failed if f.startswith("agreement:"))
+    assert "p94: 508.80" in conflict and "p334: 580.80" in conflict
+    record = to_records([r], SPECS, uuid4(), uuid4(), "rhp.pdf")[0]
+    assert record.value is None
+
+
+def test_value_not_on_page_is_rejected():
+    """A candidate whose printed text is not at its cited box (e.g. an LLM invention) never counts."""
+    d = Doc()
+    d.add("pat", "508.80", 94)
+    d.add("pat", "999.99", 334, on_page=False)
+    r = d.run(["pat"])[("pat", "FY26")]
+    assert r.value == Decimal("508.80") and r.confidence is Confidence.AMBER
+    assert any(f.startswith("anchor:") for f in r.checks_failed)
+
+
+def test_round_trip_catches_misread_value():
+    d = Doc()
+    d.add("pat", "508.80", 94, value=Decimal("5088.0"))
+    r = d.run(["pat"])[("pat", "FY26")]
+    assert r.confidence is Confidence.RED and any("round_trip" in f for f in r.checks_failed)
+
+
+def test_placeholder_is_missing_with_primary_source():
+    d = Doc()
+    d.add("price_band_upper", "[●]", 143, period=None, unit=Unit.MULTIPLE, placeholder=True)
+    r = d.run(["price_band_upper"])[("price_band_upper", None)]
+    assert r.confidence is Confidence.RED and r.status is ValidationStatus.MISSING
+    assert "price band advertisement" in r.note
+
+
+def test_identity_confirms_single_source_values():
+    d = Doc()
+    d.add("revenue_from_operations", "3,626.48", 94)
+    d.add("other_income", "72.91", 94)
+    d.add("total_income", "3,699.39", 94)
+    res = d.run(["revenue_from_operations", "other_income", "total_income"])
+    for f in ("revenue_from_operations", "other_income", "total_income"):
+        assert res[(f, "FY26")].confidence is Confidence.GREEN, res[(f, "FY26")].checks_failed
+
+
+def test_broken_identity_demotes_to_amber():
+    d = Doc()
+    for page in (94, 334):
+        d.add("revenue_from_operations", "3,626.48", page)
+        d.add("other_income", "72.91", page)
+        d.add("total_income", "3,799.39", page)  # 100 more than the parts
+    r = d.run(["revenue_from_operations", "other_income", "total_income"])[("total_income", "FY26")]
+    assert r.confidence is Confidence.AMBER
+    assert any("total income = revenue" in f and "off by 100.00" in f for f in r.checks_failed)
+
+
+def test_standalone_basis_is_cited():
+    d = Doc()
+    d.add("pat", "685.43", 94, period="FY24")
+    d.add("pat", "685.43", 334, period="FY24")
+    statement = BasisStatement(frozenset({"FY24"}), 22, "restated standalone statement ... March 31, 2024")
+    r = d.run(["pat"], statement)[("pat", "FY24")]
+    assert r.basis is Basis.STANDALONE and "not like-for-like" in r.note
+    assert "basis: standalone (stated on page 22)" in r.checks_passed
+
+
+def test_missing_field_is_red():
+    r = Doc().run(["pat"])[("pat", None)]
+    assert r.confidence is Confidence.RED and r.status is ValidationStatus.MISSING
+
+
+def test_spec_kinds_are_known():
+    assert all(isinstance(s, FieldSpec) and s.kind in {"table", "text"} for s in SPECS)
+
+
+@pytest.mark.skipif(not os.path.exists(RHP_PATH), reason="Tonbo RHP not downloaded")
+def test_real_rhp_verification():
+    from capcheck.extract.basis import find_basis_statement
+    from capcheck.extract.candidates import extract_candidates
+    from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
+    from capcheck.pdf.sections import locate_sections
+
+    with PyMuPDFBackend(RHP_PATH) as backend:
+        pages = [backend.read_page(i) for i in range(backend.page_count())]
+    smap = locate_sections(pages)
+    statement = find_basis_statement(pages, smap)
+    assert statement.standalone_periods == {"FY24"} and statement.page == 22
+    res = {(r.field, r.period): r for r in verify(SPECS, extract_candidates(pages, smap, SPECS), pages, statement)}
+
+    green = [k for k, r in res.items() if r.confidence is Confidence.GREEN]
+    assert len(green) >= 80
+    assert res[("pat", "FY26")].value == Decimal("508.80") and res[("pat", "FY26")].confidence is Confidence.GREEN
+    assert res[("pat", "Jun-2026")].value == Decimal("-177.37")
+    assert res[("offer_for_sale_shares", None)].value == Decimal("12174046")
+    assert res[("face_value", None)].confidence is Confidence.GREEN
+    assert any("EBITDA" in c for c in res[("ebitda_reported", "FY26")].checks_passed)
+    assert res[("price_band_upper", None)].status is ValidationStatus.MISSING
+    assert res[("revenue_from_operations", "FY24")].basis is Basis.STANDALONE
+    assert not [k for k, r in res.items() if r.status is ValidationStatus.CONFLICT]
