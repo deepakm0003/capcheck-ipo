@@ -237,9 +237,10 @@ Open http://localhost:5173.
 
 ### 4. Load the Tonbo case
 
-1. Download the Tonbo Imaging RHP and its price band advertisement. Both are public, from
-   SEBI or the stock exchanges.
-2. Keep them in `data_pack/public/`, which is git-ignored.
+1. Get the input files from the official UC2 resource pack (see section 10), which Deepak
+   shares outside GitHub. A text-layer copy of the price band ad that the extractor reads is
+   in Deepak's `data_pack/public/`; the newspaper scans in the pack have no text layer.
+2. Keep them in `data_pack/public/`, which is git-ignored. Never commit anything from the pack.
 3. Sign in as maker.1, create an IPO, and upload both files on the Documents tab with the
    document types `rhp` and `price_band_ad`.
 4. Extraction runs on its own. On the full RHP it takes a little while.
@@ -319,6 +320,11 @@ These are honest; say them if a judge asks.
 
 Roughly in order of value for the judges. Pick one, tell Deepak, and work on a branch.
 
+**Read section 10 first.** The bank's own spec and expected output show bigger gaps than the
+list below: missing fields, the full-book and allotment calculations, anchor analysis, the
+exposure limits table and the IC note sections. Those gaps carry the scoring weight, so they
+come before polish.
+
 ### High value
 
 1. **Second RHP.**
@@ -382,3 +388,178 @@ Roughly in order of value for the judges. Pick one, tell Deepak, and work on a b
   extraction are all covered.
 - **UI changes:** keep the white, navy and yellow style with Inter only, keep page-prefixed
   class names, and check the page at 1366 px and 1920 px wide.
+
+---
+
+## 10. The official UC2 resource pack, and where CapCheck falls short of it
+
+The organisers gave every team a resource pack: a folder named `Hackathon Final/`, with
+`usecase 2_IPO Working Note/` inside. It is **classified Confidential** by the bank. Rules
+for it:
+
+- It lives outside the repo. Never commit it, never paste its contents into issues or chat
+  tools, and never send any file to a remote AI service.
+- The two governance documents are the real marking scheme, so read them first.
+- The bank's expected output contains internal figures and one sheet of unrelated personal
+  notes. Use it only to learn the structure and method. Do not copy its internal numbers or
+  that sheet anywhere.
+
+### What is in it
+
+| Folder | File | What it is | Text layer |
+|---|---|---|---|
+| 01_Governance | Detailed Problem Statement | Scope, MVP stages, controls, **evaluation weights**, demo scenario, deliverables | docx |
+| 01_Governance | Detailed Data Document | **Field dictionary**, formulas, source hierarchy, data-quality rules, output schema | docx |
+| 01_Governance | Read Me | Package guide, permitted use, final submission checklist | docx |
+| 02_Public_Input_Data | Tonbo RHP (554 pages) | Same file we already use | yes |
+| 02_Public_Input_Data | Price band ads (FE, Jansatta) | Newspaper scans | **no, needs OCR** |
+| 02_Public_Input_Data | Anchor Intimation Letter | Anchor investor list: name, shares, price, value | yes |
+| 02_Public_Input_Data | POSTANCHOR_PARAMETERS_TONBO | NSE security parameters after the anchor book | yes |
+| 02_Public_Input_Data | Issue Information - NSE India | NSE issue page snapshot | yes |
+| 02_Public_Input_Data | Rating Rationale | Crisil rating rationale (gives the rating for the BBB- check) | yes |
+| 02_Public_Input_Data | Chittorgarh / InvestorGain / NSE links | Links only; we need dated snapshots, not live scraping | docx |
+| 03_Redacted_Internal_Data | Equity_Investments_IPO_Extract (13 pages) | The bank's Investment Policy extract | **no, scanned: OCR locally** |
+| 03_Redacted_Internal_Data | Capital Market Exposure (pptx) | Regulatory and internal capital-market limits and current utilisation | yes |
+| 04 Expected Output | Tonbo .xlsx and .docx | The bank's own IPO Working and IC note, which is our target format | yes |
+
+### How the bank will score (Problem Statement, section 10)
+
+| Area | Weight | Bank's acceptance bar | CapCheck today |
+|---|---|---|---|
+| Extraction accuracy | 20% | ≥95% of mandatory fields | Strong on RHP financials (104/104 on our key); several mandatory fields not extracted yet (see below) |
+| Numerical accuracy | 20% | 100% of formula-driven calcs | Decimal engine with lineage; missing several bank calcs (see below) |
+| Source traceability | 15% | 100% of material facts linked | Strong: page, box and quote for every value |
+| Policy compliance | 15% | All applicable limits tested | 7 checks done; regulatory and internal exposure limits missing; clauses still "TBC" |
+| Output completeness | 10% | ≥90% of standard note sections | Note lacks several of the bank's sections (see below) |
+| Productivity | 10% | ≥60% less first-draft time | Not measured yet |
+| Usability and auditability | 10% | Correct, approve, regenerate, version history | Strong: review, maker-checker, versions, audit chain |
+
+The demo the bank asks for must show:
+- one extracted-table validation;
+- one valuation calculation;
+- one policy-limit check;
+- **one source conflict**;
+- one reviewer override.
+
+The pack itself contains real conflicts we can use, for example:
+- the P/E is printed slightly differently in two places in the expected note;
+- capital-market exposure has different figures in the exposure deck and in the working;
+- the profitability rule reads differently in two places.
+
+### Gaps against the bank's field dictionary and expected output
+
+**Extraction** (Data Document 4.1–4.4):
+- issuer and issue facts: sector, issue type, open and close dates, listing exchange, lead
+  managers, registrar, objects of issue;
+- promoters, and promoter and public holding before and after the issue;
+- operating cash flow and contingent liabilities;
+- NAV per share and the peer comparison table, from Basis for Offer Price;
+- the anchor book, from the anchor letter;
+- the credit rating, from the rating rationale;
+- the issue split by category (QIB / NII / retail / employee) and the anchor portion, from
+  the NSE post-anchor parameters.
+
+**Calculations** (Data Document 4.2–4.5 and the expected working):
+- **Full book:** issue size minus the anchor portion and the employee reservation.
+- **Allotment scenarios:** proposed application against expected oversubscription (for
+  example 25x, 50x, 75x and 100x), giving the expected allotment in ₹ crore, the shares
+  rounded down to whole lots, and the face value of the allotted shares.
+- **1% holding test:** done on the expected allotment, not the application.
+- **Stop-loss per share:** 5% of the issue price.
+- **Annualised EPS and P/E** at both ends of the band, plus price-to-book on post-issue net
+  worth.
+- **Free float:** offered shares over total shares.
+- **Valuation:** EV, EV/EBITDA and CAGR. Peer median, and our premium or discount to it.
+- **Anchor analysis:** allocation value, share of the anchor book, domestic institutional
+  share, top-5 and top-10 concentration, and the count of mutual fund schemes.
+- **Limits table:** the regulatory direct capital-market exposure limit, the internal
+  single-scrip limit and the total mainboard limit, each showing the limit, current exposure,
+  available amount and this application. Also the SME IPO limit, and the statutory 30%
+  shareholding and single or group borrower limits.
+- **Optional:** cost of funds while the bid money is blocked.
+
+**Policy checks:**
+- an "RBI defaulter list" check, which needs a person to confirm it;
+- profitability for 3 years, or 2 for tech-led companies;
+- every check needs its exact clause from the OCR'd policy, and the policy version must be
+  set. The bank says an uncertain policy version blocks any automated conclusion; we already
+  do that.
+
+**IC note sections in the bank's format:**
+- the memo header (Date, To, From, Subject);
+- an executive summary table;
+- promoter background;
+- the business overview;
+- competitive strengths and strategies, as AI TEXT with citations;
+- the limits table and current exposure summary;
+- the proposal: QIB, anchor, full book, expected oversubscription and allotment, days the
+  money is blocked, listing date, stop-loss;
+- the policy guidelines table and deviations;
+- the regulatory limits table;
+- recommendation fields, left blank for the committee, because CapCheck never recommends;
+- an annexure: directors, key financial numbers, shareholding before and after, P/E, and
+  the peer comparison.
+
+**Other inputs:**
+- **Public snapshots:** NSE, Chittorgarh and InvestorGain, uploaded as dated files with the
+  time they were taken. GMP must be shown with its source, timestamp and a non-reliance
+  caveat.
+- **Exception report:** it must also list stale market data and unsupported calculations.
+
+**Deliverables still to write:**
+- the evaluation report: accuracy, latency, completeness and failure cases;
+- a technical note;
+- the sample outputs.
+
+---
+
+## 11. AWS sandbox rules (from the organisers' participant guide)
+
+**Account and region**
+- Each team gets one AWS account in ap-south-1 (Mumbai) with a **USD 100** budget for
+  everything.
+- At 100% of the budget the account is suspended, and EC2 and RDS are stopped.
+- Billing lags by hours, so aim to finish under USD 90.
+
+**Sign-in**
+- Sign in only through the IAM Identity Center portal, with MFA.
+- Everyone has their own login. Never share a sign-in.
+- Creating IAM users and access keys is blocked. The app must use an **IAM role** (an EC2
+  instance role or task role).
+- Our S3 storage already falls back to the role when no keys are set, so leave
+  `CAPCHECK_S3_ACCESS_KEY` empty on AWS.
+
+**Allowed resources**
+- EC2: only t2/t3/t3a/t4g, or m5/m6i/c5 in large or xlarge.
+- RDS: only db.t3/db.t4g.
+- No Reserved Instances, Bedrock provisioned throughput or fine-tuning.
+
+**Avoid (they drain the budget)**
+- NAT gateways, load balancers, idle Elastic IPs and public IPv4 addresses;
+- EKS, OpenSearch Serverless, and SageMaker endpoints;
+- anything left running overnight.
+- Stop or delete resources after every session, and tag everything `Owner=<name>` and
+  `Project=<team>`.
+
+**Security**
+- Secrets go in SSM Parameter Store (SecureString) or Secrets Manager, never in code.
+- S3 Block Public Access stays on.
+- No SSH open to 0.0.0.0/0; use Session Manager.
+
+**Data**
+- Use only synthetic or public data in the sandbox.
+- Do not upload the bank's internal files there. Demo with the public Tonbo files and type
+  the internal limits as analyst inputs.
+
+**Bedrock**
+- Bedrock on-demand is available in the account. It would let the AI stay inside AWS in
+  India, which is a better story than an external API.
+- Adding it as a route in `llm/gateway.py` is a good task.
+- Check model access and region first.
+
+**Support**
+- The organisers' Google Chat space (via a shared request sheet), 10am–6pm, with a response
+  within about 2 hours.
+
+**Cleanup checklist before the finale:** delete stacks, EC2, RDS, S3 buckets, secrets and
+Elastic IPs. Then confirm the next day that spend has stopped growing.
