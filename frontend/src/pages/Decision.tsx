@@ -150,16 +150,16 @@ function KeyFacts({ r }: { r: PolicyResult }) {
   const big = Math.max(1, ...years.map(([, v]) => Math.abs(Number(v))));
   const txt = (v: unknown) => (v === null || v === undefined || v === "" ? "—" : String(v));
   return (
-    <div className="facts">
-      <div className="fact"><span className="dk-label">Price used</span>
+    <div className="kfacts">
+      <div className="kf"><span className="dk-label">Price used</span>
         <strong className="num">₹{txt(f.price)}</strong><span className="small muted">{r.price_point} of the band</span></div>
-      <div className="fact"><span className="dk-label">Market cap after the offer</span>
+      <div className="kf"><span className="dk-label">Market cap after the offer</span>
         <strong className="num">₹{crore(f.market_cap_crore as string)} cr</strong><span className="small muted">price × post-issue shares</span></div>
-      <div className="fact"><span className="dk-label">Credit rating</span>
+      <div className="kf"><span className="dk-label">Credit rating</span>
         <strong>{txt(f.rating)}</strong><span className="small muted">{txt(f.rating_outlook)} outlook</span></div>
-      <div className="fact"><span className="dk-label">Free float</span>
+      <div className="kf"><span className="dk-label">Free float</span>
         <strong className="num">{txt(f.free_float_pct)}%</strong><span className="small muted">after the offer</span></div>
-      <div className="fact pat"><span className="dk-label">Profit after tax (₹ cr)</span>
+      <div className="kf pat"><span className="dk-label">Profit after tax (₹ cr)</span>
         <div className="pbars">
           {years.map(([y, v]) => {
             const n = Number(v);

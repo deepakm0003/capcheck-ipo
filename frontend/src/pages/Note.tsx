@@ -12,9 +12,10 @@ const KIND_WORD: Record<RefKind, string> = { FACT: "Fact", CALC: "Calculation", 
 function Labels({ labels, tone }: { labels: RefKind[]; tone?: string }) {
   return (
     <span className={`labels ${tone ?? ""}`}>
-      {tone === "flag" && <span className="flag-word">! Note </span>}
-      {tone === "ok" && <span className="ok-word">✓ </span>}
-      {labels.length ? labels.join(" · ") : "TEXT"}
+      {tone === "flag" && <span className="lab flag">! Point</span>}
+      {tone === "ok" && <span className="lab okp">✓ Met</span>}
+      {labels.length ? labels.map((l) => <span key={l} className={`lab ${l.toLowerCase()}`}>{l}</span>)
+        : !tone || tone === "plain" ? <span className="lab text">TEXT</span> : null}
     </span>
   );
 }
@@ -84,15 +85,21 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
   if (!r) {
     return (
       <aside className="inspector empty">
-        <h3>Every number has a source</h3>
-        <p className="muted">Click any number in the note.</p>
+        <div className="insp-intro">
+          <span className="insp-icon" aria-hidden>←</span>
+          <h3>Every number has a source</h3>
+          <p className="muted">Click any number in the note to see where it came from.</p>
+        </div>
         <ul className="legend">
-          <li><span className="ref fact">Fact</span> read from a document: opens the page, with the figure boxed.</li>
-          <li><span className="ref calc">Calculation</span> done in code: shows the formula and every input.</li>
-          <li><span className="ref input">Analyst input</span> not in the documents: shows who entered it.</li>
+          <li><span className="lg-n num">{note.stats.facts}</span><span className="ref fact">Facts</span>
+            <span>read from a document. Opens the page with the figure boxed.</span></li>
+          <li><span className="lg-n num">{note.stats.calcs}</span><span className="ref calc">Calculations</span>
+            <span>done in code with exact decimals. Shows the formula and every input.</span></li>
+          <li><span className="lg-n num">{note.stats.inputs}</span><span className="ref input">Analyst inputs</span>
+            <span>not in the documents. Shows who entered them and when.</span></li>
         </ul>
-        <p className="small muted">The wording of the note contains no figures of its own; a test checks this on
-          every build.</p>
+        <p className="small muted insp-foot">The wording of the note contains no figures of its own; a test checks this
+          on every build. Facts come from {note.stats.pages_cited} cited pages.</p>
       </aside>
     );
   }
@@ -178,50 +185,56 @@ export function Note({ ipoId }: { ipoId: string }) {
   if (error || !note) return <main className="page error">{(error as Error)?.message}</main>;
   const sel = trail[trail.length - 1] ?? null;
   const pick = (id: string) => setTrail([id]);
+  const jump = (id: string) => document.getElementById(`sec-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
     <div className="note-screen">
       <div className="note-bar">
-        <span className="small">
-          <strong className="num">{note.stats.facts}</strong> facts from <strong className="num">{note.stats.pages_cited}</strong> cited
-          pages · <strong className="num">{note.stats.calcs}</strong> calculations · <strong className="num">{note.stats.inputs}</strong> analyst inputs
-        </span>
-        <span className="spacer" />
-        <button className="btn small" onClick={() => refetch()} disabled={isFetching}>
-          {isFetching ? "Rebuilding…" : "Rebuild"}</button>
-        <button className="btn small" disabled={!!busy} onClick={() => get("working.xlsx")}>
-          {busy === "working.xlsx" ? "Preparing…" : "Excel working"}</button>
-        <button className="btn small primary" disabled={!!busy} onClick={() => get("note.docx")}>
-          {busy === "note.docx" ? "Preparing…" : "Download Word note"}</button>
+        <nav className="toc" aria-label="Sections">
+          {note.sections.map((s, i) => (
+            <button key={s.id} className="toc-item" onClick={() => jump(s.id)}><span className="num">{i + 1}</span>{s.title}</button>
+          ))}
+        </nav>
+        <button className="btn small ghost" onClick={() => refetch()} disabled={isFetching} title="Build the note again from the current values">
+          ↻ {isFetching ? "Rebuilding…" : "Rebuild"}</button>
+        <button className="btn small dl" disabled={!!busy} onClick={() => get("working.xlsx")}>
+          <span className="ftag xlsx">XLSX</span>{busy === "working.xlsx" ? "Preparing…" : "Excel working"}</button>
+        <button className="btn small primary dl" disabled={!!busy} onClick={() => get("note.docx")}>
+          <span className="ftag docx">DOCX</span>{busy === "note.docx" ? "Preparing…" : "Word note"}</button>
         {dlError && <span className="error">{dlError}</span>}
       </div>
       <div className="note-grid">
         <div className="note-scroll">
           <article className="paper">
+            <div className="letterhead">
+              <span className="lh-mark">Cap<b>Check</b></span>
+              <span>Investment committee note · IPO</span>
+            </div>
             <header className="paper-head">
-              <div className="small muted">Investment committee note · IPO</div>
               <h1>{note.issuer}</h1>
-              <div className="rowflex small" style={{ flexWrap: "wrap", gap: 8 }}>
-                <span className={note.approval_state === "approved" ? "chip ok" : "chip warn"}>{note.approval_label}</span>
-                <span className="muted">Generated {shortTime(note.generated_at)} for {note.generated_by}</span>
-                <span className="muted num" title={note.snapshot_sha256}>snapshot {note.snapshot_sha256.slice(0, 12)}</span>
-              </div>
+              <dl className="meta small">
+                <div><dt>Status</dt><dd><span className={note.approval_state === "approved" ? "chip ok" : "chip warn"}>
+                  {note.approval_state === "approved" ? "✓ " : "! "}{note.approval_label}</span></dd></div>
+                <div><dt>Generated</dt><dd>{shortTime(note.generated_at)}, for {note.generated_by}</dd></div>
+                <div><dt>Snapshot</dt><dd className="num" title={note.snapshot_sha256}>{note.snapshot_sha256.slice(0, 12)}</dd></div>
+                <div><dt>Policy</dt><dd>{note.policy_version}</dd></div>
+              </dl>
             </header>
-            {note.sections.map((s) => (
-              <section key={s.id} className="note-section">
-                <h2>{s.title}</h2>
+            {note.sections.map((s, i) => (
+              <section key={s.id} id={`sec-${s.id}`} className={`note-section sec-${s.id}`}>
+                <h2><span className="sec-n num">{i + 1}</span>{s.title}</h2>
                 {s.blocks.map((b, i) => <Block key={i} block={b} note={note} sel={sel} onPick={pick}
                   signoff={s.id === "decision"} />)}
               </section>
             ))}
             {note.open_items.length > 0 && (
               <section className="note-section">
-                <h2>Open items</h2>
+                <h2><span className="sec-n">!</span>Open items</h2>
                 <ul className="open-items">{note.open_items.map((o) => <li key={o}>{o}</li>)}</ul>
               </section>
             )}
             <section className="note-section">
-              <h2>Source documents</h2>
+              <h2><span className="sec-n">§</span>Source documents</h2>
               <table className="data small">
                 <tbody>
                   {note.documents.map((d) => (
