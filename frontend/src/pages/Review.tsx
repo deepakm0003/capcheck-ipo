@@ -9,7 +9,7 @@ import { PdfViewer } from "../components/PdfViewer";
 import { plainCheck } from "../checks";
 import { fieldName } from "../fields";
 import { indian, unitLabel } from "../format";
-import type { Approval, Doc, Field, FieldsOut, LearnedRule } from "../types";
+import type { Doc, Field, FieldsOut, LearnedRule } from "../types";
 import "./review.css";
 
 const RANK = { RED: 0, AMBER: 1, GREEN: 2 } as const;
@@ -68,55 +68,6 @@ function StatusDot({ f }: { f: Field }) {
   if (f.confidence === "GREEN") return <span className="sdot ok" title="Verified by the checks">✓</span>;
   if (f.confidence === "AMBER") return <span className="sdot warn" title="Needs review">!</span>;
   return <span className="sdot bad" title="Not found or conflicting">✕</span>;
-}
-
-// --- approval bar --------------------------------------------------------------------------
-
-function ApprovalBar({ ipoId, openCount }: { ipoId: string; openCount: number }) {
-  const me = useUser();
-  const qc = useQueryClient();
-  const { data } = useQuery({ queryKey: ["approval", ipoId], queryFn: () => api.get<Approval>(`/api/ipos/${ipoId}/approval`) });
-  const [reason, setReason] = useState("");
-  const refresh = () => qc.invalidateQueries({ queryKey: ["approval", ipoId] });
-  const submit = useMutation({ mutationFn: () => api.post(`/api/ipos/${ipoId}/submissions`, {}), onSuccess: refresh });
-  const decide = useMutation({
-    mutationFn: (decision: "approve" | "return") =>
-      api.post(`/api/submissions/${data!.submission!.id}/decision`, { decision, reason: reason || null }),
-    onSuccess: () => { setReason(""); refresh(); },
-  });
-  if (!data) return null;
-  const err = (submit.error ?? decide.error) as ApiError | null;
-  const iPrepared = data.submission?.preparers.includes(me.name);
-
-  return (
-    <div className={`approval-bar st-${data.state}`}>
-      <span className="ab-dot" aria-hidden />
-      <span className="small"><strong>{data.label}</strong>
-        {data.submission && <span className="muted num"> · snapshot {data.submission.snapshot_sha256.slice(0, 12)}</span>}
-      </span>
-      {data.decision?.reason && <span className="small muted">“{data.decision.reason}”</span>}
-      <span className="spacer" />
-      {me.role === "maker" && data.state !== "submitted" && (
-        <>
-          {openCount > 0 && <span className="small muted">{openCount} left to review</span>}
-          <button className="btn small primary" disabled={submit.isPending} onClick={() => submit.mutate()}>
-            Submit for approval
-          </button>
-        </>
-      )}
-      {me.role === "checker" && data.state === "submitted" && (iPrepared
-        ? <span className="small muted">You prepared part of this; another checker must decide.</span>
-        : (
-          <>
-            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (needed to return)"
-              style={{ width: 260, padding: "4px 8px" }} aria-label="Reason" />
-            <button className="btn small" disabled={decide.isPending} onClick={() => decide.mutate("return")}>Return</button>
-            <button className="btn small primary" disabled={decide.isPending} onClick={() => decide.mutate("approve")}>Approve</button>
-          </>
-        ))}
-      {err && <span className="error">{err.message}</span>}
-    </div>
-  );
 }
 
 // --- detail and actions ------------------------------------------------------------------
@@ -198,8 +149,8 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
           )
           : <div className="d-source empty small">No location in the document: the value is printed as [●] or was not found.</div>}
         <ul className="d-checks small">
-          {f.checks_failed.map((c) => <li key={c} className="bad"><span className="ci">!</span>{plainCheck(c)}</li>)}
-          {f.checks_passed.map((c) => <li key={c} className="ok"><span className="ci">✓</span>{plainCheck(c)}</li>)}
+          {f.checks_failed.map((c, i) => <li key={`f${i}`} className="bad"><span className="ci">!</span>{plainCheck(c)}</li>)}
+          {f.checks_passed.map((c, i) => <li key={`p${i}`} className="ok"><span className="ci">✓</span>{plainCheck(c)}</li>)}
           {f.note && <li className="info"><span className="ci">i</span>{f.note}</li>}
           {f.reason && f.created_by !== "system" && <li className="info"><span className="ci">i</span>Reason: {f.reason}</li>}
         </ul>
@@ -322,7 +273,6 @@ export function Review({ ipoId }: { ipoId: string }) {
 
   return (
     <div className="review">
-      <ApprovalBar ipoId={ipoId} openCount={open.length} />
       <div className="review-grid">
         <aside className="queue">
           <div className="queue-head">

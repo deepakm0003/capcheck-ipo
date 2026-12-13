@@ -1,0 +1,21 @@
+.docs { max-width: 1180px; width: 100%; margin: 0 auto; }
+.docs-top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.upload { display: grid; gap: 14px; }
+.drop { display: flex; align-items: center; gap: 16px; padding: 22px; border: 2px dashed #c9cfdc; border-radius: 14px;
+  background: var(--tint); cursor: pointer; font-weight: 400; transition: border-color 0.15s, background 0.15s; position: relative; }
+.drop:hover, .drop.over { border-color: var(--blue); background: #eef3ff; }
+.drop.has { border-style: solid; border-color: var(--fax); background: var(--faxbg); }
+.drop-input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop-icon { width: 46px; height: 56px; border-radius: 6px; background: var(--navy); color: var(--hl); font-weight: 800;
+  font-size: 12px; display: grid; place-items: end center; padding-bottom: 8px; flex: none; position: relative;
+  clip-path: polygon(0 0, 72% 0, 100% 22%, 100% 100%, 0 100%); }
+.upload-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.saved { color: var(--fax); }
+.needed { display: grid; gap: 12px; }
+.need { display: flex; gap: 12px; align-items: flex-start; }
+.need-dot { width: 24px; height: 24px; border-radius: 50%; border: 2px dashed #c9cfdc; flex: none; display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; margin-top: 2px; }
+.need.ok .need-dot { border: 0; background: var(--fax); color: #fff; }
+.needed .btn { justify-self: start; }
+.docs-title { padding: 14px 16px 4px; font-size: 15px; }
+@media (max-width: 900px) { .docs-top, .upload-opts { grid-template-columns: 1fr; } }

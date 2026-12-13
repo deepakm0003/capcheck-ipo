@@ -139,3 +139,35 @@ table.data td.r, table.data th.r { text-align: right; }
 @media (prefers-reduced-motion: reduce) {
   [data-reveal] { opacity: 1; transform: none; transition: none; }
 }
+
+/* --- approval strip, on every tab of an IPO ------------------------------------------- */
+.flow { display: flex; align-items: center; gap: 14px 18px; padding: 10px 20px; border-bottom: 1px solid var(--rule);
+  background: #fff; flex-wrap: wrap; min-height: 56px; }
+.flow-steps { display: flex; align-items: center; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.flow-steps li { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: #8a93a8; }
+.flow-steps li + li::before { content: ""; width: 22px; height: 2px; background: var(--rule); border-radius: 2px; margin-right: 1px; }
+.flow-steps li.done + li::before { background: var(--fax); }
+.flow-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800;
+  border: 2px solid var(--rule); background: #fff; color: #8a93a8; }
+.flow-steps li.done { color: var(--fax); }
+.flow-steps li.done .flow-dot { background: var(--fax); border-color: var(--fax); color: #fff; }
+.flow-steps li.now { color: var(--ink); }
+.flow-steps li.now .flow-dot { border-color: var(--hl2); background: var(--hl); color: var(--on-hl);
+  box-shadow: 0 0 0 4px rgba(255, 176, 32, 0.22); }
+.flow-steps li.bad { color: var(--cap); }
+.flow-steps li.bad .flow-dot { background: var(--cap); border-color: var(--cap); color: #fff; }
+.flow-snap code, .confirm code { font-size: 12px; background: var(--chip); padding: 1px 5px; border-radius: 4px; }
+.flow-action { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.flow-msg { font-size: 13px; color: var(--ink2); }
+.flow-msg.ok { color: var(--fax); font-weight: 600; }
+.flow-msg.bad { color: var(--cap); font-weight: 600; }
+.flow-msg.link { color: var(--warn); font-weight: 600; }
+.btn.approve { background: var(--fax); color: #fff; border-color: var(--fax); font-weight: 700; }
+.btn.approve:hover { background: #0f7a50; box-shadow: 0 8px 20px -8px rgba(18, 138, 91, 0.6); }
+.confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 12px; border-radius: 10px;
+  background: var(--tint); border: 1px solid var(--rule); font-size: 13px; max-width: 760px; }
+.confirm input { width: 340px; }
+.flow-err { flex-basis: 100%; font-size: 13px; }
+.flow.st-submitted { background: linear-gradient(90deg, #fff, #fffbea); }
+.flow.st-approved { background: linear-gradient(90deg, #fff, #effaf4); }
+.flow.st-returned { background: linear-gradient(90deg, #fff, #fdf1f1); }

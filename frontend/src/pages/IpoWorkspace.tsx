@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { NavLink, Navigate, Route, Routes, useParams } from "react-router-dom";
 
 import { api } from "../api";
+import { ApprovalFlow } from "../components/ApprovalFlow";
 import type { Approval, Ipo } from "../types";
 import { Decision } from "./Decision";
 import { Documents } from "./Documents";
@@ -36,6 +37,7 @@ export function IpoWorkspace() {
           <NavLink key={path} to={`/ipos/${ipoId}/${path}`} className={({ isActive }) => `tab${isActive ? " active" : ""}`}>{label}</NavLink>
         ))}
       </nav>
+      <ApprovalFlow ipoId={ipoId} />
       <Routes>
         <Route path="documents" element={<Documents ipoId={ipoId} />} />
         <Route path="review" element={<Review ipoId={ipoId} />} />
