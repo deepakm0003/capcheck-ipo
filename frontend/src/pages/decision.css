@@ -119,6 +119,11 @@
 .al-table tr.al-tested td:first-child { box-shadow: inset 3px 0 0 var(--navy); }
 .al-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px;
   border-top: 1px solid var(--rule); }
+.al-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding-top: 4px; }
+.al-extra p { margin: 6px 0 0; }
+.al-cof .al-inputs { margin-top: 6px; }
+.al-cof .al-inputs input { width: 130px; }
+@media (max-width: 900px) { .al-extra { grid-template-columns: 1fr; } }
 .lim-kind { margin-left: 8px; font-size: 11px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.04em; }
 .lim-card tr.lim-na td { color: var(--ink2); }
 .lim-card .btn input[hidden] { display: none; }

@@ -138,7 +138,8 @@ def test_allotment_sheet_formulas_agree_with_the_engine(tmp_path):
     policy = load_policy()
     times = [Decimal(25), Decimal(50), Decimal(3)]
     plan = plan_allotment(IPO, w, policy.rules, application_crore=Decimal("500"), times=times,
-                          existing_shares=Decimal("1000"))
+                          existing_shares=Decimal("1000"), bank_capital_and_reserves_crore=Decimal("5000"),
+                          days_blocked=Decimal(3), cost_of_funds_pct=Decimal("6.75"))
     book = LimitsBook(net_worth_crore=Decimal("1000"), capital_and_reserves_crore=Decimal("5000"), lines=[
         {"id": "dcme", "name": "Direct", "kind": "regulatory", "basis": "capital_and_reserves", "pct": "20",
          "current_exposure_crore": "100"},
@@ -164,6 +165,13 @@ def test_allotment_sheet_formulas_agree_with_the_engine(tmp_path):
         assert xl.evaluate(f"Allotment!K{r}") == "yes"
         assert xl.evaluate(f"Allotment!I{r}") == ("yes" if s_.holding_ok else "NO")
     assert xl.evaluate(f"Allotment!I{first + 2}") == "NO"  # 3x: a 166 cr allotment is above 1% of the company
+    for i, s_ in enumerate(plan.scenarios):  # statutory 30% limit at paid-up value
+        assert round(xl.evaluate(f"Allotment!L{first + i}"), 9) == round(float(s_.paid_up_value_crore), 9)
+        assert xl.evaluate(f"Allotment!M{first + i}") == ("yes" if s_.statutory_ok else "NO")
+    stat = find_row(ws, "Statutory holding limit (INR crore, paid-up value)")
+    assert round(xl.evaluate(f"Allotment!B{stat}"), 9) == float(plan.statutory_limit_crore)
+    cof = find_row(ws, "Cost of funds while blocked (INR crore)")
+    assert round(xl.evaluate(f"Allotment!B{cof}"), 9) == round(float(plan.cost_of_funds_crore), 9)
     head = find_row(ws, "Limit")
     live = [xl.evaluate(f"Allotment!K{head + 1 + i}") for i in range(len(limits))]
     assert live == [r.status for r in limits] == ["pass", "fail"]

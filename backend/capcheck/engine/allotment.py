@@ -8,6 +8,11 @@ analyst's inputs:
   value of those shares and their share of the post-issue capital. The bank-holding limit is
   tested on each scenario.
 - Stop-loss: the price drop that triggers an exit review, per share.
+- Statutory shareholding limit: the bank's holding, at paid-up (face) value, against 30% of the
+  company's paid-up capital or 30% of the bank's own paid-up capital and reserves, whichever is
+  less (Banking Regulation Act, 1949, section 19(2)).
+- Cost of funds: what the application costs while the bid money is blocked, from the analyst's
+  annual cost-of-funds rate and the days from issue close to refund.
 - Limits table: each regulatory and internal limit from the bank's limits book (a percentage
   of net worth, of paid-up capital and reserves, or of capital funds), with the current
   exposure, the room left, and whether this application fits.
@@ -33,7 +38,10 @@ from capcheck.engine.metrics import Input
 from capcheck.engine.working import Working
 
 LAKH = Decimal(10) ** 5
+DAYS_IN_YEAR = Decimal(365)
 DEFAULT_TIMES = (Decimal(25), Decimal(50), Decimal(75), Decimal(100))
+STATUTORY_HOLDING_PCT = Decimal(30)
+STATUTORY_CLAUSE = "Banking Regulation Act, 1949, section 19(2)"
 
 
 # --- Allotment scenarios ----------------------------------------------------------------
@@ -49,6 +57,8 @@ class Scenario(BaseModel):
     pct_of_post_issue: Decimal | None
     holding_pct: Decimal | None  # existing + allotted, % of post-issue shares
     holding_ok: bool | None  # below the policy's holding limit
+    paid_up_value_crore: Decimal | None = None  # (existing + allotted) x face value
+    statutory_ok: bool | None = None  # within the statutory 30% limit
     metrics: list[CalculatedMetric] = []
 
 
@@ -65,6 +75,14 @@ class AllotmentPlan(BaseModel):
     stop_loss_trigger_price: Decimal | None
     scenarios: list[Scenario]
     largest_expected_allotment_crore: Decimal | None  # the lowest multiple: what limits are tested on
+    company_paid_up_crore: Decimal | None = None  # post-issue shares x face value
+    statutory_limit_pct: Decimal = STATUTORY_HOLDING_PCT
+    statutory_limit_crore: Decimal | None = None  # the lesser of the two 30% limits, at paid-up value
+    statutory_limit_basis: str | None = None
+    statutory_clause: str = STATUTORY_CLAUSE
+    days_blocked: Decimal | None = None
+    cost_of_funds_pct: Decimal | None = None
+    cost_of_funds_crore: Decimal | None = None  # application x rate x days / 365
     gaps: list[str]
     metrics: list[CalculatedMetric] = []
 
@@ -80,7 +98,10 @@ def _rule_param(policy_rules: Sequence[dict], kind: str, key: str) -> Decimal | 
 
 def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
                    application_crore: Decimal | None, times: Sequence[Decimal] | None,
-                   existing_shares: Decimal | None) -> AllotmentPlan:
+                   existing_shares: Decimal | None,
+                   bank_capital_and_reserves_crore: Decimal | None = None,
+                   days_blocked: Decimal | None = None,
+                   cost_of_funds_pct: Decimal | None = None) -> AllotmentPlan:
     price, post = w.inputs.get("price"), w.inputs.get("post_offer_shares")
     lot, fv = w.inputs.get("min_bid_lot"), w.inputs.get("face_value")
     full_book = _metric(w, "full_book")
@@ -101,6 +122,45 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
                          fn=lambda v: v["price"] * v["stop_loss_pct"] / m.HUNDRED)
         out.append(sl)
         stop, trigger = sl.result, price.value - sl.result
+
+    # Statutory limit: 30% of the company's paid-up capital, or of the bank's own paid-up
+    # capital and reserves, whichever is less. Both sides are at paid-up (face) value.
+    paid_up = stat_limit = stat_basis = None
+    if post and fv:
+        pu = m.calculate(ipo_id=ipo_id, metric="company_paid_up_capital", unit="INR crore",
+                         formula="post_offer_shares * face_value / 1e7",
+                         inputs={"post_offer_shares": post, "face_value": fv},
+                         fn=lambda v: v["post_offer_shares"] * v["face_value"] / m.CRORE)
+        out.append(pu)
+        paid_up = pu.result
+        stat_inputs = {"company_paid_up_capital": Input(paid_up), "statutory_pct": Input(STATUTORY_HOLDING_PCT)}
+        formula = "company_paid_up_capital * statutory_pct / 100"
+        stat_basis = "30% of the company's paid-up capital"
+        if bank_capital_and_reserves_crore is not None:
+            stat_inputs["bank_capital_and_reserves"] = Input(bank_capital_and_reserves_crore)
+            formula = "min(company_paid_up_capital, bank_capital_and_reserves) * statutory_pct / 100"
+            if bank_capital_and_reserves_crore < paid_up:
+                stat_basis = "30% of the bank's paid-up capital and reserves"
+        sl_ = m.calculate(ipo_id=ipo_id, metric="statutory_holding_limit", unit="INR crore", formula=formula,
+                          inputs=stat_inputs,
+                          fn=lambda v: min(v["company_paid_up_capital"],
+                                           v.get("bank_capital_and_reserves", v["company_paid_up_capital"]))
+                          * v["statutory_pct"] / m.HUNDRED)
+        out.append(sl_)
+        stat_limit = sl_.result
+    else:
+        gaps.append("statutory 30% limit: post-offer shares or face value not verified")
+
+    cof = None
+    if application_crore is not None and days_blocked is not None and cost_of_funds_pct is not None:
+        c = m.calculate(ipo_id=ipo_id, metric="cost_of_funds", unit="INR crore",
+                        formula="application_crore * cost_of_funds_pct / 100 * days_blocked / 365",
+                        inputs={"application_crore": Input(application_crore),
+                                "cost_of_funds_pct": Input(cost_of_funds_pct), "days_blocked": Input(days_blocked)},
+                        fn=lambda v: v["application_crore"] * v["cost_of_funds_pct"] / m.HUNDRED
+                        * v["days_blocked"] / DAYS_IN_YEAR)
+        out.append(c)
+        cof = c.result
 
     app_shares = app_pct = within = None
     if application_crore is not None and price:
@@ -140,6 +200,9 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
                 if existing_shares is not None and hold_pct is not None:
                     s.holding_pct = (existing_shares + shares) / post.value * m.HUNDRED
                     s.holding_ok = s.holding_pct < hold_pct
+            if fv and existing_shares is not None and stat_limit is not None:
+                s.paid_up_value_crore = (existing_shares + shares) * fv.value / m.CRORE
+                s.statutory_ok = s.paid_up_value_crore <= stat_limit
         scenarios.append(s)
 
     # Limits are tested on the largest expected allotment: the lowest oversubscription multiple.
@@ -149,7 +212,10 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
         application_shares=app_shares, application_pct_of_post_issue=app_pct,
         holding_limit_pct=hold_pct, holding_limit_shares=hold_shares,
         stop_loss_pct=loss_pct, stop_loss_per_share=stop, stop_loss_trigger_price=trigger,
-        scenarios=scenarios, largest_expected_allotment_crore=largest, gaps=gaps, metrics=out,
+        scenarios=scenarios, largest_expected_allotment_crore=largest,
+        company_paid_up_crore=paid_up, statutory_limit_crore=stat_limit, statutory_limit_basis=stat_basis,
+        days_blocked=days_blocked, cost_of_funds_pct=cost_of_funds_pct, cost_of_funds_crore=cof,
+        gaps=gaps, metrics=out,
     )
 
 

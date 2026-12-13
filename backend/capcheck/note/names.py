@@ -97,6 +97,8 @@ INPUT_NAMES: dict[str, tuple[str, str]] = {  # key -> (name, unit)
     "acquisition_price": ("Acquisition price", "INR"),
     "current_price": ("Current market price", "INR"),
     "application_crore": ("Application amount", "INR crore"),
+    "cost_of_funds_pct": ("Cost of funds (a year)", "percent"),
+    "days_blocked": ("Days the bid money is blocked", "count"),
 }
 
 

@@ -94,6 +94,7 @@ export interface Scenario {
   times: string; expected_allotment_crore: string | null; shares: string | null; lots: string | null;
   value_crore: string | null; face_value_lakh: string | null; pct_of_post_issue: string | null;
   holding_pct: string | null; holding_ok: boolean | null;
+  paid_up_value_crore: string | null; statutory_ok: boolean | null;
 }
 
 export interface AllotmentPlan {
@@ -102,6 +103,9 @@ export interface AllotmentPlan {
   holding_limit_pct: string | null; holding_limit_shares: string | null;
   stop_loss_pct: string | null; stop_loss_per_share: string | null; stop_loss_trigger_price: string | null;
   scenarios: Scenario[]; largest_expected_allotment_crore: string | null; gaps: string[];
+  company_paid_up_crore: string | null; statutory_limit_pct: string; statutory_limit_crore: string | null;
+  statutory_limit_basis: string | null; statutory_clause: string;
+  days_blocked: string | null; cost_of_funds_pct: string | null; cost_of_funds_crore: string | null;
 }
 
 export interface LimitLine {
@@ -127,6 +131,7 @@ export interface AnalystInputs {
   bank_existing_shares?: string | null; proposed_allotment_crore?: string | null;
   group_existing_exposure_crore?: string | null; acquisition_price?: string | null; current_price?: string | null;
   application_crore?: string | null; oversubscription_times?: string[] | null; limits_book?: LimitsBook | null;
+  cost_of_funds_pct?: string | null; days_blocked?: string | null;
 }
 
 export interface InputsOut {

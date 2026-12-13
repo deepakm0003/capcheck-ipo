@@ -497,10 +497,13 @@ class AnalystInputs(BaseModel):
     application_crore: Decimal | None = Field(default=None, gt=0)
     oversubscription_times: list[Annotated[Decimal, Field(gt=1, le=1000)]] | None = Field(default=None, max_length=8)
     limits_book: LimitsBook | None = None  # the bank's capital base and limits, as of a date
+    # Cost of funds while the bid money is blocked: annual rate, and days from issue close to refund.
+    cost_of_funds_pct: Decimal | None = Field(default=None, gt=0, le=30)
+    days_blocked: Decimal | None = Field(default=None, gt=0, le=60)
 
 
 # Analyst inputs that feed the allotment plan and limits table, not the policy facts directly.
-PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book"}
+PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "cost_of_funds_pct", "days_blocked"}
 
 
 class PolicyResultOut(BaseModel):
@@ -584,7 +587,10 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_
     inputs = inputs if inputs is not None else _stored_inputs(repo, ipo_id)
     policy = load_policy()
     plan = plan_allotment(ipo_id, w, policy.rules, application_crore=inputs.application_crore,
-                          times=inputs.oversubscription_times, existing_shares=inputs.bank_existing_shares)
+                          times=inputs.oversubscription_times, existing_shares=inputs.bank_existing_shares,
+                          bank_capital_and_reserves_crore=(inputs.limits_book.capital_and_reserves_crore
+                                                           if inputs.limits_book else None),
+                          days_blocked=inputs.days_blocked, cost_of_funds_pct=inputs.cost_of_funds_pct)
     values = inputs.model_dump(exclude=PLAN_INPUTS)
     source = "typed" if values.get("proposed_allotment_crore") is not None else None
     if source is None and plan.largest_expected_allotment_crore is not None:

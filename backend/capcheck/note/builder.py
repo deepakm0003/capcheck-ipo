@@ -425,7 +425,7 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         caption="As printed in the RHP restated financial information. Basis: " + "; ".join(basis) + ".")]))
 
     # --- 5. Proposal: application and expected allotment ------------------------------
-    proposal = _proposal(b, w, allotment, inp, policy)
+    proposal = _proposal(b, w, allotment, inp, policy, inputs, inputs_by, inputs_version)
     if proposal:
         sections.append(Section(id="proposal", title="Proposal and expected allotment", blocks=proposal))
     limit_blocks = _limits(b, limits, inp, inputs, inputs_by, inputs_version)
@@ -495,7 +495,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
 
 
 def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str, str | None],
-              policy: Policy) -> list[Any]:
+              policy: Policy, inputs: dict[str, Any] | None = None, by: str | None = None,
+              version: int = 0) -> list[Any]:
     R = lambda rid: (rid,)  # noqa: E731
     blocks: list[Any] = []
 
@@ -566,7 +567,53 @@ def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str
                          2, "cap price − stop-loss per share", [price, per])
         blocks.append(b.para("Stop-loss: ", R(per), " per share (", R(loss), " of the cap price), so an exit "
                              "review is triggered below ", R(trig), " if the shares are bought at the cap price."))
+    blocks += _statutory(b, plan, fv, post, inputs or {}, by, version)
+    if plan.cost_of_funds_crore is not None:
+        cof = b.derived("C-cost-of-funds", "Cost of funds while the bid money is blocked", plan.cost_of_funds_crore,
+                        "INR crore", 4, "application × cost of funds ÷ 100 × days blocked ÷ 365",
+                        [app, inp.get("cost_of_funds_pct"), inp.get("days_blocked")])
+        p = b.para("Blocking ", R(app), " for ", R(inp.get("days_blocked")), " days at a cost of funds of ",
+                   R(inp.get("cost_of_funds_pct")), " a year costs ", R(cof), ".")
+        blocks += [p] if p else []
+    elif plan.application_crore is not None:
+        blocks.append(Para(labels=[], tone="flag", parts=[Part(text=(
+            "Cost of funds not worked out: enter the cost of funds and the days the bid money is blocked "
+            "(issue close to refund)."))]))
     return blocks
+
+
+def _statutory(b: _Builder, plan: AllotmentPlan, fv: str | None, post: str | None, inputs: dict[str, Any],
+               by: str | None, version: int) -> list[Any]:
+    """The statutory 30% holding limit, tested on the largest expected allotment."""
+    if plan.statutory_limit_crore is None or plan.company_paid_up_crore is None:
+        return []
+    paid = b.derived("C-paid-up", "Company paid-up capital after the offer", plan.company_paid_up_crore, "INR crore",
+                     4, "post-issue shares × face value ÷ 1 crore", [post, fv])
+    book = inputs.get("limits_book") or {}
+    bank = b.book_input("I-bank-cr", "Bank's paid-up capital and reserves", Decimal(str(
+        book["capital_and_reserves_crore"])) if book.get("capital_and_reserves_crore") else None, "INR crore", by,
+        version, f"limits book as of {book.get('as_of') or 'date not stated'}")
+    pct = b.derived("C-stat-pct", "Statutory holding limit", plan.statutory_limit_pct, "percent", 0,
+                    plan.statutory_clause, [])
+    limit = b.derived("C-stat-limit", "Statutory holding limit (paid-up value)", plan.statutory_limit_crore,
+                      "INR crore", 4, f"the lesser of company paid-up capital and bank capital and reserves × "
+                      f"statutory % ({plan.statutory_clause})", [paid, bank, pct])
+    first = min(plan.scenarios, key=lambda s: s.times) if plan.scenarios else None
+    parts: list[Any] = ["Statutory limit under the Banking Regulation Act: the bank may hold shares up to ",
+                        (limit,), " at paid-up value, the lesser of ", (pct,), " of the company's paid-up capital (",
+                        (paid,), ")"]
+    parts += [" and ", (pct,), " of the bank's paid-up capital and reserves (", (bank,), ")."] if bank else ["."]
+    tone = "ok"
+    if first is not None and first.paid_up_value_crore is not None:
+        t = f"{first.times.normalize():f}"
+        held = b.derived(f"C-paid-up-held-{t}", f"Paid-up value held after the allotment at {t}x",
+                         first.paid_up_value_crore, "INR crore", 4,
+                         "(existing shares + shares allotted) × face value ÷ 1 crore", [fv])
+        parts += [" At the largest expected allotment (the lowest multiple) the bank would hold ", (held,),
+                  ", which is ", "within" if first.statutory_ok else "above", " the limit."]
+        tone = "ok" if first.statutory_ok else "flag"
+    p = b.para(*parts, tone=tone)
+    return [p] if p else []
 
 
 def _limits(b: _Builder, limits: Sequence[LimitResult], inp: dict[str, str | None], inputs: dict[str, Any],

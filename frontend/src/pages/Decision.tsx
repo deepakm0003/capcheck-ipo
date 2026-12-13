@@ -247,7 +247,8 @@ function Allotment({ r, values, set, editable }: {
         <table className="al-table">
           <thead>
             <tr><th>QIB book subscribed</th><th>Expected allotment</th><th>Shares (whole lots)</th>
-              <th>Face value</th><th>% of the company</th><th>Holding vs {fmt(a.holding_limit_pct, 0)}% limit</th></tr>
+              <th>Face value</th><th>% of the company</th><th>Holding vs {fmt(a.holding_limit_pct, 0)}% limit</th>
+              <th>Statutory {fmt(a.statutory_limit_pct, 0)}% limit</th></tr>
           </thead>
           <tbody>
             {a.scenarios.map((s, i) => (
@@ -259,12 +260,43 @@ function Allotment({ r, values, set, editable }: {
                 <td className="num">{fmt(s.pct_of_post_issue, 3)}%</td>
                 <td>{s.holding_ok === null ? <span className="chip">? needs existing holding</span>
                   : s.holding_ok ? <span className="chip ok">✓ below</span> : <span className="chip bad">✕ above</span>}</td>
+                <td>{s.statutory_ok === null ? <span className="chip">? needs existing holding</span>
+                  : s.statutory_ok ? <span className="chip ok">✓ within</span> : <span className="chip bad">✕ above</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       ) : (
         <p className="small muted">Enter an application amount to see the expected allotment at each subscription level.</p>
+      )}
+      {a && (
+        <div className="al-extra">
+          <div className="al-stat small">
+            <div className="dk-label">Statutory holding limit</div>
+            {a.statutory_limit_crore ? (
+              <p><strong className="num">₹{fmt(a.statutory_limit_crore, 4)} cr</strong> at paid-up value:{" "}
+                {a.statutory_limit_basis ?? "the lesser 30% base"} (company paid-up capital ₹{fmt(a.company_paid_up_crore, 4)} cr).
+                <span className="muted"> {a.statutory_clause}</span></p>
+            ) : <p className="muted">Needs the post-offer shares and face value.</p>}
+          </div>
+          <div className="al-cof small">
+            <div className="dk-label">Cost of funds while the bid money is blocked</div>
+            <div className="al-inputs">
+              <label>Cost of funds (% a year)
+                <input className="num" value={values.cost_of_funds_pct ?? ""} disabled={!editable} inputMode="decimal"
+                  placeholder="e.g. 6.75" onChange={(e) => set("cost_of_funds_pct")(e.target.value.replace(/[^0-9.]/g, ""))} />
+              </label>
+              <label>Days blocked (close to refund)
+                <input className="num" value={values.days_blocked ?? ""} disabled={!editable} inputMode="numeric"
+                  placeholder="e.g. 3" onChange={(e) => set("days_blocked")(e.target.value.replace(/[^0-9]/g, ""))} />
+              </label>
+            </div>
+            <p>{a.cost_of_funds_crore
+              ? <>Cost: <strong className="num">₹{fmt(a.cost_of_funds_crore, 4)} cr</strong>
+                <span className="muted"> = application × rate × days ÷ 365</span></>
+              : <span className="muted">Enter the application, the rate and the days to work it out.</span>}</p>
+          </div>
+        </div>
       )}
       <div className="al-foot small">
         {a?.stop_loss_per_share && (

@@ -156,12 +156,12 @@ def test_proposal_and_limits_sections():
                         fld("anchor_portion_pct_of_qib", "60", unit="percent"), fld("min_bid_lot", "21", unit="count"))
     w = build_working(IPO, fields)
     policy = load_policy()
-    inputs = {**INPUTS, "application_crore": "500",
+    inputs = {**INPUTS, "application_crore": "500", "cost_of_funds_pct": "6.75", "days_blocked": "3",
               "limits_book": {"as_of": "2026-09-30", "net_worth_crore": "1000", "lines": [
                   {"id": "scrip", "name": "Single scrip", "kind": "internal", "basis": "net_worth", "pct": "10",
                    "current_exposure_crore": "0"}]}}
     plan = plan_allotment(IPO, w, policy.rules, application_crore=Decimal(500), times=None,
-                          existing_shares=Decimal(0))
+                          existing_shares=Decimal(0), days_blocked=Decimal(3), cost_of_funds_pct=Decimal("6.75"))
     limits = evaluate_limits(LimitsBook(**inputs["limits_book"]), Decimal(500), "mainboard")
     facts = replace(w.facts, proposed_allotment_crore=plan.largest_expected_allotment_crore)
     note = build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
@@ -179,6 +179,9 @@ def test_proposal_and_limits_sections():
     assert note.refs["C-sl-share"].text == "₹35.00"
     words = [text_of(note, p) for p in proposal.blocks if isinstance(p, Para)]
     assert any("within the full book" in t for t in words)
+    assert note.refs["C-stat-limit"].text == "₹3.4369 crore"  # 30% of 11.45642 cr paid-up capital
+    assert any("Statutory limit" in t and "within the limit" in t for t in words)
+    assert note.refs["C-cost-of-funds"].text == "₹0.2774 crore"  # 500 x 6.75% x 3 / 365
     limit_rows = next(s for s in note.sections if s.id == "limits").blocks[0].rows
     assert limit_rows[0].cells[-1].text == "✕ Fail"  # 500 cr is more than 10% of 1,000 cr
     for para in paragraphs(note):  # still no number typed into the wording

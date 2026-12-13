@@ -472,8 +472,8 @@ The pack itself contains real conflicts we can use, for example:
 - **Valuation:** EV, EV/EBITDA and CAGR. Peer median, and our premium or discount to it.
 - **Anchor analysis:** allocation value, share of the anchor book, domestic institutional
   share, top-5 and top-10 concentration, and the count of mutual fund schemes.
-- **Statutory 30% shareholding limit:** still to add to the limits table.
-- **Optional:** cost of funds while the bid money is blocked.
+- **Done (13 Dec):** the statutory 30% shareholding limit (Banking Regulation Act section
+  19(2), at paid-up value) and the cost of funds while the bid money is blocked.
 
 **Policy checks:**
 - an "RBI defaulter list" check, which needs a person to confirm it;

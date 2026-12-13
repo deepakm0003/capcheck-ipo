@@ -647,7 +647,7 @@ class _Book:
         ws, f, plan = self.ws["Allotment"], self.f, self.allotment
         ws.set_column(0, 0, 40)
         ws.set_column(1, 12, 15)
-        ws.set_column(13, 13, 40)
+        ws.set_column(13, 13, 15)
         ws.write(0, 0, "Application, expected allotment and exposure limits", f.title)
         ws.write(1, 0, "Yellow cells are analyst inputs. Oversubscription multiples are scenarios, not forecasts. "
                        "Nothing here suggests an amount to apply for.", f.subtitle)
@@ -685,7 +685,8 @@ class _Book:
             if any(x is None for x in refs):
                 ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
                 return None
-            ws.write_formula(r, 1, _guard(expr, refs, positive=positive), f.num(kind), cached)
+            ws.write_formula(r, 1, _guard(expr, refs, positive=positive), f.num(kind),
+                             "" if cached is None else cached)
             return xl_rowcol_to_cell(r, 1)
 
         fb_metric = next((m for m in self.working.metrics if m.metric == "full_book"), None)
@@ -716,11 +717,41 @@ class _Book:
         calc(16, "Stop-loss trigger price (INR)", f"{price}-{slps}", [price, slps], "rupee",
              num(plan.stop_loss_trigger_price) if plan else None, "price - stop-loss per share")
 
-        top = 18
+        # Statutory limit: the lesser of 30% of the company's paid-up capital and 30% of the bank's
+        # paid-up capital and reserves, both at paid-up (face) value.
+        book = self.limits_book
+        paid_up = calc(17, "Company paid-up capital, post-issue (INR crore)", f"{post}*{fv}/10^7", [post, fv],
+                       "crore", num(plan.company_paid_up_crore) if plan else None, "post-offer shares x face value")
+        bank_cr = inp(18, "Bank's paid-up capital and reserves (INR crore)",
+                      book.capital_and_reserves_crore if book else None, "crore")
+        stat_pct = const(19, "Statutory holding limit (%)", plan.statutory_limit_pct if plan else None, "raw",
+                         plan.statutory_clause if plan else "")
+        ws.write(20, 0, "Statutory holding limit (INR crore, paid-up value)", f.label)
+        ws.write(20, 7, "the lesser of 30% of the company's paid-up capital and 30% of the bank's "
+                        "paid-up capital and reserves", f.note)
+        stat = None
+        if paid_up and stat_pct:
+            ws.write_formula(20, 1, f"=IF(ISNUMBER({bank_cr}),MIN({paid_up},{bank_cr}),{paid_up})*{stat_pct}/100",
+                             f.num("crore"), num(plan.statutory_limit_crore) if plan and plan.statutory_limit_crore
+                             is not None else "")
+            stat = xl_rowcol_to_cell(20, 1)
+        else:
+            ws.write(20, 1, f"input {NOT_VERIFIED}", f.missing)
+        cof_pct = inp(21, "Cost of funds (% a year)", plan.cost_of_funds_pct if plan else None, "raw")
+        days = inp(22, "Days the bid money is blocked (issue close to refund)", plan.days_blocked if plan else None,
+                   "count")
+        ws.write(23, 0, "Cost of funds while blocked (INR crore)", f.label)
+        ws.write(23, 7, "application x rate x days / 365", f.note)
+        ws.write_formula(23, 1, f'=IF(AND(ISNUMBER({app}),ISNUMBER({cof_pct}),ISNUMBER({days})),'
+                                f'{app}*{cof_pct}/100*{days}/365,"")', f.num("crore"),
+                         num(plan.cost_of_funds_crore) if plan and plan.cost_of_funds_crore is not None else "")
+
+        top = 25
         ws.write(top, 0, "Expected allotment by QIB oversubscription", f.section)
         headers = ["Times subscribed", "Expected allotment (INR cr)", "Lots (whole)", "Shares", "Value (INR cr)",
                    "Face value (INR lakh)", "% of post-issue", "Holding with existing", "Below holding limit?",
-                   "Engine value (INR cr)", "Agrees"]
+                   "Engine value (INR cr)", "Agrees", "Paid-up value with existing (INR cr)",
+                   "Within statutory limit?"]
         for c, h in enumerate(headers):
             ws.write(top + 1, c, h, f.header)
         scen = {s.times: s for s in (plan.scenarios if plan else [])}
@@ -729,7 +760,7 @@ class _Book:
             s_ = scen.get(Decimal(t))
             ws.write_number(r, 0, float(t), f.input("raw"))
             a0 = xl_rowcol_to_cell(r, 0)
-            cells = [xl_rowcol_to_cell(r, c) for c in range(11)]
+            cells = [xl_rowcol_to_cell(r, c) for c in range(13)]
             if None in (price, lot, post):
                 ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
                 continue
@@ -759,19 +790,33 @@ class _Book:
             e, x = cells[9], cells[4]
             ws.write_formula(r, 10, f'=IF(ISNUMBER({e}),IF(ISNUMBER({x}),IF(ABS({x}-{e})<=1E-9*MAX(1,ABS({e})),'
                                     f'"yes","NO"),"NO"),IF(ISNUMBER({x}),"NO","yes"))', f.status("yes"), "yes")
+            if fv:
+                ws.write_formula(r, 11, _guard(f"({existing}+{cells[3]})*{fv}/10^7", [existing, cells[3], fv]),
+                                 f.num("crore"), num(s_.paid_up_value_crore) if s_ and s_.paid_up_value_crore
+                                 is not None else "")
+            if stat:
+                st = "" if not s_ or s_.statutory_ok is None else ("yes" if s_.statutory_ok else "NO")
+                ws.write_formula(r, 12, f'=IF(ISNUMBER({cells[11]}),IF({cells[11]}<={stat},"yes","NO"),"")',
+                                 f.status(st or "manual_review"), st)
         r = top + 2 + len(self.times)
         ws.write(r, 0, "The policy's holding and group-exposure checks use the largest expected allotment "
                        "(the lowest multiple) unless the analyst types an allotment.", f.note)
 
         r += 2
         ws.write(r, 0, "Exposure limits (the bank's limits book)", f.section)
-        book = self.limits_book
         ws.write(r + 1, 0, f"As of {book.as_of or 'date not stated'}; {book.source or 'source not stated'}"
                  if book else "No limits book entered: add it in the analyst inputs.", f.note)
         bases = {}
         for j, (key, label) in enumerate([("net_worth", "Net worth (INR crore)"),
                                            ("capital_and_reserves", "Paid-up capital and reserves (INR crore)"),
                                            ("capital_funds", "Capital funds, Tier I + II (INR crore)")]):
+            if key == "capital_and_reserves":  # one input cell, used by the statutory limit above too
+                ws.write(r + 2 + j, 0, label, f.label)
+                ws.write_formula(r + 2 + j, 1, f'=IF(ISNUMBER({bank_cr}),{bank_cr},"")', f.num("crore", "green"),
+                                 num(book.capital_and_reserves_crore) if book and book.capital_and_reserves_crore
+                                 is not None else "")
+                bases[key] = xl_rowcol_to_cell(r + 2 + j, 1)
+                continue
             bases[key] = inp(r + 2 + j, label, getattr(book, f"{key}_crore") if book else None, "crore")
         top = r + 6
         headers = ["Limit", "Kind", "Applies to", "Basis", "% of basis", "Limit (INR cr)", "Current exposure",
