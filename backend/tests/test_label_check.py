@@ -95,7 +95,7 @@ def stub_analyse(results):
     from capcheck.pdf.sections import SectionMap
     from capcheck.pipeline.extraction import Analysis
 
-    return lambda data, doc_type: Analysis(1, SectionMap([], 0, 0), None, results, "fields_v1", 0.1, [], [])
+    return lambda data, doc_type, rules=None: Analysis(1, SectionMap([], 0, 0), None, results, "fields_v1", 0.1, [], [])
 
 
 def test_extraction_hands_labels_to_the_llm_step(tmp_path, monkeypatch):

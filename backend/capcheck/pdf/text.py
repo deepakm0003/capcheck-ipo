@@ -13,7 +13,7 @@ _REPLACEMENTS = {
     " ": " ", " ": " ", " ": " ",
 }
 # Zero-width and bidi control characters: invisible to a reader, can hide instructions.
-_INVISIBLE = re.compile("[​-‏‪-‮⁠-⁤﻿]")
+_INVISIBLE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
 
 
 _RUPEE_BACKTICK = re.compile(r"`(?=\s?(?:\d|\[|in\b|million\b|crore\b|lakh\b))")

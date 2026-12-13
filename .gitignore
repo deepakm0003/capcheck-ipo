@@ -43,6 +43,7 @@ build/
 # Node / front end
 node_modules/
 ui/dist/
+frontend/dist/
 .vite/
 
 # Docker volumes and local services
@@ -58,3 +59,4 @@ ollama/
 Thumbs.db
 data/objects/
 backend/data/
+*.tsbuildinfo

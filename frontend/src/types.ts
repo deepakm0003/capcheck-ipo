@@ -1,0 +1,110 @@
+export type Role = "maker" | "checker" | "admin";
+export interface Me { name: string; role: Role }
+
+export interface Ipo { id: string; issuer_name: string; board: string; created_by: string }
+
+export interface Doc {
+  id: string; ipo_id: string; file_name: string; doc_type: string; confidentiality: string;
+  sha256: string; size_bytes: number; page_count: number;
+  active_content_removed: string[]; warnings: string[];
+}
+
+export interface Job {
+  id: string; ipo_id: string; document_id: string; status: "queued" | "running" | "done" | "failed";
+  summary: Record<string, unknown> | null; error: string | null;
+}
+
+export interface SourceRef {
+  document_id: string; file_name: string; page: number;
+  bbox: [number, number, number, number] | null; quote: string;
+}
+
+export type Confidence = "GREEN" | "AMBER" | "RED";
+
+export interface Field {
+  id: string; ipo_id: string; version: number; supersedes_id: string | null; created_at: string;
+  field: string; value: string | null; unit: string | null; period: string | null; basis: string;
+  source: SourceRef | null; extractors: string[]; confidence: Confidence; status: string;
+  criticality: "critical" | "non_critical"; checks_passed: string[]; checks_failed: string[];
+  note: string | null; reason: string | null; created_by: string;
+}
+
+export interface FieldsOut { ipo_id: string; counts: Record<Confidence, number>; fields: Field[] }
+
+export interface AiMode {
+  ai_mode: "remote" | "local_only" | "deterministic_only";
+  remote_model: string | null; local_model: string | null; label_check: boolean;
+}
+
+export interface Approval {
+  state: "draft" | "submitted" | "approved" | "returned" | "stale";
+  label: string; current_sha256: string;
+  submission: { id: string; submitted_by: string; snapshot_sha256: string; preparers: string[];
+    note: string | null; field_count: number; created_at: string } | null;
+  decision: { checker: string; decision: "approved" | "returned"; reason: string | null; created_at: string } | null;
+  open_items: { field: string; period: string | null; confidence: Confidence; why: string[] }[];
+}
+
+// --- IC note -------------------------------------------------------------------------
+export type RefKind = "FACT" | "CALC" | "INPUT";
+
+export interface NoteRef {
+  id: string; kind: RefKind; label: string; display: string; text: string; unit: string; period: string | null;
+  source: SourceRef | null; field: string | null; version: number | null; confidence: string | null;
+  confirmed_by: string | null; formula: string | null;
+  inputs: { name: string; text: string; ref: string | null }[];
+  exception: string | null; entered_by: string | null;
+}
+
+export interface Part { text?: string | null; ref?: string | null }
+export interface Para { kind: "para"; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[] }
+export interface NoteTable {
+  kind: "table"; columns: string[]; caption: string | null;
+  rows: { label: string; labels: RefKind[]; cells: (Part | null)[] }[];
+}
+
+export interface ICNote {
+  ipo_id: string; issuer: string; generated_at: string; generated_by: string;
+  approval_state: string; approval_label: string; snapshot_sha256: string;
+  policy_version: string; policy_conclusion: string; max_allotment_crore: string | null; binding_rule: string | null;
+  sections: { id: string; title: string; blocks: (Para | NoteTable)[] }[];
+  refs: Record<string, NoteRef>;
+  stats: { facts: number; calcs: number; inputs: number; pages_cited: number };
+  open_items: string[];
+  documents: { id: string; file_name: string; doc_type: string; sha256: string; page_count: number }[];
+}
+
+// --- policy ---------------------------------------------------------------------------
+export type RuleStatus = "pass" | "fail" | "conditional" | "manual_review";
+
+export interface ComplianceTest {
+  rule_id: string; description: string; clause: string; threshold: string; actual: string | null;
+  status: RuleStatus; headroom_crore: string | null; binding: boolean; reason: string;
+}
+
+export interface PolicyResult {
+  policy_version: string; price_point: string; conclusion: string; binding_rule: string | null;
+  tests: ComplianceTest[]; gaps: string[];
+  max_allotment_crore: string | null; capacity_rule: string | null; capacity_reason: string;
+  facts: Record<string, unknown>;
+}
+
+export interface AnalystInputs {
+  rating?: string | null; rating_outlook?: string | null; free_float_pct?: string | null;
+  bank_existing_shares?: string | null; proposed_allotment_crore?: string | null;
+  group_existing_exposure_crore?: string | null; acquisition_price?: string | null; current_price?: string | null;
+}
+
+export interface InputsOut {
+  version: number; values: AnalystInputs; created_by: string | null; created_at: string | null; reason: string | null;
+}
+
+export type LearnedStatus = "proposed" | "approved" | "rejected" | "withdrawn";
+export interface LearnedRule {
+  id: string; spec: string; field: string; label: string; status: LearnedStatus;
+  proposed_by: string; proposed_at: string; decided_by: string | null; decided_at: string | null;
+  reason: string | null;
+  example: { ipo_id: string; document_id: string; file_name: string; page: number; period: string | null;
+    printed: string; quote: string };
+}
+export interface RulesOut { version: number; rules: LearnedRule[] }

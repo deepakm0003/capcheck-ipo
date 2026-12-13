@@ -7,7 +7,7 @@ pass: they produce manual_review. Headroom is a formula, never a bid suggestion.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
@@ -228,3 +228,33 @@ def evaluate(ipo_id: UUID, facts: PolicyFacts, policy: Policy | None = None) -> 
     else:
         conclusion = "all checks passed"
     return PolicyResult(tests, conclusion, binding.rule_id if binding else None)
+
+
+LIMIT_KINDS = {"holding_limit", "exposure_cap"}
+
+
+@dataclass(frozen=True)
+class Capacity:
+    """The largest allotment every limit rule allows, and the rule that sets it."""
+
+    max_allotment_crore: Decimal | None
+    binding_rule: str | None
+    reason: str
+
+
+def capacity(ipo_id: UUID, facts: PolicyFacts, policy: Policy | None = None) -> Capacity:
+    """Headroom of each limit rule with no new allotment; the smallest is the maximum.
+
+    Unknown if any limit rule lacks its inputs: a maximum from some limits only would
+    overstate what the policy allows. Zero if the bank is already at or over a limit.
+    """
+    policy = policy or load_policy()
+    tests = evaluate(ipo_id, replace(facts, proposed_allotment_crore=Decimal(0)), policy).tests
+    limits = {r["id"] for r in policy.rules if r["kind"] in LIMIT_KINDS}
+    room = {t.rule_id: t.headroom_crore for t in tests if t.rule_id in limits}
+    missing = sorted(k for k, v in room.items() if v is None)
+    if not room or missing:
+        return Capacity(None, None, "input not verified for: " + ", ".join(missing or sorted(limits)))
+    rule_id, least = min(room.items(), key=lambda kv: kv[1])
+    return Capacity(max(least, Decimal(0)), rule_id,
+                    "smallest headroom across the limit rules, with no new allotment")

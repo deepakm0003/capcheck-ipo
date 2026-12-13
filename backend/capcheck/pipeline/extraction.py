@@ -17,7 +17,8 @@ from uuid import UUID
 from capcheck.config import AIMode, get_settings
 from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus
 from capcheck.extract.basis import BasisStatement, find_basis_statement
-from capcheck.extract.candidates import extract_candidates, load_specs
+from capcheck.extract.candidates import extract_candidates
+from capcheck.extract.learning import RuleBook, RuleSet, specs_for
 from capcheck.extract.verify import FieldResult, to_records, verify
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
@@ -57,11 +58,11 @@ class Analysis:
         }
 
 
-def analyse_pdf(data: bytes, doc_type: str = "rhp") -> Analysis:
+def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None) -> Analysis:
     started = time.perf_counter()
     with PyMuPDFBackend(data) as backend:
         pages = [backend.read_page(i) for i in range(backend.page_count())]
-    version, specs = load_specs(doc_type)
+    version, specs = specs_for(doc_type, rules)
     if doc_type in {"rhp", "drhp"}:
         sections = locate_sections(pages)
         basis = find_basis_statement(pages, sections)
@@ -115,7 +116,8 @@ def ai_check_enabled() -> bool:
     return s.ai_label_check and s.ai_mode is not AIMode.DETERMINISTIC_ONLY
 
 
-def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str], Analysis] = analyse_pdf,
+def run_job(job_id: UUID, *, repo, store, audit,
+            analyse: Callable[[bytes, str, RuleSet | None], Analysis] = analyse_pdf,
             after: Callable[[UUID], None] | None = None) -> None:
     """Rules extraction. Runs in the parsing worker, which has no internet access. When the AI
     label check is on and there are labels to check, `after` hands the job to the LLM worker."""
@@ -123,8 +125,9 @@ def run_job(job_id: UUID, *, repo, store, audit, analyse: Callable[[bytes, str],
     try:
         doc = repo.get_document(job.document_id)
         data = store.get(doc.sanitised_key or doc.original_key)  # parse the copy without active content
-        analysis = analyse(data, doc.doc_type)
-        _, specs = load_specs(doc.doc_type)
+        rules = RuleBook(store).load()  # row names checkers approved from earlier corrections
+        analysis = analyse(data, doc.doc_type, rules)
+        _, specs = specs_for(doc.doc_type, rules)
         records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
         records = respect_reviews(repo, doc.ipo_id, keep_stated_values(repo, doc.ipo_id, records))
         repo.add_fields(records, reason=f"extraction job {job_id}")

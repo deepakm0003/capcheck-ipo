@@ -16,6 +16,10 @@ _, SPECS = load_specs()
 SPEC = {s.id: s for s in SPECS}
 
 
+# The RHP states its basis (consolidated, no standalone years), as real RHPs do.
+STATED = BasisStatement(standalone_periods=frozenset(), page=5, quote="Restated Consolidated Financial Information")
+
+
 class Doc:
     """Builds pages and candidates together, so every candidate is really printed on its page."""
 
@@ -37,10 +41,20 @@ class Doc:
             unit=unit, printed=printed, page=page, bbox=bbox, quote=f"{field} {printed}", section="S",
             label=field))
 
-    def run(self, fields: list[str], basis: BasisStatement | None = None):
+    def run(self, fields: list[str], basis: BasisStatement | None = STATED):
         pages = [Page(index=n - 1, width=595, height=842, words=w) for n, w in self.words.items()]
         results = verify([SPEC[f] for f in fields], self.cands, pages, basis)
         return {(r.field, r.period): r for r in results}
+
+
+def test_unstated_basis_never_stays_green():
+    """Without a consolidated/standalone statement, growth could mix bases: a person must look."""
+    d = Doc()
+    d.add("revenue_from_operations", "3,626.48", 94)
+    d.add("revenue_from_operations", "3,626.48", 334)
+    r = d.run(["revenue_from_operations"], basis=None)[("revenue_from_operations", "FY26")]
+    assert r.confidence is Confidence.AMBER and r.status is ValidationStatus.NEEDS_REVIEW
+    assert "basis: consolidated/standalone basis not stated in the document" in r.checks_failed
 
 
 def test_two_locations_agree_is_green():

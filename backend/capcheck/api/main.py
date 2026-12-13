@@ -40,6 +40,7 @@ from capcheck.api.deps import (
     UsersDep,
     secret,
 )
+from capcheck.api.learning import router as learning_router
 from capcheck.api.review import current_approval
 from capcheck.api.review import router as review_router
 from capcheck.audit.chain import verify_chain
@@ -51,8 +52,11 @@ from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
 from capcheck.ingest.storage import document_keys
 from capcheck.ingest.validate import UploadRejected, check_pdf
+from capcheck.note.builder import build_note
+from capcheck.note.docx_export import build_note_docx
+from capcheck.note.model import ICNote
 from capcheck.pipeline.jobs import dispatch
-from capcheck.policy.engine import evaluate, load_policy
+from capcheck.policy.engine import capacity, evaluate, load_policy
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store  # noqa: F401  (tests override these)
 from capcheck.store.repo import (
     AnalystInputsRecord,
@@ -80,6 +84,26 @@ app = FastAPI(
 
 login_throttle = LoginThrottle()
 app.include_router(review_router)
+app.include_router(learning_router)
+
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Resource-Policy": "same-origin",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Set even when the API runs without the reverse proxy. API data is bank-internal: never cached."""
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if request.url.path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 
 @app.middleware("http")
@@ -439,6 +463,10 @@ class PolicyResultOut(BaseModel):
     binding_rule: str | None
     tests: list[ComplianceTest]
     gaps: list[str]
+    max_allotment_crore: Decimal | None = None  # largest allotment every limit rule allows
+    capacity_rule: str | None = None
+    capacity_reason: str = ""
+    facts: dict[str, Any] = {}
 
 
 class InputsIn(BaseModel):
@@ -499,13 +527,16 @@ def evaluate_policy(ipo_id: UUID, repo: RepoDep, audit: AuditDep, user: Preparer
                     inputs: Annotated[AnalystInputs | None, Body()] = None,
                     price_point: PricePoint = "cap") -> PolicyResultOut:
     """With no body, uses the saved analyst inputs. A body is a what-if: evaluated, not saved."""
-    w, _, policy, result = _policy(repo, ipo_id, inputs, price_point)
+    w, facts, policy, result = _policy(repo, ipo_id, inputs, price_point)
+    cap = capacity(ipo_id, facts, policy)
     used = inputs if inputs is not None else _stored_inputs(repo, ipo_id)
     audit.record(actor=user.name, role=user.role.value, action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
                  after={"conclusion": result.conclusion, "price_point": price_point, "what_if": inputs is not None,
                         "analyst_inputs": used.model_dump(mode="json", exclude_none=True)}, version=1)
     return PolicyResultOut(policy_version=policy.version, price_point=price_point, conclusion=result.conclusion,
-                           binding_rule=result.binding_rule, tests=result.tests, gaps=w.gaps)
+                           binding_rule=result.binding_rule, tests=result.tests, gaps=w.gaps,
+                           max_allotment_crore=cap.max_allotment_crore, capacity_rule=cap.binding_rule,
+                           capacity_reason=cap.reason, facts=vars(facts))
 
 
 # --- Exports -------------------------------------------------------------------------------
@@ -538,6 +569,50 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
     return Response(content=data, media_type=XLSX, headers={
         "Content-Disposition": f'attachment; filename="{name}_IPO_Working_{now:%Y%m%d}.xlsx"',
         "X-Content-SHA256": digest, "X-CapCheck-Approval": approval.state})
+
+
+# --- IC note -------------------------------------------------------------------------------
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
+    ipo = repo.get_ipo(ipo_id)
+    w, facts, policy, result = _policy(repo, ipo_id, None, "cap")
+    rec = repo.latest_inputs(ipo_id)
+    return build_note(
+        ipo_id=ipo_id, issuer=ipo.issuer_name, fields=repo.latest_fields(ipo_id), working=w, policy_result=result,
+        policy=policy, capacity=capacity(ipo_id, facts, policy),
+        inputs=rec.values if rec else {}, inputs_by=rec.created_by if rec else None,
+        inputs_version=rec.version if rec else 0, documents=repo.list_documents(ipo_id),
+        approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC))
+
+
+@app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)
+def get_note(ipo_id: UUID, repo: RepoDep, user: UserDep) -> ICNote:
+    """The IC note: fixed wording around numbers that each resolve to a fact, a calculation or an input."""
+    return _note(repo, ipo_id, user.name)
+
+
+@app.post("/api/ipos/{ipo_id}/exports/note.docx", response_class=Response,
+          responses={200: {"content": {DOCX: {}}}})
+def export_note(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: PreparerOrCheckerDep) -> Response:
+    """Word copy of the IC note with tagged numbers and source appendices. Kept in object storage
+    and its SHA-256 recorded in the audit log, like the Excel working."""
+    note = _note(repo, ipo_id, user.name)
+    data = build_note_docx(note)
+    digest = hashlib.sha256(data).hexdigest()
+    now = note.generated_at
+    key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-ic-note.docx"
+    store.put(key, data)
+    audit.record(actor=user.name, role=user.role.value, action="note_exported", entity="ipo", entity_id=str(ipo_id),
+                 after={"sha256": digest, "key": key, "approval": note.approval_state,
+                        "snapshot_sha256": note.snapshot_sha256, "facts": note.stats.facts,
+                        "calcs": note.stats.calcs, "inputs": note.stats.inputs}, version=1)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", note.issuer).strip("_")[:60] or "IPO"
+    return Response(content=data, media_type=DOCX, headers={
+        "Content-Disposition": f'attachment; filename="{name}_IC_Note_{now:%Y%m%d}.docx"',
+        "X-Content-SHA256": digest, "X-CapCheck-Approval": note.approval_state})
 
 
 # --- Audit ---------------------------------------------------------------------------------

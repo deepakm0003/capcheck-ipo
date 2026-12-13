@@ -122,7 +122,7 @@ class _Formats:
     def status(self, value: str) -> Any:
         fill = {"GREEN": "#C6EFCE", "pass": "#C6EFCE", "yes": "#C6EFCE", "AMBER": "#FFEB9C", "conditional": "#FFEB9C",
                 "manual_review": "#FFEB9C", "Medium": "#FFEB9C", "RED": "#FFC7CE", "fail": "#FFC7CE",
-                "NO": "#FFC7CE", "High": "#FFC7CE"}.get(value)
+                "NO": "#FFC7CE", "High": "#FFC7CE"}.get(value)  # nosec B105 - cell colours, not passwords
         key = ("status", str(fill))
         if key not in self.cache:
             props = {"font_name": FONT, "font_size": 10}
@@ -174,7 +174,10 @@ class _Book:
         self.fields = sorted(fields, key=lambda f: (f.field, f.period or ""))
         self.docs_by_id = {d.id: d for d in documents}
         self.buffer = io.BytesIO()
-        self.wb = xlsxwriter.Workbook(self.buffer, {"in_memory": True, "strings_to_numbers": False})
+        # Text from documents and uploads is written as text: a quote that starts with "=" must never
+        # become a live formula or link (spreadsheet formula injection). Formulas use write_formula.
+        self.wb = xlsxwriter.Workbook(self.buffer, {"in_memory": True, "strings_to_numbers": False,
+                                                    "strings_to_formulas": False, "strings_to_urls": False})
         self.wb.set_properties({"title": f"IPO Working - {ipo.issuer_name}", "author": "CapCheck IPO",
                                 "comments": "Generated from cited, verified fields. Not investment advice."})
         self.f = _Formats(self.wb)

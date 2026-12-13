@@ -268,6 +268,9 @@ def _apply_basis(results: dict, specs: Sequence[FieldSpec], statement: BasisStat
             continue
         if statement is None:
             r.checks_failed.append("basis: consolidated/standalone basis not stated in the document")
+            # Without the basis, growth could silently mix standalone and consolidated years.
+            if r.confidence is Confidence.GREEN:
+                r.confidence, r.status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW
             continue
         standalone = period in statement.standalone_periods
         r.basis = Basis.STANDALONE if standalone else Basis.CONSOLIDATED

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from importlib import resources
@@ -26,10 +26,11 @@ from capcheck.pdf.tables import PLACEHOLDER, Row, Table, group_rows, read_table
 
 _UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple"}
 _LABEL_NOISE = [
-    re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|\(?[ivx]+\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "(ii)", "A)"
+    re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "A)"
+    re.compile(r"^\s*\((?:[a-h]|[ivx]{1,4})\)\s*"),  # list markers: "(a) ", "(ii) ", "(i)Total"
     re.compile(r"\(\d{1,2}\)"),  # footnote markers: "PAT(7)"
     re.compile(r"\s+(?:₹\s*million|₹\s*crore|₹\s*lakh|%|times|no of days)\s*$", re.I),  # unit column
-    re.compile(r"\s+\d{1,2}\s*$"),  # trailing note number column
+    re.compile(r"\s+\d{1,2}[A-Z]?(?:\.\d{1,2})*(?:\s*\([a-z]\))?\s*$"),  # note column: "12", "12A", "9.3.2", "20(a)"
 ]
 
 
@@ -73,7 +74,11 @@ def _flexible_spaces(pattern: str) -> str:
 SPEC_FILES = {"rhp": "fields_v1.yaml", "drhp": "fields_v1.yaml", "price_band_ad": "price_band_ad_v1.yaml"}
 
 
-def load_specs(doc_type: str = "rhp", path: str | Path | None = None) -> tuple[str, list[FieldSpec]]:
+def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
+               extra_labels: Mapping[str, Sequence[str]] | None = None,
+               learned_version: int | None = None) -> tuple[str, list[FieldSpec]]:
+    """extra_labels: row names a checker approved (capcheck.extract.learning), already escaped.
+    They widen a field's label only; the version then names the learned rule set used."""
     if path is None:
         if doc_type not in SPEC_FILES:
             raise ValueError(f"no field specification for document type {doc_type!r}")
@@ -89,13 +94,22 @@ def load_specs(doc_type: str = "rhp", path: str | Path | None = None) -> tuple[s
         specs.append(FieldSpec(
             id=f["id"], kind=f["kind"], unit=f["unit"], criticality=f["criticality"],
             sections=tuple(f.get("sections", ())),
-            label=re.compile(rf"^(?:{f['label']})$", re.I) if f.get("label") else None,
+            label=_label(f.get("label"), (extra_labels or {}).get(f["id"], ())),
             patterns=tuple(re.compile(_flexible_spaces(p), re.I | re.S) for p in patterns),
             unit_from=re.compile(f["unit_from"], re.I) if f.get("unit_from") else None,
             cover=bool(f.get("cover")), primary_source=f.get("primary_source"), note=f.get("note"),
             cell=f.get("cell"),
         ))
-    return raw["version"], specs
+    version = raw["version"]
+    if extra_labels and learned_version is not None:
+        version = f"{version}+learned.v{learned_version}"
+    return version, specs
+
+
+def _label(base: str | None, extra: Sequence[str]) -> re.Pattern[str] | None:
+    if not base:
+        return None
+    return re.compile(rf"^(?:{'|'.join([base, *extra])})$", re.I)
 
 
 def clean_label(label: str) -> str:
@@ -122,10 +136,28 @@ def _unit_for(spec: FieldSpec, table: Table, row: Row) -> Unit | None:
     return row.unit if row.unit not in (None, Unit.PERCENT, Unit.MULTIPLE, Unit.RUPEE) else table.unit
 
 
+_BARE_EPS = re.compile(r"^(basic|diluted)\s*(?:\((?:in )?(?:₹|rs\.?|inr)\))?$", re.I)
+
+
+def label_matches(spec: FieldSpec, row: Row) -> bool:
+    """The row's own name, or that name under its heading: a plain "Borrowings" row under
+    "Non-current liabilities" reads as "non-current Borrowings", and "Basic (₹)" under
+    "Earnings per equity share" reads as "Basic earnings per share"."""
+    if spec.label is None:
+        return False
+    name = clean_label(row.label)
+    if spec.label.match(name):
+        return True
+    if row.context == "eps":
+        bare = _BARE_EPS.match(name)
+        return bool(bare and spec.label.match(f"{bare.group(1)} earnings per share"))
+    return bool(row.context and spec.label.match(f"{row.context} {name}"))
+
+
 def _table_candidates(spec: FieldSpec, table: Table, section: str) -> list[Candidate]:
     out = []
     for row in table.rows:
-        if not spec.label or not spec.label.match(clean_label(row.label)):
+        if not label_matches(spec, row):
             continue
         for cell in row.cells:
             period = table.columns[cell.column].period

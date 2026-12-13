@@ -20,6 +20,9 @@ from capcheck.pdf.text import heading_key
 _TOC_TITLE = re.compile(r"\bTABLE OF CONTENTS\b|^CONTENTS$")
 _ENTRY = re.compile(r"^(?P<title>.*?)\s*(?:\.{3,}|…{2,}|\s{2,})\s*(?P<page>\d{1,4})\s*$")
 _PART = re.compile(r"^SECTION\s+[IVXLC]+\b")
+_FILLER = {"OF", "THE", "AND"}
+_RESTATED = "RESTATED CONSOLIDATED"
+_BASIS_WORDS = frozenset({"RESTATED", "CONSOLIDATED"})
 _SEARCH_WINDOW = 3  # pages either side of the predicted start
 _HEADING_LINES = 15  # a section heading sits near the top of its first page
 
@@ -45,15 +48,28 @@ class SectionMap:
     page_offset: int  # physical = printed + offset
 
     def find(self, name: str) -> Section | None:
-        """Chapter whose title contains the given name (heading-normalised)."""
+        """Chapter whose title contains the given name (heading-normalised). RHPs word chapter
+        titles slightly differently ("SUMMARY OF FINANCIAL INFORMATION"; the restated statements
+        are "... FINANCIAL STATEMENTS", "... FINANCIAL INFORMATION" or "... SUMMARY STATEMENTS"),
+        so filler words are ignored, and any "RESTATED CONSOLIDATED ..." chapter stands for another."""
         key = heading_key(name)
         matches = [s for s in self.sections if key in s.key]
+        if not matches:
+            matches = [s for s in self.sections if _loose(key) in _loose(s.key)]
+        if not matches:  # "SUMMARY OF RESTATED CONSOLIDATED FINANCIAL INFORMATION"
+            matches = [s for s in self.sections if _loose(key, _BASIS_WORDS) in _loose(s.key, _BASIS_WORDS)]
+        if not matches and key.startswith(_RESTATED):
+            matches = [s for s in self.sections if s.key.startswith(_RESTATED)]
         matches.sort(key=lambda s: (s.key != key, -s.level))  # exact first, chapters before parts
         return matches[0] if matches else None
 
     @property
     def unverified(self) -> list[Section]:
         return [s for s in self.sections if not s.verified]
+
+
+def _loose(key: str, extra: frozenset[str] = frozenset()) -> str:
+    return " ".join(w for w in key.split() if w not in _FILLER and w not in extra)
 
 
 def find_toc_page(pages: Sequence[Page], limit: int = 20) -> Page | None:

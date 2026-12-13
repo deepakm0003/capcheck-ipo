@@ -1,0 +1,98 @@
+/* CapCheck "Audit paper" theme. One typeface (Inter); numbers use tabular figures. */
+:root {
+  --paper: #faf7f0;
+  --card: #fffdf8;
+  --ink: #1c1b22;
+  --ink2: #4a4852;
+  --rule: #d8d0bf;
+  --chip: #e9e3d5;
+  --hl: #ffe45c;
+  --cap: #b3302a;
+  --capbg: #f6dedA;
+  --fax: #1e6a56;
+  --faxbg: #d9ece5;
+  --warn: #8a5a00;
+  --warnbg: #fbecc8;
+  --radius: 8px;
+  font-family: "Inter Variable", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; }
+h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
+p { margin: 0; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tnum { font-variant-numeric: tabular-nums; }
+.muted { color: var(--ink2); }
+.small { font-size: 13px; }
+
+/* buttons and inputs */
+.btn {
+  font: inherit; font-weight: 550; border-radius: var(--radius); padding: 8px 14px; cursor: pointer;
+  border: 1px solid var(--ink); background: transparent; color: var(--ink); text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+.btn:hover { background: var(--chip); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover { background: #33313b; }
+.btn.small { padding: 4px 10px; font-size: 13px; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .row:focus-visible {
+  outline: 2px solid var(--ink); outline-offset: 2px;
+}
+input, select, textarea {
+  font: inherit; padding: 8px 10px; border: 1px solid var(--rule); border-radius: var(--radius);
+  background: var(--card); color: var(--ink); width: 100%;
+}
+.btn.primary kbd { background: transparent; color: var(--paper); border-color: #6b6875; }
+label { display: grid; gap: 4px; font-size: 13px; font-weight: 550; }
+kbd {
+  font: inherit; font-size: 12px; border: 1px solid var(--rule); border-bottom-width: 2px;
+  border-radius: 4px; padding: 0 5px; background: var(--card);
+}
+
+/* status chips: always symbol + word + colour */
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;
+  padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: var(--chip); color: var(--ink);
+}
+.chip.ok { background: var(--faxbg); color: var(--fax); }
+.chip.bad { background: var(--capbg); color: var(--cap); }
+.chip.warn { background: var(--warnbg); color: var(--warn); }
+.chip.hl { background: var(--hl); color: var(--ink); }
+
+/* layout */
+.card { background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 20px; }
+.stack { display: grid; gap: 12px; }
+.rowflex { display: flex; align-items: center; gap: 12px; }
+.spacer { flex: 1; }
+.error { color: var(--cap); font-size: 13px; }
+
+/* app shell: a column filling the window; the review screen pins it to the window height */
+.app { min-height: 100vh; display: flex; flex-direction: column; }
+.app-body, .workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.app:has(.review), .app:has(.note-screen) { height: 100vh; }
+.topbar {
+  display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--rule);
+  background: var(--paper); position: sticky; top: 0; z-index: 5;
+}
+.brand { font-weight: 700; font-size: 17px; text-decoration: none; letter-spacing: -0.02em; }
+.brand span { background: var(--hl); padding: 0 4px; }
+.page { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); padding: 0 20px; background: var(--paper); }
+.tab {
+  padding: 10px 14px; text-decoration: none; color: var(--ink2); font-weight: 550; border-bottom: 2px solid transparent;
+}
+.tab.active { color: var(--ink); border-bottom-color: var(--ink); }
+
+/* tables */
+table.data { width: 100%; border-collapse: collapse; }
+table.data th { text-align: left; font-size: 12px; color: var(--ink2); font-weight: 600; padding: 8px 10px;
+  border-bottom: 2px solid var(--ink); }
+table.data td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.data td.r, table.data th.r { text-align: right; }

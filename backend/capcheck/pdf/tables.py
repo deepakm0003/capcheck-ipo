@@ -42,6 +42,9 @@ class Row:
     y: float
     words: list[Word] = field(default_factory=list)
     unit: Unit | None = None  # unit stated in the row itself (KPI tables), overrides the caption
+    # The heading the row sits under: "non-current" / "current" (liabilities), or "eps" for the
+    # bare "Basic (₹)" / "Diluted (₹)" rows under "Earnings per equity share".
+    context: str | None = None
 
     @property
     def text(self) -> str:
@@ -170,8 +173,25 @@ def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]]) -> tupl
     return f"{name[:3].title()}-{year}", True
 
 
+def _header_block(header: list[Word]) -> list[Word]:
+    """The closely spaced lines directly above the table. A sentence further up can also name
+    years ("for the six months ended September 30, 2026 and ... March 31, 2025") that happen to
+    sit over a column; it is separated from the column headings by a wider gap."""
+    lines = sorted(group_rows(header), key=lambda line: line[0].bbox[1])
+    with_year = [i for i, line in enumerate(lines) if any(_YEAR.match(w.text) for w in line)]
+    if not with_year:
+        return []
+    lowest = with_year[-1]  # the year line; labels such as "ASSETS" may sit between it and the rows
+    block = [lines[lowest]]
+    for line in reversed(lines[:lowest]):
+        if block[-1][0].bbox[1] - line[0].bbox[1] > _HEADER_LINE_GAP:
+            break
+        block.append(line)
+    return [w for line in block for w in line]
+
+
 def _periods(header: list[Word], rights: list[float]) -> list[Column]:
-    years = [w for w in header if _YEAR.match(w.text)]
+    years = [w for w in _header_block(header) if _YEAR.match(w.text)]
     phrases = _phrases(header) if header else []
     cols = []
     for right in rights:
@@ -198,6 +218,17 @@ def _row_unit(label: str) -> Unit | None:
     return detect_unit(label)
 
 
+# "Non-Current Liabilities", "(B) Current liabilities": a heading that qualifies the rows below it,
+# so a plain "Borrowings" row can be told apart from the other "Borrowings" row.
+_GROUP = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*)?(non[- ]?current|current)\s+(liabilities|assets)$", re.I)
+_HEADER_LINE_GAP = 18.0  # points between the tops of two lines of one column heading
+_EPS_HEADING = re.compile(r"^(?:restated )?(?:basic and diluted )?earnings per (?:equity )?share\b", re.I)
+_NOTES_HEADING = re.compile(r"^(?:notes?|note\s*no\.?|ref\.?)$", re.I)
+
+# A row name ending in one of these words is unfinished: it continues on the next line.
+_CONTINUES = re.compile(r"(?:\b(?:for|the|of|and|in|on|to|from|by|with|before|after|at|than)|[/,(-])$", re.I)
+
+
 def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
     """Read the main numeric table on a page, or None if the page has none."""
     rows = group_rows(page.words)
@@ -212,11 +243,18 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
         return None
 
     rights = _cluster([w.bbox[2] for _, _, vals in data for w, _ in vals])
-    if len(rights) < min_value_columns:
-        return None
     first_y = min(r[0].bbox[1] for r, _, _ in data)
     last_y = max(r[0].bbox[3] for r, _, _ in data)
     header = [w for r in rows if r[0].bbox[1] < first_y and r[0].bbox[1] > first_y - 120 for w in r]
+    # A column headed "Notes" holds note numbers (18, 20(a), 22.1), not amounts.
+    notes = [w for w in header if _NOTES_HEADING.match(w.text)]
+    note_right = next((r for r in rights[:1] for w in notes if w.bbox[0] - 15 <= r <= w.bbox[2] + 15), None)
+    if note_right is not None:
+        rights = rights[1:]
+        parsed = [(r, lw, [(w, v) for w, v in vals if abs(w.bbox[2] - note_right) > _COLUMN_TOLERANCE])
+                  for r, lw, vals in parsed]
+    if len(rights) < min_value_columns:
+        return None
     columns = _periods(header, rights)
 
     caption_text = " ".join(w.text for w in header) or page.text[:600]
@@ -224,11 +262,23 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
 
     table_rows: list[Row] = []
     pending_label = ""
+    context: str | None = None
     for words, label_words, vals in parsed:
         label = " ".join(w.text for w in label_words).strip()
         if vals and (is_header(vals) or words[0].bbox[1] < first_y or words[0].bbox[1] > last_y):
             vals = []  # header years, page numbers and footnotes are not table values
         if not vals:
+            if table_rows and label and _CONTINUES.search(table_rows[-1].label) and len(label) < 60 \
+                    and not any(ch.isdigit() for ch in label) and words[0].bbox[1] <= last_y + 20:
+                # The previous row's name runs onto this line: "... after tax for" / "the year/period".
+                table_rows[-1].label = f"{table_rows[-1].label} {label}"
+                pending_label = ""
+                continue
+            if group := _GROUP.match(label):
+                kind = "non-current" if group.group(1).lower().startswith("non") else "current"
+                context = kind if group.group(2).lower() == "liabilities" else None
+            elif _EPS_HEADING.match(label):
+                context = "eps"
             # A label that wraps onto the next line, or a heading; carried into the next row.
             pending_label = label if label and not label[0].isdigit() and len(label) < 120 else ""
             continue
@@ -242,6 +292,6 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
             bbox = (min(w.bbox[0] for w in label_words), min(w.bbox[1] for w in label_words),
                     max(w.bbox[2] for w in label_words), max(w.bbox[3] for w in label_words))
         table_rows.append(Row(full_label, bbox, cells, (words[0].bbox[1] + words[0].bbox[3]) / 2, words,
-                              _row_unit(label)))
+                              _row_unit(label), context))
         pending_label = ""
     return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows)

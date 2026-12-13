@@ -77,8 +77,9 @@ services:
     networks: [internal, edge]
     <<: *hardening
 
+  # Serves the web app and proxies /api to the API, with the security headers in deploy/Caddyfile.
   caddy:
-    image: caddy:2-alpine
+    build: ./frontend
     ports: ["443:443", "80:80"]
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro

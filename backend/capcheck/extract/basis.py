@@ -20,6 +20,12 @@ _STANDALONE = re.compile(
     r"(?P<dates>(?:(?:[A-Z][a-z]+\s+\d{1,2},\s+\d{4})(?:,\s*|\s+and\s+)?)+)",
     re.S,
 )
+# The sentence every RHP's "Certain Conventions" opens with. When no standalone statements are
+# listed, it states that all periods are consolidated.
+_CONSOLIDATED = re.compile(
+    r"derived from (?:the |our )?restated consolidated (?:summary statements|financial (?:information|statements))",
+    re.I,
+)
 _DATE = re.compile(r"([A-Z][a-z]+)\s+\d{1,2},\s+(\d{4})")
 
 
@@ -43,4 +49,10 @@ def find_basis_statement(pages: Sequence[Page], sections: SectionMap) -> BasisSt
         if m:
             periods = frozenset(_period(mo, yr) for mo, yr in _DATE.findall(m.group("dates")))
             return BasisStatement(periods, page.number, m.group(0).strip()[:300])
+    for page in search:
+        text = " ".join(page.lines)
+        m = _CONSOLIDATED.search(text)
+        if m:
+            start = text.rfind(". ", 0, m.start()) + 2 if ". " in text[:m.start()] else 0
+            return BasisStatement(frozenset(), page.number, text[start:m.end()].strip()[-300:])
     return None

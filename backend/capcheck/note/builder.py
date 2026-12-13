@@ -1,0 +1,491 @@
+"""Builds the IC note from verified fields, the working, the policy result and analyst inputs.
+
+Sentences are fixed wording with numbers slotted in as references. A sentence whose numbers
+are not all verified is left out (and the gap is listed under open items) rather than
+written with a guess.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Sequence
+from datetime import datetime
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+from uuid import UUID
+
+from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ExtractedField
+from capcheck.engine.working import StatedCheck, Working, usable
+from capcheck.note.model import (
+    ICNote,
+    Kind,
+    NoteDocument,
+    NoteRef,
+    NoteStats,
+    Para,
+    Part,
+    RefInput,
+    Row,
+    Section,
+    Table,
+)
+from capcheck.note.names import INPUT_NAMES, METRICS, RULE_NAMES, STATUS_WORDS, field_name
+from capcheck.policy.engine import Capacity, Policy, PolicyResult
+
+_UNIT_TEXT = {
+    "INR": ("₹", ""), "INR thousand": ("₹", " thousand"), "INR lakh": ("₹", " lakh"),
+    "INR million": ("₹", " million"), "INR crore": ("₹", " crore"), "INR billion": ("₹", " billion"),
+    "percent": ("", "%"), "x": ("", "x"), "count": ("", " shares"),
+}
+_MONTH_PERIOD = re.compile(r"^[A-Z][a-z]{2}-\d{4}$")
+
+
+def indian(value: Decimal, places: int) -> str:
+    """1234567.891 -> 12,34,567.89 (Indian grouping); negatives with a minus sign."""
+    q = value.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) if places else value.quantize(
+        Decimal(1), rounding=ROUND_HALF_UP)
+    neg = q < 0
+    whole, _, frac = f"{abs(q):f}".partition(".")
+    if len(whole) > 3:
+        head = re.sub(r"(\d)(?=(\d{2})+$)", r"\1,", whole[:-3])
+        whole = f"{head},{whole[-3:]}"
+    out = whole + (f".{frac}" if frac else "")
+    return f"−{out}" if neg and q != 0 else out
+
+
+def with_unit(display: str, unit: str) -> str:
+    pre, post = _UNIT_TEXT.get(unit, ("", f" {unit}" if unit and unit != "text" else ""))
+    sign, body = ("−", display[1:]) if display.startswith("−") else ("", display)
+    return f"{sign}{pre}{body}{post}"
+
+
+def _places(value: Decimal) -> int:
+    exp = value.as_tuple().exponent
+    return max(0, -exp) if isinstance(exp, int) else 0
+
+
+def period_order(period: str) -> tuple[int, str]:
+    """FY24 < FY25 < FY26 < Jun-2026 (stub periods follow the last full year)."""
+    if period.startswith("FY"):
+        return (0, period)
+    if _MONTH_PERIOD.match(period):
+        return (1, period[-4:] + period[:3])
+    return (2, period)
+
+
+class _Builder:
+    def __init__(self, fields: Iterable[ExtractedField]):
+        self.all_fields = list(fields)
+        self.fields = {(f.field, f.period): f for f in self.all_fields}
+        self.by_id = {f.id: f for f in self.all_fields}
+        self.refs: dict[str, NoteRef] = {}
+
+    # --- references -----------------------------------------------------------------
+
+    def fact(self, name: str, period: str | None = None) -> str | None:
+        f = self.fields.get((name, period))
+        if f is None or not usable(f):
+            return None
+        return self._fact_ref(f)
+
+    def _fact_ref(self, f: ExtractedField) -> str:
+        rid = f"F-{f.id}"
+        if rid not in self.refs:
+            value = Decimal(str(f.value))
+            display = indian(value, _places(value))
+            unit = f.unit or ""
+            self.refs[rid] = NoteRef(
+                id=rid, kind="FACT", label=field_name(f.field) + (f", {f.period}" if f.period else ""),
+                display=display, text=with_unit(display, unit), unit=unit, period=f.period, source=f.source,
+                field=f.field, version=f.version, confidence=f.confidence.value,
+                confirmed_by=None if f.created_by == "system" else f.created_by)
+        return rid
+
+    def calc(self, m: CalculatedMetric | None, places: int = 2, label: str | None = None) -> str | None:
+        if m is None:
+            return None
+        rid = f"C-{m.metric}-{m.period or 'all'}"
+        if rid in self.refs:
+            return rid
+        name, formula = METRICS.get(m.metric, (m.metric.replace("_", " ").capitalize(), m.formula))
+        inputs = []
+        for fid in m.input_record_ids:
+            f = self.by_id.get(fid)
+            if f is not None and usable(f):
+                ref = self._fact_ref(f)
+                inputs.append(RefInput(name=self.refs[ref].label, text=self.refs[ref].text, ref=ref))
+        display = indian(m.result, places) if m.result is not None else "n/c"
+        self.refs[rid] = NoteRef(
+            id=rid, kind="CALC", label=label or name + (f", {m.period}" if m.period else ""), display=display,
+            text=with_unit(display, m.unit) if m.result is not None else "not calculated", unit=m.unit,
+            period=m.period, formula=formula, inputs=inputs, exception=m.exception)
+        return rid
+
+    def derived(self, rid: str, label: str, value: Decimal | None, unit: str, places: int, formula: str,
+                inputs: Sequence[str | None]) -> str | None:
+        """A calculation made here from other references (a recomputed printed figure, a count)."""
+        if value is None:
+            return None
+        display = indian(value, places)
+        self.refs[rid] = NoteRef(
+            id=rid, kind="CALC", label=label, display=display, text=with_unit(display, unit), unit=unit,
+            formula=formula,
+            inputs=[RefInput(name=self.refs[i].label, text=self.refs[i].text, ref=i) for i in inputs if i])
+        return rid
+
+    def count(self, rid: str, label: str, n: int, formula: str) -> str:
+        self.refs[rid] = NoteRef(id=rid, kind="CALC", label=label, display=str(n), text=str(n), unit="count",
+                                 formula=formula)
+        return rid
+
+    def analyst_input(self, key: str, value: Any, entered_by: str | None, version: int) -> str | None:
+        if value is None:
+            return None
+        name, unit = INPUT_NAMES[key]
+        if unit == "text":
+            display = str(value)
+        else:
+            d = Decimal(str(value))
+            display = indian(d, _places(d))
+        rid = f"I-{key}"
+        self.refs[rid] = NoteRef(id=rid, kind="INPUT", label=name, display=display, text=with_unit(display, unit),
+                                 unit=unit, entered_by=entered_by, version=version,
+                                 formula="entered by the analyst; not stated in the offer documents")
+        return rid
+
+    # --- blocks ---------------------------------------------------------------------
+
+    def labels(self, refs: Iterable[str | None]) -> list[Kind]:
+        kinds = {self.refs[r].kind for r in refs if r}
+        return [k for k in ("FACT", "CALC", "INPUT") if k in kinds]  # type: ignore[misc]
+
+    def para(self, *items: str | tuple[str | None], tone: str = "plain") -> Para | None:
+        """Strings are wording; a 1-tuple holds a reference id. Any missing reference drops the sentence."""
+        parts, refs = [], []
+        for item in items:
+            if isinstance(item, tuple):
+                if item[0] is None:
+                    return None
+                parts.append(Part(ref=item[0]))
+                refs.append(item[0])
+            else:
+                parts.append(Part(text=item))
+        return Para(labels=self.labels(refs), tone=tone, parts=parts)  # type: ignore[arg-type]
+
+
+def _metric(w: Working, name: str, period: str | None = None) -> CalculatedMetric | None:
+    for m in w.metrics:
+        if m.metric == name and (period is None or m.period == period):
+            return m
+    return None
+
+
+_CHECK_INPUTS = {  # printed figure -> the fields code recomputes it from
+    "market cap at cap price": [("post_offer_shares", None), ("price_band_upper", None)],
+    "market cap at floor price": [("post_offer_shares", None), ("price_band_lower", None)],
+    "offer size at cap price": [("offer_for_sale_shares", None), ("price_band_upper", None),
+                                ("employee_reservation_shares", None), ("employee_discount", None)],
+    "P/E at cap price": [("price_band_upper", None), ("eps_diluted", "LATEST_FY")],
+    "cap price as multiple of face value": [("price_band_upper", None), ("face_value", None)],
+}
+
+
+def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], working: Working,
+               policy_result: PolicyResult, policy: Policy, capacity: Capacity,
+               inputs: dict[str, Any], inputs_by: str | None, inputs_version: int,
+               documents: Iterable[Any], approval: Any, generated_by: str, generated_at: datetime) -> ICNote:
+    b = _Builder(fields)
+    w = working
+    policy_version = policy.version
+    annual = w.annual_periods
+    latest = annual[-1] if annual else None
+    stubs = sorted({f.period for f in b.all_fields if f.period and not f.period.startswith("FY")}, key=period_order)
+    periods = annual + stubs
+    R = lambda rid: (rid,)  # noqa: E731 - marks a reference inside para()
+
+    # --- analyst inputs and policy references -------------------------------------
+    inp = {k: b.analyst_input(k, inputs.get(k), inputs_by, inputs_version) for k in INPUT_NAMES}
+    headroom: dict[str, str | None] = {}
+    for t in policy_result.tests:
+        if t.headroom_crore is None:
+            continue
+        used = ([b.fact("post_offer_shares"), b.fact("price_band_upper"), inp["bank_existing_shares"],
+                 inp["proposed_allotment_crore"]] if t.rule_id == "bank_holding_lt_1pct" else
+                [inp["group_existing_exposure_crore"], inp["proposed_allotment_crore"]])
+        headroom[t.rule_id] = b.derived(f"C-headroom-{t.rule_id}", f"Headroom under {RULE_NAMES.get(t.rule_id)}",
+                                        t.headroom_crore, "INR crore", 2, t.reason, used)
+    cap_ref = b.derived("C-max-allotment", "Most the bank can be allotted within policy",
+                        capacity.max_allotment_crore, "INR crore", 2,
+                        "smallest headroom across the limit rules, counting no new allotment",
+                        [b.fact("post_offer_shares"), b.fact("price_band_upper"), inp["bank_existing_shares"],
+                         inp["group_existing_exposure_crore"]])
+
+    # --- offer references ----------------------------------------------------------
+    mcap = b.calc(_metric(w, "market_cap"), label="Market capitalisation at the cap price")
+    offer = b.calc(_metric(w, "offer_size"), label="Offer size at the cap price")
+    pe = b.calc(_metric(w, "pe"), label=f"P/E at the cap price on {latest} diluted EPS" if latest else None)
+    offer_pct = b.calc(_metric(w, "offer_pct_of_post_offer_shares"))
+
+    checks: dict[str, tuple[StatedCheck, str | None, str | None]] = {}
+    for c in w.checks:
+        printed = b._fact_ref(b.by_id[c.stated_field_id]) if c.stated_field_id in b.by_id and usable(
+            b.by_id[c.stated_field_id]) else None
+        places = _places(Decimal(str(b.by_id[c.stated_field_id].value))) if printed else 2
+        used = [b.fact(n, latest if p == "LATEST_FY" else p) for n, p in _CHECK_INPUTS.get(c.name, [])]
+        label = f"{c.name[:1].upper()}{c.name[1:]}, recalculated"
+        recomputed = b.derived(f"C-check-{c.name}", label, c.computed, c.unit, places, c.note.split(";")[0], used)
+        checks[c.name] = (c, recomputed, printed)
+
+    sections: list[Section] = []
+
+    # --- 1. Summary ----------------------------------------------------------------
+    rule_counts = {s: sum(1 for t in policy_result.tests if t.status is s) for s in ComplianceStatus}
+    n_rules = b.count("C-n-rules", "Policy rules checked", len(policy_result.tests), "rules in the policy version")
+    n_pass = b.count("C-n-pass", "Rules passed", rule_counts[ComplianceStatus.PASS], "rules with status pass")
+    n_open = b.count("C-n-open", "Rules needing a person",
+                     rule_counts[ComplianceStatus.CONDITIONAL] + rule_counts[ComplianceStatus.MANUAL_REVIEW],
+                     "rules with status conditional or input needed")
+    n_fail = b.count("C-n-fail", "Rules failed", rule_counts[ComplianceStatus.FAIL], "rules with status fail")
+    summary = [
+        b.para(f"{issuer} is offering ", R(b.fact("offer_for_sale_shares")),
+               " through an offer for sale, at a price band of ", R(b.fact("price_band_lower")), " to ",
+               R(b.fact("price_band_upper")), " per share."),
+        b.para("At the cap price the offer is worth ", R(offer), " and the company's market capitalisation is ",
+               R(mcap), ". The P/E at the cap price is ", R(pe), ", against a peer average of ",
+               R(b.fact("peer_average_pe")), " stated in the RHP."),
+        b.para("Against the bank's investment policy, ", R(n_pass), " of ", R(n_rules), " rules pass, ",
+               R(n_open), " need a person to decide and ", R(n_fail), " fail."),
+        b.para("The most the bank can be allotted within its limits is ", R(cap_ref), ", set by the ",
+               RULE_NAMES.get(capacity.binding_rule or "", "limit"), " rule.") if cap_ref else
+        Para(labels=[], tone="flag", parts=[Part(text="The maximum allotment within policy cannot be worked out "
+                                                     "until the bank's exposure-book figures are entered.")]),
+    ]
+    sections.append(Section(id="summary", title="Summary for the committee",
+                            blocks=[p for p in summary if p is not None]))
+
+    # --- 2. Points for the committee ----------------------------------------------
+    points: list[Para | None] = []
+    for metric, what in (("revenue_growth", "Revenue from operations"), ("pat_growth", "Profit after tax")):
+        series = [m for m in w.metrics if m.metric == metric]
+        for m in series:
+            prev, cur = (m.period or "-").split("-", 1)
+            if m.result is None:
+                continue  # different bases: covered by the basis point below
+            tone = "flag" if m.result < 0 else "plain"
+            verb = "changed by"
+            points.append(b.para(f"{what} {verb} ", R(b.calc(m)), f" from {prev} to {cur} (",
+                                 R(b.fact(_field_for(metric), prev)), " to ", R(b.fact(_field_for(metric), cur)),
+                                 ").", tone=tone))
+    for stub in stubs:
+        f = b.fields.get(("pat", stub))
+        if f is not None and usable(f) and Decimal(str(f.value)) < 0:
+            points.append(b.para(f"The company made a loss in the period ended {stub}: profit after tax of ",
+                                 R(b.fact("pat", stub)), ".", tone="flag"))
+    ronw = [m for m in w.metrics if m.metric == "ronw" and m.result is not None]
+    if len(ronw) >= 2 and ronw[-1].result is not None and ronw[0].result is not None:
+        points.append(b.para("Return on net worth moved from ", R(b.calc(ronw[0])), f" in {ronw[0].period} to ",
+                             R(b.calc(ronw[-1])), f" in {ronw[-1].period}.",
+                             tone="flag" if ronw[-1].result < ronw[0].result else "plain"))
+    pe_m, peer = _metric(w, "pe"), b.fields.get(("peer_average_pe", None))
+    if pe_m and pe_m.result is not None and peer is not None and usable(peer):
+        above = pe_m.result > Decimal(str(peer.value))
+        points.append(b.para("The P/E at the cap price, ", R(pe), ", is ", "above" if above else "below",
+                             " the peer average of ", R(b.fact("peer_average_pe")), " that the RHP states.",
+                             tone="flag" if above else "plain"))
+    issued, post = b.fields.get(("issued_capital_shares", None)), b.fields.get(("post_offer_shares", None))
+    if issued is not None and post is not None and usable(issued) and usable(post):
+        new_shares = Decimal(str(post.value)) - Decimal(str(issued.value))
+        if new_shares == 0:  # ICAI red-flag checklist: an offer made wholly by selling shareholders
+            new_ref = b.derived("C-new-shares", "New shares issued in the offer", new_shares, "count", 0,
+                                "shares after the offer − shares before the offer",
+                                [b.fact("post_offer_shares"), b.fact("issued_capital_shares")])
+            points.append(b.para("No new shares are issued (", R(new_ref), " added by the offer): the offer is "
+                                 "entirely an offer for sale, so the money raised goes to the selling shareholders, "
+                                 "not to the company. The shares on offer are ",
+                                 R(b.calc(_metric(w, "offer_pct_of_post_offer_shares"))),
+                                 " of the shares after the offer.", tone="flag"))
+    book = [(p, b.fact("order_book", p)) for p in periods]
+    book = [(p, r) for p, r in book if r]
+    if len(book) >= 2:
+        items: list[Any] = ["Order book: "]
+        for i, (p, r) in enumerate(book):
+            items += [R(r), f" ({p})", "; " if i < len(book) - 1 else "."]
+        points.append(b.para(*items))
+    standalone = sorted({f.period for f in b.all_fields if f.basis.value == "standalone" and f.period},
+                        key=period_order)
+    if standalone:
+        points.append(b.para(f"Figures for {', '.join(standalone)} are standalone; later periods are consolidated, "
+                             "so growth across that change is not calculated.", tone="flag"))
+    matched = [c for c, _, _ in checks.values() if c.ok]
+    mismatched = [c for c, _, _ in checks.values() if c.ok is False]
+    if checks:
+        n_checked = b.count("C-n-checked", "Printed figures recalculated", len(matched) + len(mismatched),
+                            "figures the documents print that code can recompute")
+        if mismatched:
+            points.append(b.para("Of ", R(n_checked), " figures the documents print, these do not match the "
+                                 "recalculation: " + ", ".join(c.name for c in mismatched) + ".", tone="flag"))
+        else:
+            points.append(b.para("All ", R(n_checked), " figures the documents print that code can recompute "
+                                 "(market capitalisation, offer size, P/E, price to face value) match.", tone="ok"))
+    stop = next((r for r in policy.rules if r["kind"] == "stop_loss"), None)
+    if stop and inputs.get("acquisition_price") is not None:
+        loss = Decimal(str(stop["params"]["loss_pct"]))
+        loss_ref = b.derived("C-stop-loss-pct", "Stop-loss threshold in the policy", loss, "percent", 0,
+                             f"policy {policy.version}, rule {stop['id']}", [])
+        trigger = b.derived("C-stop-loss-trigger", "Stop-loss trigger price",
+                            Decimal(str(inputs["acquisition_price"])) * (100 - loss) / 100, "INR", 2,
+                            "acquisition price × (100 − stop-loss threshold) ÷ 100",
+                            [inp["acquisition_price"], loss_ref])
+        points.append(b.para("After listing, a fall to ", R(trigger), " (", R(loss_ref),
+                             " below the acquisition price of ", R(inp["acquisition_price"]),
+                             ") triggers an exit review under the policy."))
+    for t in policy_result.tests:
+        if t.rule_id == (stop or {}).get("id"):
+            continue
+        if t.status in (ComplianceStatus.CONDITIONAL, ComplianceStatus.FAIL):
+            points.append(b.para(f"Policy, {RULE_NAMES.get(t.rule_id, t.rule_id).lower()}: "
+                                 f"{_no_digits(t.reason)}.", tone="flag"))
+    sections.append(Section(id="points", title="Points for the committee",
+                            blocks=[p for p in points if p is not None]))
+
+    # --- 3. The offer ----------------------------------------------------------------
+    def row(label: str, *cells: str | None) -> Row:
+        return Row(label=label, labels=b.labels(cells), cells=[Part(ref=c) if c else None for c in cells])
+
+    def check_row(name: str, label: str) -> Row:
+        c, recomputed, printed = checks.get(name, (None, None, None))
+        mark = None if c is None or c.ok is None else Part(text="✓ match" if c.ok else "✕ differs")
+        r = row(label, recomputed, printed)
+        return r.model_copy(update={"cells": [*r.cells, mark]})
+
+    offer_rows = [
+        row("Floor price (₹)", b.fact("price_band_lower"), None, None),
+        row("Cap price (₹)", b.fact("price_band_upper"), None, None),
+        row("Face value (₹)", b.fact("face_value"), None, None),
+        row("Minimum bid lot (shares)", b.fact("min_bid_lot"), None, None),
+        row("Employee discount (₹ per share)", b.fact("employee_discount"), None, None),
+        row("Shares offered for sale", b.fact("offer_for_sale_shares"), None, None),
+        row("Shares after the offer", b.fact("post_offer_shares"), None, None),
+        row("Shares offered, % of post-offer capital", offer_pct, None, None),
+        check_row("market cap at cap price", "Market cap at cap price (₹ mn)"),
+        check_row("market cap at floor price", "Market cap at floor price (₹ mn)"),
+        check_row("offer size at cap price", "Offer size at cap price (₹ mn)"),
+        check_row("P/E at cap price", "P/E at cap price (x)"),
+        check_row("cap price as multiple of face value", "Cap price ÷ face value (x)"),
+        row("Peer average P/E (x)", b.fact("peer_average_pe"), None, None),
+        row("Weighted average RoNW, last three years (%)", b.fact("weighted_average_ronw"), None, None),
+    ]
+    sections.append(Section(id="offer", title="The offer", blocks=[Table(
+        columns=["", "CapCheck", "Printed in the documents", "Check"],
+        rows=[r for r in offer_rows if any(r.cells)],
+        caption="Where the documents print a figure that code can recompute, both are shown.")]))
+
+    # --- 4. Financial performance ------------------------------------------------------
+    fin_rows = [
+        ("revenue_from_operations", "Revenue from operations (₹ mn)"), ("total_income", "Total income (₹ mn)"),
+        ("ebitda_reported", "EBITDA, as reported (₹ mn)"), ("pat", "Profit after tax (₹ mn)"),
+        ("eps_diluted", "EPS, diluted (₹)"), ("total_equity", "Net worth (₹ mn)"),
+        ("long_term_borrowings", "Long-term borrowings (₹ mn)"),
+        ("short_term_borrowings", "Short-term borrowings (₹ mn)"),
+        ("cash_and_bank_balances", "Cash and bank balances (₹ mn)"),
+    ]
+    rows = [row(label, *[b.fact(name, p) for p in periods]) for name, label in fin_rows]
+    calc_rows = [("ebitda_margin", "EBITDA margin (%)"), ("pat_margin", "PAT margin (%)"),
+                 ("ronw", "Return on net worth (%)"), ("debt_to_equity", "Debt to equity (x)")]
+    for metric, label in calc_rows:
+        rows.append(row(label, *[b.calc(_metric(w, metric, p)) for p in periods]))
+    for metric, label in (("revenue_growth", "Revenue growth (%)"), ("pat_growth", "PAT growth (%)")):
+        by_end = {(m.period or "").split("-", 1)[-1]: m for m in w.metrics if m.metric == metric}
+        rows.append(row(label, *[b.calc(by_end.get(p)) for p in periods]))
+    basis = sorted({f"{f.period}: {f.basis.value}" for f in b.all_fields
+                    if f.period and f.basis.value != "n/a" and f.field == "revenue_from_operations"},
+                   key=lambda s: period_order(s.split(":")[0]))
+    sections.append(Section(id="financials", title="Financial performance", blocks=[Table(
+        columns=["", *periods], rows=[r for r in rows if any(r.cells)],
+        caption="As printed in the RHP restated financial information. Basis: " + "; ".join(basis) + ".")]))
+
+    # --- 5. Policy ---------------------------------------------------------------------
+    pol_rows = []
+    for t in policy_result.tests:
+        pol_rows.append(Row(
+            label=RULE_NAMES.get(t.rule_id, t.rule_id), labels=b.labels([headroom.get(t.rule_id)]) or ["CALC"],
+            cells=[Part(text=t.threshold), Part(text=t.actual or "not available"),
+                   Part(text=STATUS_WORDS.get(t.status.value, t.status.value)),
+                   Part(ref=headroom[t.rule_id]) if headroom.get(t.rule_id) else None]))
+    used_inputs = [r for r in inp.values() if r]
+    policy_blocks: list[Any] = [Table(columns=["Rule", "Requirement", "This IPO", "Result", "Headroom (₹ cr)"],
+                                      rows=pol_rows,
+                                      caption=f"Policy {policy_version}. Conclusion: {policy_result.conclusion}.")]
+    if used_inputs:
+        policy_blocks.append(Table(columns=["Analyst input (not in the documents)", "Value"],
+                                   rows=[row(b.refs[r].label, r) for r in used_inputs],
+                                   caption=f"Entered by {inputs_by}, version {inputs_version}."))
+    sections.append(Section(id="policy", title="Investment policy check", blocks=policy_blocks))
+
+    # --- 6. Committee decision: left for people ------------------------------------------
+    sub, dec = approval.submission, approval.decision
+    prepared = ", ".join(sub.preparers) if sub else "not yet submitted"
+    checked = (f"{dec.checker_id}, {dec.created_at:%d %b %Y}" if dec and approval.state == "approved"
+               else "awaiting a checker")
+    sign = [("Prepared by (maker)", prepared), ("Checked by (checker)", checked), ("Committee decision", ""),
+            ("Amount approved (₹ crore)", ""), ("Conditions", ""), ("Committee members and date", "")]
+    sections.append(Section(id="decision", title="Committee decision", blocks=[Table(
+        columns=["", "To be completed by the investment committee"],
+        rows=[Row(label=label, labels=[], cells=[Part(text=value)]) for label, value in sign],
+        caption="CapCheck makes no recommendation and fills in none of the decision lines. "
+                "The committee decides; this note gives the evidence.")]))
+
+    # --- open items, sources, stats -----------------------------------------------------
+    open_items = []
+    if approval.state != "approved":
+        open_items.append(f"Approval: {approval.label}")
+    for f in b.all_fields:
+        if not usable(f):
+            state = "printed as [●]" if f.status.value == "missing" else (
+                "conflicting values in the document" if f.value is None else "awaiting review")
+            open_items.append(f"{field_name(f.field)}{', ' + f.period if f.period else ''}: {state}")
+    open_items += [f"Policy, {RULE_NAMES.get(t.rule_id, t.rule_id).lower()}: {t.reason}"
+                   for t in policy_result.tests if t.status is ComplianceStatus.MANUAL_REVIEW]
+    if policy_result.conclusion.startswith("blocked"):
+        open_items.append(f"Policy conclusion {policy_result.conclusion}")
+
+    used = _used_refs(sections, b.refs)
+    refs = {k: v for k, v in b.refs.items() if k in used}
+    stats = NoteStats(
+        facts=sum(1 for r in refs.values() if r.kind == "FACT"),
+        calcs=sum(1 for r in refs.values() if r.kind == "CALC"),
+        inputs=sum(1 for r in refs.values() if r.kind == "INPUT"),
+        pages_cited=len({(r.source.document_id, r.source.page) for r in refs.values() if r.source}))
+    return ICNote(
+        ipo_id=ipo_id, issuer=issuer, generated_at=generated_at, generated_by=generated_by,
+        approval_state=approval.state, approval_label=approval.label, snapshot_sha256=approval.current_sha256,
+        policy_version=policy_version, policy_conclusion=policy_result.conclusion,
+        max_allotment_crore=str(capacity.max_allotment_crore) if capacity.max_allotment_crore is not None else None,
+        binding_rule=capacity.binding_rule, sections=sections, refs=refs, stats=stats, open_items=open_items,
+        documents=[NoteDocument(id=d.id, file_name=d.file_name, doc_type=d.doc_type, sha256=d.sha256,
+                                page_count=d.page_count) for d in documents])
+
+
+def _field_for(metric: str) -> str:
+    return {"revenue_growth": "revenue_from_operations", "pat_growth": "pat"}[metric]
+
+
+def _no_digits(text: str) -> str:
+    """Policy reasons are fixed wording; keep any figure out of sentence text."""
+    return re.sub(r"\s*\(?[-−]?\d[\d,.]*%?\)?", "", text).strip()
+
+
+def _used_refs(sections: list[Section], refs: dict[str, NoteRef]) -> set[str]:
+    used: set[str] = set()
+    for s in sections:
+        for block in s.blocks:
+            parts = block.parts if isinstance(block, Para) else [c for r in block.rows for c in r.cells if c]
+            used |= {p.ref for p in parts if p.ref}
+    # inputs of calculations are opened from the calculation, so they count as used
+    frontier = list(used)
+    while frontier:
+        for i in refs[frontier.pop()].inputs:
+            if i.ref and i.ref not in used:
+                used.add(i.ref)
+                frontier.append(i.ref)
+    return used

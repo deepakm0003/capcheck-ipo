@@ -14,7 +14,7 @@ fields:
   # --- Restated consolidated profit and loss (INR million in the Tonbo RHP) -------------
   - id: revenue_from_operations
     kind: table
-    label: 'revenue from operations'
+    label: '(?:total )?revenue from operations'  # lenders print "Total revenue from operations"
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS, BASIS FOR OFFER PRICE]
@@ -63,28 +63,28 @@ fields:
 
   - id: profit_before_tax
     kind: table
-    label: 'restated profit ?(?:/ ?\(loss\) )?before tax'
+    label: '(?:restated )?(?:net )?profit ?(?:/ ?\(loss\) )?before tax(?: for the (?:year|period)(?: ?/ ?(?:year|period))?)?'
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
 
   - id: pat
     kind: table
-    label: 'restated profit ?(?:/ ?\(loss\) )?for the (?:year|period)(?: ?/ ?(?:year|period))?(?:, net of tax)?|pat'
+    label: '(?:restated )?profit ?(?:/ ?\(loss\) )?(?:after tax )?for the (?:year|period)(?: ?/ ?(?:year|period))?(?: after tax)?(?:, net of tax)?(?: \([a-z]\))?|pat'
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS, BASIS FOR OFFER PRICE]
 
   - id: eps_basic
     kind: table
-    label: 'basic(?: earnings per share| eps).*'
+    label: 'basic(?: and diluted)?(?: earnings per (?:equity )?share| eps).*'  # one row can state both
     unit: rupee
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
 
   - id: eps_diluted
     kind: table
-    label: 'diluted(?: earnings per share| eps).*'
+    label: '(?:basic and )?diluted(?: earnings per (?:equity )?share| eps).*'
     unit: rupee
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
@@ -165,7 +165,7 @@ fields:
   # --- Offer terms ----------------------------------------------------------------------
   - id: offer_for_sale_shares
     kind: text
-    pattern: 'Offer for Sale(?:\s*\(\d\))?\s+(?:of\s+)?(?:Not\s+applicable\s+)?(?:Up\s+to\s+)?(?P<value>\d[\d,]{4,})\s+Equity\s+Shares'
+    pattern: 'Offer for Sale(?:\s*\(\d\))?\s+(?:of\s+)?(?:Not\s+applicable\s+)?(?:Up\s+to\s+)?(?P<value>\[●\]|\d[\d,]{4,})\s+Equity\s+Shares'
     unit: count
     criticality: critical
     sections: [THE OFFER, CAPITAL STRUCTURE]
@@ -173,24 +173,29 @@ fields:
 
   - id: employee_reservation_shares
     kind: text
-    pattern: 'Employee Reservation Portion(?:\s*\(\d\))?\s+(?:of\s+)?up\s+to\s+(?P<value>\d[\d,]*)\s+Equity\s+Shares'
+    # [●] when the offer is sized in rupees: the count is fixed only with the price.
+    pattern: 'Employee Reservation Portion(?:\s*\(\d\))?\s+(?:of\s+)?(?:up\s+to\s+)?(?P<value>\[●\]|\d[\d,]*)\s+Equity\s+Shares'
     unit: count
     criticality: non_critical
     sections: [THE OFFER, CAPITAL STRUCTURE, OFFER STRUCTURE]
 
   - id: post_offer_shares
     kind: text
-    pattern: 'Equity Shares outstanding prior to and after the Offer.{0,120}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+    patterns:  # a pure offer for sale states one count for both; with a fresh issue the RHP prints [●]
+      - 'Equity Shares outstanding prior to and after the Offer.{0,120}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+      - 'Equity Shares outstanding after the Offer\*?\s+(?P<value>\[●\]|\d[\d,]{6,})\s+Equity\s+Shares'
     unit: count
     criticality: critical
     sections: [THE OFFER]
 
   - id: issued_capital_shares
     kind: text
-    pattern: 'ISSUED, SUBSCRIBED AND PAID-UP SHARE CAPITAL BEFORE THE OFFER.{0,60}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+    patterns:
+      - 'ISSUED, SUBSCRIBED AND PAID-UP SHARE CAPITAL \(?BEFORE THE OFFER\)?.{0,60}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+      - 'Equity Shares outstanding prior to the Offer.{0,80}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
     unit: count
     criticality: critical
-    sections: [CAPITAL STRUCTURE]
+    sections: [CAPITAL STRUCTURE, THE OFFER]
 
   - id: face_value
     kind: text
