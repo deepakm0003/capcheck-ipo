@@ -48,10 +48,14 @@ def review_field(latest: ExtractedField, *, user: str, action: str, expected_ver
     if action == "accept":
         if latest.value is None:
             raise ReviewError("there is no value to accept; correct it with the value the document states", 422)
+        if latest.created_by == user and latest.status is ValidationStatus.VERIFIED:
+            # A second press of Accept (or a held key) would add a version that records nothing new.
+            raise ReviewError(f"you already confirmed this value (version {latest.version})")
         page = f" on page {latest.source.page}" if latest.source else ""
+        earlier = tuple(c for c in latest.checks_passed if not c.startswith("confirmed by "))
         return latest.model_copy(update={
             "id": uuid4(), "created_at": utcnow(), "created_by": user, "status": ValidationStatus.VERIFIED,
-            "checks_passed": (*latest.checks_passed, f"confirmed by {user} against the document{page}"),
+            "checks_passed": (*earlier, f"confirmed by {user} against the document{page}"),
             "reason": reason or "confirmed against the document",
         })
     if action == "correct":

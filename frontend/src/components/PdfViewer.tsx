@@ -84,12 +84,16 @@ export function PdfViewer({ documentId, fileName, page, bbox, onPage }: Props) {
       setScale(s);
       task = p.render({ canvas: c, viewport, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined });
       task.promise.then(() => {
-        // Scroll only the page pane (not the window) so the highlighted value sits mid-view.
-        const pane = wrap.current;
-        if (live && pane && box.current) {
-          pane.scrollTo({ top: box.current.offsetTop - pane.clientHeight / 2,
-            left: box.current.offsetLeft - pane.clientWidth / 2, behavior: "smooth" });
-        }
+        // Scroll only the page pane (not the window) so the highlighted value sits mid-view. An instant jump
+        // after the next frame: a smooth scroll could be cut short by layout still settling, leaving the top
+        // of the page in view and the value off-screen.
+        requestAnimationFrame(() => {
+          const pane = wrap.current;
+          const b = box.current;
+          if (!live || !pane || !b) return;
+          pane.scrollTop = b.offsetTop + b.offsetHeight / 2 - pane.clientHeight / 2;
+          pane.scrollLeft = b.offsetLeft + b.offsetWidth / 2 - pane.clientWidth / 2;
+        });
       }, () => undefined);
     });
     return () => { live = false; task?.cancel(); };

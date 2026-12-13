@@ -40,6 +40,17 @@ def test_accept_and_correct_add_versions_and_never_edit():
         review_field(blank, user="maker.1", action="accept", expected_version=1, value=None, reason=None)
 
 
+def test_accepting_twice_adds_nothing():
+    first = review_field(amber(), user="maker.1", action="accept", expected_version=1, value=None, reason=None)
+    again = first.model_copy(update={"version": 2})
+    with pytest.raises(ReviewError, match="already confirmed"):
+        review_field(again, user="maker.1", action="accept", expected_version=2, value=None, reason=None)
+    # A different maker may confirm it too; the record keeps one "confirmed by" line, the latest.
+    second = review_field(again, user="maker.2", action="accept", expected_version=2, value=None, reason=None)
+    confirmations = [c for c in second.checks_passed if c.startswith("confirmed by")]
+    assert len(confirmations) == 1 and "maker.2" in confirmations[0]
+
+
 def test_submission_blocked_by_open_critical_fields_only():
     green = [f.model_copy(update={"ipo_id": IPO}) for f in tonbo_like()]
     with pytest.raises(ReviewError) as exc:
