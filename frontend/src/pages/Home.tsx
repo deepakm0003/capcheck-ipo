@@ -240,6 +240,7 @@ export function Home() {
 
   return (
     <main className="page home" ref={root}>
+      <div className="home-hero">
       <div className="home-head" data-reveal>
         <div className="stack" style={{ gap: 4 }}>
           <h1>{greeting()}, {me.name}</h1>
@@ -254,6 +255,7 @@ export function Home() {
       </div>
 
       <div data-reveal style={{ "--d": "60ms" } as React.CSSProperties}><NeedsYou data={data} me={me} /></div>
+      </div>
 
       <div className="tiles">
         {[

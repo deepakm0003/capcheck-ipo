@@ -26,8 +26,9 @@ export function IpoWorkspace() {
 
   return (
     <div className="workspace">
-      <div className="rowflex" style={{ padding: "16px 20px 6px" }}>
-        <h1 style={{ fontSize: 22 }}>{ipo.data?.issuer_name ?? "…"}</h1>
+      <div className="rowflex ws-head">
+        <span className="ws-mark" aria-hidden>{(ipo.data?.issuer_name ?? "?").slice(0, 1)}</span>
+        <h1>{ipo.data?.issuer_name ?? "…"}</h1>
         {chip && <span className={chip[0]} title={approval.data?.label}>{chip[1]}</span>}
       </div>
       <nav className="tabs">

@@ -8,15 +8,15 @@
 .signin-side .brand span { color: var(--ink); }
 .side-copy { margin-top: auto; display: grid; gap: 10px; max-width: 26em; position: relative; }
 .side-copy h2 { font-size: 30px; letter-spacing: -0.02em; }
-.side-copy p { color: #c9c3b6; }
-.side-foot { color: #9d98a6; font-size: 13px; position: relative; }
+.side-copy p { color: #aab3c7; }
+.side-foot { color: #7d879c; font-size: 13px; position: relative; }
 
 .handoff { display: flex; align-items: center; gap: 12px; position: relative; }
-.handoff .who { display: grid; justify-items: center; gap: 6px; font-size: 12px; color: #c9c3b6; }
+.handoff .who { display: grid; justify-items: center; gap: 6px; font-size: 12px; color: #aab3c7; }
 .avatar { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
   background: var(--hl); color: var(--ink); flex: none; }
 .avatar.dark { background: var(--faxbg); color: var(--fax); }
-.wire { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, #5b5866 0 6px, transparent 6px 12px);
+.wire { flex: 1; height: 2px; background: repeating-linear-gradient(90deg, #3a4560 0 6px, transparent 6px 12px);
   position: relative; margin-bottom: 22px; }
 .packet { position: absolute; top: -11px; left: 0; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
   background: var(--paper); color: var(--ink); animation: hand 3.2s cubic-bezier(0.6, 0, 0.3, 1) infinite; }

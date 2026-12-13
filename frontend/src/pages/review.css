@@ -9,7 +9,8 @@
   padding: 8px 14px; font: inherit; font-size: 14px; background: none; border: 0; border-bottom: 1px solid var(--rule);
   text-align: left; cursor: pointer; color: var(--ink); }
 .row:hover { background: var(--card); }
-.row.current { background: var(--card); box-shadow: inset 3px 0 0 var(--ink); }
+.row { transition: background 0.15s ease; }
+.row.current { background: #fffbe8; box-shadow: inset 3px 0 0 var(--hl2); }
 .row.open .row-name { font-weight: 600; }
 .row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-status { text-align: right; }
@@ -26,11 +27,13 @@
 .notice span { flex: 1; }
 .notice.ok { background: var(--faxbg); color: var(--fax); }
 .notice.bad { background: var(--capbg); color: var(--cap); }
-.viewer { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #efeae0; }
+.viewer { flex: 1; display: flex; flex-direction: column; min-height: 0; background: #eceef3; }
 .viewer-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--rule);
   background: var(--paper); }
 .viewer-bar .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer-page { flex: 1; overflow: auto; padding: 12px; }
-.viewer-page canvas { display: block; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
-.hl-box { position: absolute; background: rgba(255, 228, 92, 0.35); outline: 2px solid var(--ink); border-radius: 2px;
-  pointer-events: none; }
+.viewer-page canvas { display: block; background: #fff; border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--rule), 0 20px 50px -28px rgba(13, 19, 36, 0.45); }
+.hl-box { position: absolute; background: rgba(255, 216, 77, 0.38); outline: 2px solid #e0a400; border-radius: 2px;
+  pointer-events: none; box-shadow: 0 0 0 6px rgba(255, 216, 77, 0.18); animation: hl-in 0.5s ease both; }
+@keyframes hl-in { from { box-shadow: 0 0 0 26px rgba(255, 216, 77, 0); opacity: 0; } }
