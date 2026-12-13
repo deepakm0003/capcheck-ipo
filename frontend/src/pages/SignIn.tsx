@@ -1,50 +1,112 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { api, ApiError } from "../api";
 import type { Me } from "../types";
+import "./signin.css";
+
+const ROLE_TEXT: Record<string, [string, string]> = {
+  maker: ["Analyst (maker)", "Uploads the offer documents, reviews the values the checks could not settle, and submits the IPO for approval."],
+  checker: ["Checker", "Opens a submitted IPO, sees exactly what the maker reviewed, and approves it or returns it with a reason."],
+};
 
 export function SignIn() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const demo = useQuery({ queryKey: ["demo-accounts"], queryFn: () => api.get<Me[]>("/api/auth/demo") });
+  const hasDemo = (demo.data?.length ?? 0) > 0;
+  const [showForm, setShowForm] = useState(false);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    setBusy(true);
+  function done(me: Me) {
+    qc.setQueryData(["me"], me);
+    const next = params.get("next");
+    navigate(next && next.startsWith("/") && !next.startsWith("//") ? next : "/ipos", { replace: true });
+  }
+
+  async function run(key: string, call: () => Promise<Me>) {
+    setBusy(key);
     setError(null);
     try {
-      const me = await api.post<Me>("/api/auth/login", {
-        username: String(form.get("username") ?? ""), password: String(form.get("password") ?? ""),
-      });
-      qc.setQueryData(["me"], me);
-      const next = params.get("next");
-      navigate(next && next.startsWith("/") && !next.startsWith("//") ? next : "/ipos", { replace: true });
+      done(await call());
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Couldn't reach the server. Try again.");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    run("form", () => api.post<Me>("/api/auth/login", {
+      username: String(form.get("username") ?? ""), password: String(form.get("password") ?? ""),
+    }));
+  }
+
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 20 }}>
-      <form className="card stack" style={{ width: 360 }} onSubmit={submit}>
+    <div className="signin">
+      <aside className="signin-side">
         <Link to="/" className="brand">Cap<span>Check</span></Link>
-        <h2 style={{ fontSize: 22 }}>Sign in</h2>
-        <label>User name<input name="username" autoComplete="username" required autoFocus /></label>
-        <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="btn primary" disabled={busy} style={{ justifyContent: "center" }}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-        <p className="small muted">Makers prepare an IPO; checkers approve it. Five wrong passwords lock the
-          name for 15 minutes.</p>
-      </form>
+        <div className="side-copy">
+          <h2>Two people, one decision</h2>
+          <p>CapCheck records who prepared each IPO and who approved it. The person who prepared the work
+            cannot approve it, so every sign-in has a role.</p>
+        </div>
+        <div className="handoff" aria-hidden>
+          <div className="who"><span className="avatar">M</span><span>Maker prepares</span></div>
+          <div className="wire"><span className="packet">IPO</span></div>
+          <div className="who"><span className="avatar dark">C</span><span>Checker approves</span></div>
+        </div>
+        <p className="side-foot">Every sign-in and every action is written to a hash-chained audit log.</p>
+      </aside>
+
+      <main className="signin-main">
+        <div className="signin-box">
+          <h1>Sign in</h1>
+          {hasDemo && (
+            <>
+              <p className="muted">Demo accounts: open one with a click. Each is recorded in the audit log as a demo
+                sign-in.</p>
+              <div className="demo-accounts">
+                {demo.data!.map((a, k) => {
+                  const [title, text] = ROLE_TEXT[a.role] ?? [a.role, ""];
+                  return (
+                    <button key={a.name} className="account" disabled={busy !== null}
+                      style={{ animationDelay: `${k * 90}ms` }}
+                      onClick={() => run(a.name, () => api.post<Me>("/api/auth/demo", { username: a.name }))}>
+                      <span className={`avatar${a.role === "checker" ? " dark" : ""}`}>{a.role === "maker" ? "M" : "C"}</span>
+                      <span className="account-text">
+                        <strong>{title}</strong>
+                        <span className="small muted">{text}</span>
+                        <span className="small num">{a.name}</span>
+                      </span>
+                      <span className="go" aria-hidden>{busy === a.name ? "…" : "→"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button className="linkish small" onClick={() => setShowForm((s) => !s)} aria-expanded={showForm}>
+                {showForm ? "Hide" : "Sign in with a password instead"}
+              </button>
+            </>
+          )}
+          {(!hasDemo || showForm) && (
+            <form className="stack signin-form" onSubmit={submit}>
+              <label>User name<input name="username" autoComplete="username" required autoFocus={!hasDemo} /></label>
+              <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
+              <button className="btn primary" disabled={busy !== null} style={{ justifyContent: "center" }}>
+                {busy === "form" ? "Signing in…" : "Sign in"}
+              </button>
+              <p className="small muted">Five wrong passwords lock the name for 15 minutes.</p>
+            </form>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+        </div>
+      </main>
     </div>
   );
 }

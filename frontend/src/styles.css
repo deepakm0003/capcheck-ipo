@@ -96,3 +96,13 @@ table.data th { text-align: left; font-size: 12px; color: var(--ink2); font-weig
   border-bottom: 2px solid var(--ink); }
 table.data td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 table.data td.r, table.data th.r { text-align: right; }
+
+/* scroll reveal: motion.tsx adds .in when the element comes into view */
+[data-reveal] { opacity: 0; transform: translateY(18px);
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--d, 0ms); }
+[data-reveal].in { opacity: 1; transform: none; }
+.lift[data-reveal].in:hover { transform: translateY(-3px); transition-delay: 0ms; }
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] { opacity: 1; transform: none; transition: none; }
+}

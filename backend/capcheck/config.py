@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     session_ttl_minutes: int = 480
     cookie_secure: bool = True  # False only for plain-http local runs
     users_file: str = "data/users.json"  # outside the repository; see python -m capcheck.auth
+    # Comma-separated maker and checker accounts that can be opened with one click on the sign-in
+    # page, for a demonstration. Empty (the default) turns this off; admin accounts never qualify.
+    demo_users: str = ""
     audit_signing_key_path: str | None = None
 
     max_upload_mb: int = 60

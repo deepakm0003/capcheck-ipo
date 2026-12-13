@@ -24,6 +24,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from capcheck import __version__
+from capcheck.api.dashboard import router as dashboard_router
 from capcheck.api.deps import (
     CSRF_HEADER,
     CSRF_VALUE,
@@ -85,6 +86,7 @@ app = FastAPI(
 login_throttle = LoginThrottle()
 app.include_router(review_router)
 app.include_router(learning_router)
+app.include_router(dashboard_router)
 
 
 SECURITY_HEADERS = {
@@ -178,6 +180,42 @@ def logout(response: Response, user: UserDep, audit: AuditDep) -> Response:
     out.delete_cookie(SESSION_COOKIE, path="/", secure=get_settings().cookie_secure, httponly=True,
                       samesite="strict")
     return out
+
+
+def _demo_users(users: Any) -> list[MeOut]:
+    names = [n.strip().lower() for n in get_settings().demo_users.split(",") if n.strip()]
+    found = [users.get(n) for n in names]
+    return [MeOut(name=u.name, role=u.role.value) for u in found
+            if u is not None and u.role.value in ("maker", "checker")]
+
+
+@app.get("/api/auth/demo", response_model=list[MeOut])
+def demo_accounts(users: UsersDep) -> list[MeOut]:
+    """Accounts the sign-in page may open with one click. Empty unless CAPCHECK_DEMO_USERS is set."""
+    return _demo_users(users)
+
+
+class DemoLoginIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=100)
+
+
+@app.post("/api/auth/demo", response_model=MeOut)
+def demo_login(body: DemoLoginIn, response: Response, users: UsersDep, audit: AuditDep) -> MeOut:
+    """Sign in as a listed demonstration account without a password. Recorded like any sign-in,
+    marked as a demo sign-in, so the audit trail shows it."""
+    name = body.username.strip().lower()
+    match = next((u for u in _demo_users(users) if u.name == name), None)
+    if match is None:
+        raise HTTPException(status_code=403, detail="one-click sign-in is not available for this account")
+    s = get_settings()
+    user = users.get(name)
+    response.set_cookie(SESSION_COOKIE, issue_token(user, secret(), s.session_ttl_minutes * 60),
+                        max_age=s.session_ttl_minutes * 60, httponly=True, secure=s.cookie_secure,
+                        samesite="strict", path="/")
+    audit.record(actor=user.name, role=user.role.value, action="login", entity="user", entity_id=user.name,
+                 reason="demo sign-in (no password)")
+    return match
 
 
 @app.get("/api/auth/me", response_model=MeOut)

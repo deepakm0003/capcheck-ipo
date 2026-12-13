@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { RequireUser } from "./auth";
-import { IpoList } from "./pages/IpoList";
+import { Home } from "./pages/Home";
 import { IpoWorkspace } from "./pages/IpoWorkspace";
 import { Landing } from "./pages/Landing";
 import { Learning } from "./pages/Learning";
@@ -31,7 +31,7 @@ createRoot(document.getElementById("root")!).render(
           <Route path="/" element={<Landing />} />
           <Route path="/signin" element={<SignIn />} />
           <Route element={<RequireUser />}>
-            <Route path="/ipos" element={<IpoList />} />
+            <Route path="/ipos" element={<Home />} />
             <Route path="/ipos/:ipoId/*" element={<IpoWorkspace />} />
             <Route path="/learning" element={<Learning />} />
           </Route>

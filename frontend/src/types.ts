@@ -108,3 +108,22 @@ export interface LearnedRule {
     printed: string; quote: string };
 }
 export interface RulesOut { version: number; rules: LearnedRule[] }
+
+export interface DashIpo {
+  id: string; issuer_name: string; board: string; created_by: string; created_at: string;
+  documents: { file_name: string; doc_type: string; page_count: number }[];
+  counts: Record<"GREEN" | "AMBER" | "RED", number>;
+  reviewed: number; open_items: number;
+  approval_state: "draft" | "submitted" | "approved" | "returned" | "stale"; approval_label: string;
+  last_activity: string | null;
+}
+export interface DashActivity {
+  ts: string; actor: string; role: string; action: string;
+  ipo_id: string | null; issuer_name: string | null; detail: string | null;
+}
+export interface Dashboard {
+  totals: { ipos: number; documents: number; pages: number; values: number; green: number; amber: number;
+    red: number; reviewed: number; open_items: number; awaiting_checker: number; approved: number };
+  ipos: DashIpo[]; activity: DashActivity[];
+  audit_ok: boolean; audit_checked: number; rules_approved: number; rules_proposed: number;
+}
