@@ -10,7 +10,7 @@ import pytest
 from tests.helpers import new_ipo, sign_in, upload
 from tests.test_excel import compile_book
 from tests.test_upload_checks import make_pdf
-from tests.test_working import tonbo_like
+from tests.test_working import fld, tonbo_like
 
 RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
 AD_PATH = os.environ.get("CAPCHECK_TONBO_AD", "../../data_pack/public/Tonbo_Price_Band_Ad.pdf")
@@ -100,6 +100,35 @@ def test_working_and_policy_use_verified_fields(env):
     assert typed.status_code == 422
     assert client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json={"recommend": "subscribe"}).status_code == 422
     assert client.post(f"/api/ipos/{uuid4()}/policy/evaluate", json={}).status_code == 404
+
+
+def test_application_drives_allotment_scenarios_and_limits(env):
+    client, repo, _, _ = env
+    ipo_id = new_ipo(client)
+    extra = [fld("qib_portion_pct", "50", unit="percent"), fld("anchor_portion_pct_of_qib", "60", unit="percent"),
+             fld("min_bid_lot", "21", unit="count")]
+    repo.add_fields([f.model_copy(update={"ipo_id": UUID(ipo_id)}) for f in tonbo_like(*extra)], reason="test seed")
+    body = {"application_crore": "500", "oversubscription_times": ["25", "50"], "bank_existing_shares": "0",
+            "group_existing_exposure_crore": "0",
+            "limits_book": {"net_worth_crore": "1000", "lines": [
+                {"id": "single_scrip", "name": "Single scrip", "kind": "internal", "basis": "net_worth",
+                 "pct": "10", "current_exposure_crore": "0"}]}}
+    data = client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json=body).json()
+    plan = data["allotment"]
+    assert Decimal(plan["full_book_crore"]).quantize(Decimal("0.01")) == Decimal("595.84")
+    assert [Decimal(s["times"]) for s in plan["scenarios"]] == [25, 50] and plan["within_full_book"]
+    # No allotment typed: the policy limits are tested on the lowest-multiple scenario.
+    assert data["allotment_source"] == "lowest oversubscription scenario"
+    assert Decimal(data["facts"]["proposed_allotment_crore"]) == Decimal(plan["scenarios"][0]["value_crore"])
+    statuses = {t["rule_id"]: t["status"] for t in data["tests"]}
+    assert statuses["bank_holding_lt_1pct"] == "pass" and statuses["group_industry_cap"] == "pass"
+    assert data["limits"][0]["status"] == "fail"  # 500 cr is above 10% of a 1,000 cr net worth
+
+    typed = client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json={**body, "proposed_allotment_crore": "60"}).json()
+    assert typed["allotment_source"] == "typed"
+    assert {t["rule_id"]: t["status"] for t in typed["tests"]}["group_industry_cap"] == "fail"  # above 50 cr
+    bad = {**body, "oversubscription_times": ["1"]}
+    assert client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json=bad).status_code == 422
 
 
 def test_export_working_xlsx(env):

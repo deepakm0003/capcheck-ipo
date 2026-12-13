@@ -34,6 +34,10 @@ FIELD_NAMES: dict[str, str] = {
     "price_band_lower": "Floor price",
     "price_band_upper": "Cap price",
     "min_bid_lot": "Minimum bid lot",
+    "qib_portion_pct": "QIB portion, % of the net offer",
+    "anchor_portion_pct_of_qib": "Anchor portion, % of the QIB portion",
+    "nii_portion_pct": "Non-institutional portion, % of the net offer",
+    "retail_portion_pct": "Retail portion, % of the net offer",
     "employee_discount": "Employee discount",
     "offer_size_at_cap_million": "Offer size at the cap price",
     "offer_size_at_floor_million": "Offer size at the floor price",
@@ -53,6 +57,11 @@ METRICS: dict[str, tuple[str, str]] = {
     "offer_pct_of_post_offer_shares": ("Shares offered as a share of post-offer capital",
                                        "shares offered ÷ shares after the offer × 100"),
     "pe": ("P/E", "price ÷ diluted EPS"),
+    "net_offer_shares": ("Net offer (shares)", "shares offered − employee reservation shares"),
+    "qib_portion_shares": ("QIB portion (shares)", "net offer × QIB portion % ÷ 100"),
+    "anchor_portion_shares": ("Anchor portion, most allowed (shares)", "QIB portion × anchor portion % ÷ 100"),
+    "full_book_shares": ("Full book (shares)", "net offer − anchor portion"),
+    "full_book": ("Full book", "full book shares × price ÷ 1,00,00,000"),
     "pat_margin": ("PAT margin", "profit after tax ÷ revenue from operations × 100"),
     "ebitda_margin": ("EBITDA margin", "EBITDA ÷ revenue from operations × 100"),
     "ronw": ("Return on net worth", "profit after tax ÷ total equity × 100"),
@@ -87,6 +96,7 @@ INPUT_NAMES: dict[str, tuple[str, str]] = {  # key -> (name, unit)
     "group_existing_exposure_crore": ("Existing group / industry exposure", "INR crore"),
     "acquisition_price": ("Acquisition price", "INR"),
     "current_price": ("Current market price", "INR"),
+    "application_crore": ("Application amount", "INR crore"),
 }
 
 

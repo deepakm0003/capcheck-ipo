@@ -87,12 +87,46 @@ export interface PolicyResult {
   tests: ComplianceTest[]; gaps: string[];
   max_allotment_crore: string | null; capacity_rule: string | null; capacity_reason: string;
   facts: Record<string, unknown>;
+  allotment: AllotmentPlan | null; allotment_source: string | null; limits: LimitResult[];
+}
+
+export interface Scenario {
+  times: string; expected_allotment_crore: string | null; shares: string | null; lots: string | null;
+  value_crore: string | null; face_value_lakh: string | null; pct_of_post_issue: string | null;
+  holding_pct: string | null; holding_ok: boolean | null;
+}
+
+export interface AllotmentPlan {
+  application_crore: string | null; full_book_crore: string | null; within_full_book: boolean | null;
+  application_shares: string | null; application_pct_of_post_issue: string | null;
+  holding_limit_pct: string | null; holding_limit_shares: string | null;
+  stop_loss_pct: string | null; stop_loss_per_share: string | null; stop_loss_trigger_price: string | null;
+  scenarios: Scenario[]; largest_expected_allotment_crore: string | null; gaps: string[];
+}
+
+export interface LimitLine {
+  id: string; name: string; kind: "regulatory" | "internal";
+  basis: "net_worth" | "capital_and_reserves" | "capital_funds"; pct: string;
+  current_exposure_crore?: string | null; applies_to?: "all" | "mainboard" | "sme"; clause?: string | null;
+}
+
+export interface LimitsBook {
+  as_of?: string | null; source?: string | null; net_worth_crore?: string | null;
+  capital_and_reserves_crore?: string | null; capital_funds_crore?: string | null; lines: LimitLine[];
+}
+
+export interface LimitResult {
+  id: string; name: string; kind: string; basis: string; pct: string; base_crore: string | null;
+  limit_crore: string | null; current_exposure_crore: string | null; available_crore: string | null;
+  application_crore: string | null; after_application_crore: string | null;
+  status: "pass" | "fail" | "manual_review" | "not_applicable"; reason: string; clause: string | null;
 }
 
 export interface AnalystInputs {
   rating?: string | null; rating_outlook?: string | null; free_float_pct?: string | null;
   bank_existing_shares?: string | null; proposed_allotment_crore?: string | null;
   group_existing_exposure_crore?: string | null; acquisition_price?: string | null; current_price?: string | null;
+  application_crore?: string | null; oversubscription_times?: string[] | null; limits_book?: LimitsBook | null;
 }
 
 export interface InputsOut {

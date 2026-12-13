@@ -56,7 +56,7 @@ def test_answer_keys_load_and_are_internally_consistent():
     a misread figure shows up here."""
     rhp = load_key(KEYS / "tonbo_rhp.yaml")
     ad = load_key(KEYS / "tonbo_price_band_ad.yaml")
-    assert len(rhp.values) == 90 and len(ad.values) == 14
+    assert len(rhp.values) == 94 and len(ad.values) == 14
     v = {(x.field, x.period): x.value for x in rhp.values}
     for p in ("Jun-2026", "FY26", "FY25", "FY24"):
         assert v[("total_income", p)] == v[("revenue_from_operations", p)] + v[("other_income", p)]
@@ -86,5 +86,5 @@ def test_tonbo_scores(tmp_path):
                  "--doc", f"{AD_PATH}:price_band_ad:{KEYS / 'tonbo_price_band_ad.yaml'}", "--out", str(out)])
     assert code == 0  # no silent errors
     text = out.read_text("utf-8")
-    assert "| Tonbo_RHP.pdf | development | 90 | 0 | 100.0% |" in text
+    assert "| Tonbo_RHP.pdf | development | 94 | 0 | 100.0% |" in text
     assert "| Tonbo_Price_Band_Ad.pdf | development | 14 | 0 | 100.0% |" in text

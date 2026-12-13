@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ExtractedField
+from capcheck.engine.allotment import AllotmentPlan, LimitResult
 from capcheck.engine.working import StatedCheck, Working, usable
 from capcheck.note.model import (
     ICNote,
@@ -35,7 +36,7 @@ from capcheck.policy.engine import Capacity, Policy, PolicyResult
 _UNIT_TEXT = {
     "INR": ("₹", ""), "INR thousand": ("₹", " thousand"), "INR lakh": ("₹", " lakh"),
     "INR million": ("₹", " million"), "INR crore": ("₹", " crore"), "INR billion": ("₹", " billion"),
-    "percent": ("", "%"), "x": ("", "x"), "count": ("", " shares"),
+    "percent": ("", "%"), "x": ("", "x"), "count": ("", " shares"), "shares": ("", " shares"),
 }
 _MONTH_PERIOD = re.compile(r"^[A-Z][a-z]{2}-\d{4}$")
 
@@ -79,6 +80,7 @@ class _Builder:
         self.fields = {(f.field, f.period): f for f in self.all_fields}
         self.by_id = {f.id: f for f in self.all_fields}
         self.refs: dict[str, NoteRef] = {}
+        self.metrics: dict[str, CalculatedMetric] = {}  # period-free metrics, so chained calculations link up
 
     # --- references -----------------------------------------------------------------
 
@@ -109,6 +111,12 @@ class _Builder:
             return rid
         name, formula = METRICS.get(m.metric, (m.metric.replace("_", " ").capitalize(), m.formula))
         inputs = []
+        for name in m.inputs:  # an input that is itself a calculation links to it
+            upstream = self.metrics.get(name)
+            if upstream is not None and upstream.metric != m.metric and upstream.result is not None:
+                ref = self.calc(upstream, places=0 if upstream.unit == "shares" else 2)
+                if ref:
+                    inputs.append(RefInput(name=self.refs[ref].label, text=self.refs[ref].text, ref=ref))
         for fid in m.input_record_ids:
             f = self.by_id.get(fid)
             if f is not None and usable(f):
@@ -131,6 +139,16 @@ class _Builder:
             id=rid, kind="CALC", label=label, display=display, text=with_unit(display, unit), unit=unit,
             formula=formula,
             inputs=[RefInput(name=self.refs[i].label, text=self.refs[i].text, ref=i) for i in inputs if i])
+        return rid
+
+    def book_input(self, rid: str, label: str, value: Decimal | None, unit: str, entered_by: str | None,
+                   version: int, note: str) -> str | None:
+        """A figure from the bank's own records (limits book), entered by the analyst."""
+        if value is None:
+            return None
+        display = indian(value, _places(value))
+        self.refs[rid] = NoteRef(id=rid, kind="INPUT", label=label, display=display, text=with_unit(display, unit),
+                                 unit=unit, entered_by=entered_by, version=version, formula=note)
         return rid
 
     def count(self, rid: str, label: str, n: int, formula: str) -> str:
@@ -193,9 +211,11 @@ _CHECK_INPUTS = {  # printed figure -> the fields code recomputes it from
 def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], working: Working,
                policy_result: PolicyResult, policy: Policy, capacity: Capacity,
                inputs: dict[str, Any], inputs_by: str | None, inputs_version: int,
-               documents: Iterable[Any], approval: Any, generated_by: str, generated_at: datetime) -> ICNote:
+               documents: Iterable[Any], approval: Any, generated_by: str, generated_at: datetime,
+               allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = ()) -> ICNote:
     b = _Builder(fields)
     w = working
+    b.metrics = {m.metric: m for m in w.metrics if m.period is None}
     policy_version = policy.version
     annual = w.annual_periods
     latest = annual[-1] if annual else None
@@ -404,7 +424,15 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         columns=["", *periods], rows=[r for r in rows if any(r.cells)],
         caption="As printed in the RHP restated financial information. Basis: " + "; ".join(basis) + ".")]))
 
-    # --- 5. Policy ---------------------------------------------------------------------
+    # --- 5. Proposal: application and expected allotment ------------------------------
+    proposal = _proposal(b, w, allotment, inp, policy)
+    if proposal:
+        sections.append(Section(id="proposal", title="Proposal and expected allotment", blocks=proposal))
+    limit_blocks = _limits(b, limits, inp, inputs, inputs_by, inputs_version)
+    if limit_blocks:
+        sections.append(Section(id="limits", title="Exposure limits", blocks=limit_blocks))
+
+    # --- 6. Policy ---------------------------------------------------------------------
     pol_rows = []
     for t in policy_result.tests:
         pol_rows.append(Row(
@@ -422,7 +450,7 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
                                    caption=f"Entered by {inputs_by}, version {inputs_version}."))
     sections.append(Section(id="policy", title="Investment policy check", blocks=policy_blocks))
 
-    # --- 6. Committee decision: left for people ------------------------------------------
+    # --- 7. Committee decision: left for people ------------------------------------------
     sub, dec = approval.submission, approval.decision
     prepared = ", ".join(sub.preparers) if sub else "not yet submitted"
     checked = (f"{dec.checker_id}, {dec.created_at:%d %b %Y}" if dec and approval.state == "approved"
@@ -464,6 +492,113 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         binding_rule=capacity.binding_rule, sections=sections, refs=refs, stats=stats, open_items=open_items,
         documents=[NoteDocument(id=d.id, file_name=d.file_name, doc_type=d.doc_type, sha256=d.sha256,
                                 page_count=d.page_count) for d in documents])
+
+
+def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str, str | None],
+              policy: Policy) -> list[Any]:
+    R = lambda rid: (rid,)  # noqa: E731
+    blocks: list[Any] = []
+
+    def row(label: str, *cells: str | None) -> Row:
+        return Row(label=label, labels=b.labels(cells), cells=[Part(ref=c) if c else None for c in cells])
+
+    names = {"net_offer_shares": "Net offer (shares)", "qib_portion_shares": "QIB portion (shares)",
+             "anchor_portion_shares": "Anchor portion, most allowed (shares)",
+             "full_book_shares": "Full book (shares)", "full_book": "Full book (₹ crore)"}
+    calc = {k: b.calc(_metric(w, k), places=0 if k != "full_book" else 2, label=v) for k, v in names.items()}
+    rows = [
+        row("Shares offered", b.fact("offer_for_sale_shares")),
+        row("Employee reservation (shares)", b.fact("employee_reservation_shares")),
+        row(names["net_offer_shares"], calc["net_offer_shares"]),
+        row("QIB portion (% of the net offer)", b.fact("qib_portion_pct")),
+        row(names["qib_portion_shares"], calc["qib_portion_shares"]),
+        row("Anchor portion (% of the QIB portion, most allowed)", b.fact("anchor_portion_pct_of_qib")),
+        row(names["anchor_portion_shares"], calc["anchor_portion_shares"]),
+        row(names["full_book_shares"], calc["full_book_shares"]),
+        row(names["full_book"], calc["full_book"]),
+    ]
+    rows = [r for r in rows if any(r.cells)]
+    if rows:
+        blocks.append(Table(columns=["Offer structure", "Value"], rows=rows,
+                            caption="Full book = offer less the employee reservation and the anchor portion: the "
+                                    "largest application the book takes outside the anchor round."))
+    if plan is None or plan.application_crore is None:
+        if rows:
+            blocks.append(Para(labels=[], tone="flag", parts=[Part(text=(
+                "No application amount entered yet, so expected allotments are not worked out."))]))
+        return blocks
+    app = inp.get("application_crore")
+    if plan.within_full_book is not None and calc["full_book"]:
+        blocks.append(b.para("The application of ", R(app), " is ", "within" if plan.within_full_book else "above",
+                             " the full book of ", R(calc["full_book"]), ".",
+                             tone="ok" if plan.within_full_book else "flag"))
+    price, lot, fv, post = (b.fact("price_band_upper"), b.fact("min_bid_lot"), b.fact("face_value"),
+                            b.fact("post_offer_shares"))
+    s_rows = []
+    for s in plan.scenarios:
+        t = f"{s.times.normalize():f}"
+        allot = b.derived(f"C-allot-{t}", f"Expected allotment at {t}x", s.expected_allotment_crore, "INR crore",
+                          2, f"application ÷ {t}", [app])
+        shares = b.derived(f"C-allot-shares-{t}", f"Shares allotted at {t}x (whole lots)", s.shares, "count", 0,
+                           "expected allotment × 1 crore ÷ price, rounded down to whole lots × lot",
+                           [allot, price, lot])
+        fvl = b.derived(f"C-allot-fv-{t}", f"Face value of shares allotted at {t}x", s.face_value_lakh,
+                        "INR lakh", 2, "shares × face value ÷ 1 lakh", [shares, fv])
+        pct = b.derived(f"C-allot-pct-{t}", f"Shares allotted at {t}x, % of post-issue shares", s.pct_of_post_issue,
+                        "percent", 4, "shares ÷ post-issue shares × 100", [shares, post])
+        ok = None if s.holding_ok is None else Part(text="✓ below" if s.holding_ok else "✕ above")
+        r = row(f"{t} times", allot, shares, fvl, pct)
+        s_rows.append(r.model_copy(update={"cells": [*r.cells, ok]}))
+    if s_rows:
+        limit_pct = f"{plan.holding_limit_pct.normalize():f}%" if plan.holding_limit_pct is not None else "limit"
+        blocks.append(Table(
+            columns=["QIB book subscribed", "Expected allotment (₹ cr)", "Shares (whole lots)",
+                     "Face value (₹ lakh)", "% of post-issue shares", f"Holding vs {limit_pct}"],
+            rows=s_rows,
+            caption="Subscription multiples are scenarios chosen by the analyst, not forecasts. The policy checks "
+                    "use the largest expected allotment (the lowest multiple) unless an allotment is entered."))
+    if plan.stop_loss_per_share is not None and plan.stop_loss_pct is not None:
+        loss = b.derived("C-sl-pct", "Stop-loss threshold in the policy", plan.stop_loss_pct, "percent", 0,
+                         f"policy {policy.version}", [])
+        per = b.derived("C-sl-share", "Stop-loss per share at the cap price", plan.stop_loss_per_share, "INR", 2,
+                        "cap price × stop-loss threshold ÷ 100", [price, loss])
+        trig = b.derived("C-sl-trigger", "Stop-loss trigger at the cap price", plan.stop_loss_trigger_price, "INR",
+                         2, "cap price − stop-loss per share", [price, per])
+        blocks.append(b.para("Stop-loss: ", R(per), " per share (", R(loss), " of the cap price), so an exit "
+                             "review is triggered below ", R(trig), " if the shares are bought at the cap price."))
+    return blocks
+
+
+def _limits(b: _Builder, limits: Sequence[LimitResult], inp: dict[str, str | None], inputs: dict[str, Any],
+            by: str | None, version: int) -> list[Any]:
+    if not limits:
+        return []
+    book = inputs.get("limits_book") or {}
+    as_of = book.get("as_of") or "date not stated"
+    short = {"paid-up capital and reserves": "capital & reserves", "capital funds (Tier I + Tier II)": "capital funds"}
+    rows = []
+    for x in limits:
+        basis = short.get(x.basis, x.basis)
+        base = b.book_input(f"I-base-{x.id}", f"{x.basis[:1].upper()}{x.basis[1:]}", x.base_crore, "INR crore", by,
+                            version, f"limits book as of {as_of}")
+        limit = b.derived(f"C-limit-{x.id}", f"{x.name}: limit", x.limit_crore, "INR crore", 2,
+                          f"{x.basis} × {x.pct.normalize():f}%", [base])
+        cur = b.book_input(f"I-cur-{x.id}", f"{x.name}: current exposure", x.current_exposure_crore, "INR crore",
+                           by, version, f"limits book as of {as_of}")
+        avail = b.derived(f"C-avail-{x.id}", f"{x.name}: available", x.available_crore, "INR crore", 2,
+                          "limit − current exposure", [limit, cur])
+        after = None if x.status == "not_applicable" else b.derived(
+            f"C-after-{x.id}", f"{x.name}: room after this application", x.after_application_crore, "INR crore", 2,
+            "available − application", [avail, inp.get("application_crore")])
+        cells = [Part(text=f"{x.pct.normalize():f}% of {basis}"), *(Part(ref=c) if c else None
+                                                                      for c in (limit, cur, avail, after)),
+                 Part(text=STATUS_WORDS.get(x.status, x.status.replace("_", " ")))]
+        rows.append(Row(label=f"{x.name} ({x.kind})", labels=b.labels([limit, cur, avail, after]) or ["INPUT"],
+                        cells=cells))
+    return [Table(columns=["Limit", "Basis", "Limit (₹ cr)", "Current (₹ cr)", "Available (₹ cr)",
+                           "Room after (₹ cr)", "Result"], rows=rows,
+                  caption=f"From the bank's limits book as of {as_of}, entered by {by}, version {version}. "
+                          "Room after = limit − current exposure − this application; not a bid suggestion.")]
 
 
 def _field_for(metric: str) -> str:

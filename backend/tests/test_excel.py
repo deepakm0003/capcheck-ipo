@@ -46,7 +46,8 @@ def find_row(ws, label: str) -> int:
 def test_every_formula_evaluates_and_agrees_with_the_engine(tmp_path):
     data, _ = workbook(tonbo_like(), free_float_pct=Decimal("21.25"))
     wb, xl = compile_book(data, tmp_path)
-    assert wb.sheetnames == ["Cover", "Working", "Reconciliation", "Policy", "Exceptions", "Conflicts", "Sources"]
+    assert wb.sheetnames == ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Exceptions", "Conflicts",
+                            "Sources"]
     formulas = [f"{ws.title}!{c.coordinate}" for ws in wb.worksheets for row in ws.iter_rows() for c in row
                 if isinstance(c.value, str) and c.value.startswith("=")]
     assert len(formulas) > 80
@@ -125,3 +126,49 @@ def test_workbook_is_readable_without_recalculation():
     wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True)  # cached values only
     working = wb["Working"]
     assert working.cell(find_row(working, "Market capitalisation at price used"), 2).value == pytest.approx(4009.747)
+
+
+def test_allotment_sheet_formulas_agree_with_the_engine(tmp_path):
+    from capcheck.engine.allotment import LimitsBook, evaluate_limits, plan_allotment
+
+    fields = tonbo_like(fld("qib_portion_pct", "50", unit="percent"),
+                        fld("anchor_portion_pct_of_qib", "60", unit="percent"), fld("min_bid_lot", "21", unit="count"))
+    ipo = IPORecord(issuer_name="Tonbo Imaging India Limited", board="mainboard", created_by="analyst", id=IPO)
+    w = build_working(IPO, fields)
+    policy = load_policy()
+    times = [Decimal(25), Decimal(50), Decimal(3)]
+    plan = plan_allotment(IPO, w, policy.rules, application_crore=Decimal("500"), times=times,
+                          existing_shares=Decimal("1000"))
+    book = LimitsBook(net_worth_crore=Decimal("1000"), capital_and_reserves_crore=Decimal("5000"), lines=[
+        {"id": "dcme", "name": "Direct", "kind": "regulatory", "basis": "capital_and_reserves", "pct": "20",
+         "current_exposure_crore": "100"},
+        {"id": "scrip", "name": "Single scrip", "kind": "internal", "basis": "net_worth", "pct": "10",
+         "current_exposure_crore": "0"}])
+    limits = evaluate_limits(book, Decimal("500"), "mainboard")
+    facts = replace(w.facts, bank_existing_shares=Decimal("1000"))
+    data = build_ipo_working_xlsx(ipo=ipo, documents=[], fields=fields, working=w, policy=policy,
+                                  result=evaluate(IPO, facts, policy), facts=facts, generated_by="maker.1",
+                                  generated_at=datetime(2026, 12, 14, tzinfo=UTC), allotment=plan, limits=limits,
+                                  limits_book=book, oversubscription_times=times)
+    wb, xl = compile_book(data, tmp_path)
+    ws = wb["Allotment"]
+    formulas = [f"Allotment!{c.coordinate}" for row in ws.iter_rows() for c in row
+                if isinstance(c.value, str) and c.value.startswith("=")]
+    assert not [(a, v) for a in formulas if isinstance(v := xl.evaluate(a), str) and v.startswith("#")]
+    assert round(xl.evaluate("Allotment!B6"), 6) == 595.842254  # full book via the Working sheet
+    assert xl.evaluate("Allotment!B7") == "yes"
+    first = find_row(ws, "Times subscribed") + 1
+    for i, s_ in enumerate(plan.scenarios):
+        r = first + i
+        assert xl.evaluate(f"Allotment!D{r}") == float(s_.shares)
+        assert xl.evaluate(f"Allotment!K{r}") == "yes"
+        assert xl.evaluate(f"Allotment!I{r}") == ("yes" if s_.holding_ok else "NO")
+    assert xl.evaluate(f"Allotment!I{first + 2}") == "NO"  # 3x: a 166 cr allotment is above 1% of the company
+    head = find_row(ws, "Limit")
+    live = [xl.evaluate(f"Allotment!K{head + 1 + i}") for i in range(len(limits))]
+    assert live == [r.status for r in limits] == ["pass", "fail"]
+    # The full book row is reconciled to the engine like every other Working metric.
+    rec = wb["Reconciliation"]
+    names = [rec.cell(r, 1).value for r in range(6, rec.max_row + 1)]
+    assert {"net_offer_shares", "anchor_portion_shares", "full_book"} <= set(names)
+    assert set(xl.evaluate(f"Reconciliation!G{r}") for r in range(6, rec.max_row + 1)) == {"yes"}

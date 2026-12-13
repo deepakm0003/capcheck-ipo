@@ -76,6 +76,9 @@
 .note-table table.data tbody tr:nth-child(even) td { background: #fafbfd; }
 .note-table table.data td:first-child { font-weight: 550; }
 .caption { margin: 0; padding: 8px 10px; border-top: 1px solid var(--rule); background: var(--tint); }
+.note-table.wide table.data td, .note-table.wide table.data th { padding: 6px 7px; font-size: 12px; }
+.note-table.wide table.data th { white-space: normal; line-height: 1.25; }
+.note-table.wide table.data td:first-child { min-width: 120px; }
 .note-table.signoff { border-style: dashed; }
 .note-table.signoff td { height: 44px; vertical-align: bottom; text-align: left !important; background: #fff !important; }
 .note-table.signoff td:first-child { width: 38%; color: var(--ink2); }

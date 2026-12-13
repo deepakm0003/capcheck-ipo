@@ -50,6 +50,8 @@ class Working:
     checks: list[StatedCheck]
     facts: PolicyFacts
     gaps: list[str] = field(default_factory=list)
+    # Verified inputs later steps reuse (allotment scenarios): price, lot, face value, shares.
+    inputs: dict[str, Input | None] = field(default_factory=dict)
 
 
 def usable(f: ExtractedField) -> bool:
@@ -157,6 +159,9 @@ def build_working(ipo_id: UUID, fields: Iterable[ExtractedField], price_point: s
         out.append(m.share_pct(ipo_id, "offer_pct_of_post_offer_shares", ofs_shares, post_shares,
                                "offered_shares / post_issue_shares * 100"))
 
+    # --- Offer structure and full book (SEBI ICDR Reg. 6(1) book building) ---------------
+    out += _structure(ipo_id, fs, ofs_shares, emp_shares, price)
+
     latest_fy = annual[-1] if annual else None
     eps = fs.input("eps_diluted", latest_fy) if latest_fy else None
     pe = (m.price_to_earnings(ipo_id, price, eps) if _need(price, eps) else
@@ -220,7 +225,56 @@ def build_working(ipo_id: UUID, fields: Iterable[ExtractedField], price_point: s
         price=price.value if price else None,
     )
     gaps = sorted(set(fs.gaps))
-    return Working(ipo_id, price_point, facts.price, annual, out, checks, facts, gaps)
+    inputs = {"price": price, "post_offer_shares": post_shares, "face_value": face_value,
+              "min_bid_lot": fs.input("min_bid_lot")}
+    return Working(ipo_id, price_point, facts.price, annual, out, checks, facts, gaps, inputs)
+
+
+def _structure(ipo_id: UUID, fs: _Fields, offered: Input | None, employee: Input | None,
+               price: Input | None) -> list[CalculatedMetric]:
+    """Net offer, QIB portion, anchor portion and the full book.
+
+    The full book is the offer less the anchor portion and the employee reservation: the
+    largest application the book can take outside the anchor round. The anchor portion is the
+    most the RHP allows (its percentage of the QIB portion); the actual anchor allocation, when
+    filed, can only be smaller, so the full book here is never understated.
+    """
+    qib_pct, anchor_pct = fs.input("qib_portion_pct"), fs.input("anchor_portion_pct_of_qib")
+    if not _need(offered, employee):
+        return [_missing(ipo_id, "full_book", "(offered - employee) * (1 - qib% * anchor%) * price / 1e7",
+                         "INR crore", None, "offer shares and employee reservation")]
+    net = m.calculate(ipo_id=ipo_id, metric="net_offer_shares", unit="shares",
+                      formula="offered_shares - employee_reservation_shares",
+                      inputs={"offered_shares": offered, "employee_reservation_shares": employee},
+                      fn=lambda v: v["offered_shares"] - v["employee_reservation_shares"])
+    out = [net]
+    if not _need(qib_pct, anchor_pct):
+        out.append(_missing(ipo_id, "full_book", "net_offer_shares * (1 - qib% * anchor%) * price / 1e7",
+                            "INR crore", None, "QIB and anchor portions (% of the net offer)"))
+        return out
+    net_in = Input(net.result, None)
+    qib = m.calculate(ipo_id=ipo_id, metric="qib_portion_shares", unit="shares",
+                      formula="net_offer_shares * qib_portion_pct / 100",
+                      inputs={"net_offer_shares": net_in, "qib_portion_pct": qib_pct},
+                      fn=lambda v: v["net_offer_shares"] * v["qib_portion_pct"] / m.HUNDRED)
+    anchor = m.calculate(ipo_id=ipo_id, metric="anchor_portion_shares", unit="shares",
+                         formula="qib_portion_shares * anchor_portion_pct_of_qib / 100 (the most the RHP allows)",
+                         inputs={"qib_portion_shares": Input(qib.result, None),
+                                 "anchor_portion_pct_of_qib": anchor_pct},
+                         fn=lambda v: v["qib_portion_shares"] * v["anchor_portion_pct_of_qib"] / m.HUNDRED)
+    full = m.calculate(ipo_id=ipo_id, metric="full_book_shares", unit="shares",
+                       formula="net_offer_shares - anchor_portion_shares",
+                       inputs={"net_offer_shares": net_in, "anchor_portion_shares": Input(anchor.result, None)},
+                       fn=lambda v: v["net_offer_shares"] - v["anchor_portion_shares"])
+    out += [qib, anchor, full]
+    if price is None:
+        out.append(_missing(ipo_id, "full_book", "full_book_shares * price / 1e7", "INR crore", None, "price"))
+        return out
+    out.append(m.calculate(ipo_id=ipo_id, metric="full_book", unit="INR crore",
+                           formula="full_book_shares * price / 1e7",
+                           inputs={"full_book_shares": Input(full.result, None), "price": price},
+                           fn=lambda v: v["full_book_shares"] * v["price"] / m.CRORE))
+    return out
 
 
 def _at(shares: Input | None, price: Input | None) -> Decimal | None:

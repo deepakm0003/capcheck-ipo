@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import re
 from contextlib import asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
@@ -48,6 +48,7 @@ from capcheck.audit.chain import verify_chain
 from capcheck.auth import NAME_RE, LoginThrottle, issue_token
 from capcheck.config import check_settings, get_settings
 from capcheck.domain.records import AuditEvent, CalculatedMetric, ComplianceTest, Confidence, ExtractedField
+from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
@@ -57,7 +58,7 @@ from capcheck.note.builder import build_note
 from capcheck.note.docx_export import build_note_docx
 from capcheck.note.model import ICNote
 from capcheck.pipeline.jobs import dispatch
-from capcheck.policy.engine import capacity, evaluate, load_policy
+from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult, capacity, evaluate, load_policy
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store  # noqa: F401  (tests override these)
 from capcheck.store.repo import (
     AnalystInputsRecord,
@@ -492,6 +493,14 @@ class AnalystInputs(BaseModel):
     group_existing_exposure_crore: Decimal | None = Field(default=None, ge=0)  # from the exposure book
     acquisition_price: Decimal | None = Field(default=None, gt=0)
     current_price: Decimal | None = Field(default=None, gt=0)
+    # Application and its expected allotment. The multiples are scenarios, not forecasts.
+    application_crore: Decimal | None = Field(default=None, gt=0)
+    oversubscription_times: list[Annotated[Decimal, Field(gt=1, le=1000)]] | None = Field(default=None, max_length=8)
+    limits_book: LimitsBook | None = None  # the bank's capital base and limits, as of a date
+
+
+# Analyst inputs that feed the allotment plan and limits table, not the policy facts directly.
+PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book"}
 
 
 class PolicyResultOut(BaseModel):
@@ -505,6 +514,9 @@ class PolicyResultOut(BaseModel):
     capacity_rule: str | None = None
     capacity_reason: str = ""
     facts: dict[str, Any] = {}
+    allotment: AllotmentPlan | None = None
+    allotment_source: str | None = None  # "typed" or "lowest oversubscription scenario"
+    limits: list[LimitResult] = []
 
 
 class InputsIn(BaseModel):
@@ -551,13 +563,36 @@ def save_inputs(ipo_id: UUID, body: InputsIn, repo: RepoDep, audit: AuditDep, us
                      reason=rec.reason)
 
 
-def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_point: str):
-    """Policy on verified document facts plus analyst inputs: the saved ones, or a what-if set."""
+@dataclass(frozen=True)
+class _Evaluation:
+    working: Working
+    facts: PolicyFacts
+    policy: Policy
+    result: PolicyResult
+    allotment: AllotmentPlan
+    allotment_source: str | None
+    limits: list[LimitResult]
+
+
+def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_point: str) -> _Evaluation:
+    """Policy on verified document facts plus analyst inputs: the saved ones, or a what-if set.
+
+    When no allotment is typed but an application is, the policy limits are tested on the
+    largest expected allotment (the lowest oversubscription scenario)."""
     w = _working(repo, ipo_id, price_point)
+    ipo = repo.get_ipo(ipo_id)
     inputs = inputs if inputs is not None else _stored_inputs(repo, ipo_id)
-    facts = replace(w.facts, **inputs.model_dump())
     policy = load_policy()
-    return w, facts, policy, evaluate(ipo_id, facts, policy)
+    plan = plan_allotment(ipo_id, w, policy.rules, application_crore=inputs.application_crore,
+                          times=inputs.oversubscription_times, existing_shares=inputs.bank_existing_shares)
+    values = inputs.model_dump(exclude=PLAN_INPUTS)
+    source = "typed" if values.get("proposed_allotment_crore") is not None else None
+    if source is None and plan.largest_expected_allotment_crore is not None:
+        values["proposed_allotment_crore"] = plan.largest_expected_allotment_crore
+        source = "lowest oversubscription scenario"
+    facts = replace(w.facts, **values)
+    limits = evaluate_limits(inputs.limits_book, inputs.application_crore, ipo.board)
+    return _Evaluation(w, facts, policy, evaluate(ipo_id, facts, policy), plan, source, limits)
 
 
 @app.post("/api/ipos/{ipo_id}/policy/evaluate", response_model=PolicyResultOut)
@@ -565,7 +600,8 @@ def evaluate_policy(ipo_id: UUID, repo: RepoDep, audit: AuditDep, user: Preparer
                     inputs: Annotated[AnalystInputs | None, Body()] = None,
                     price_point: PricePoint = "cap") -> PolicyResultOut:
     """With no body, uses the saved analyst inputs. A body is a what-if: evaluated, not saved."""
-    w, facts, policy, result = _policy(repo, ipo_id, inputs, price_point)
+    ev = _policy(repo, ipo_id, inputs, price_point)
+    w, facts, policy, result = ev.working, ev.facts, ev.policy, ev.result
     cap = capacity(ipo_id, facts, policy)
     used = inputs if inputs is not None else _stored_inputs(repo, ipo_id)
     audit.record(actor=user.name, role=user.role.value, action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
@@ -574,7 +610,8 @@ def evaluate_policy(ipo_id: UUID, repo: RepoDep, audit: AuditDep, user: Preparer
     return PolicyResultOut(policy_version=policy.version, price_point=price_point, conclusion=result.conclusion,
                            binding_rule=result.binding_rule, tests=result.tests, gaps=w.gaps,
                            max_allotment_crore=cap.max_allotment_crore, capacity_rule=cap.binding_rule,
-                           capacity_reason=cap.reason, facts=vars(facts))
+                           capacity_reason=cap.reason, facts=vars(facts), allotment=ev.allotment,
+                           allotment_source=ev.allotment_source, limits=ev.limits)
 
 
 # --- Exports -------------------------------------------------------------------------------
@@ -590,12 +627,15 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
     analyst inputs. The cover states the approval status. A copy is kept in object storage and
     its SHA-256 goes into the audit log, so any copy can be checked."""
     ipo = repo.get_ipo(ipo_id)
-    w, facts, policy, result = _policy(repo, ipo_id, None, price_point)
+    ev = _policy(repo, ipo_id, None, price_point)
+    w, facts, policy, result = ev.working, ev.facts, ev.policy, ev.result
     approval = current_approval(repo, ipo_id)
     now = datetime.now(UTC)
     data = build_ipo_working_xlsx(ipo=ipo, documents=repo.list_documents(ipo_id), fields=repo.latest_fields(ipo_id),
                                   working=w, policy=policy, result=result, facts=facts, generated_by=user.name,
-                                  generated_at=now, approval=approval.label)
+                                  generated_at=now, approval=approval.label, allotment=ev.allotment,
+                                  limits=ev.limits, limits_book=_stored_inputs(repo, ipo_id).limits_book,
+                                  oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times)
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
     store.put(key, data)
@@ -616,14 +656,16 @@ DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
     ipo = repo.get_ipo(ipo_id)
-    w, facts, policy, result = _policy(repo, ipo_id, None, "cap")
+    ev = _policy(repo, ipo_id, None, "cap")
+    w, facts, policy, result = ev.working, ev.facts, ev.policy, ev.result
     rec = repo.latest_inputs(ipo_id)
     return build_note(
         ipo_id=ipo_id, issuer=ipo.issuer_name, fields=repo.latest_fields(ipo_id), working=w, policy_result=result,
         policy=policy, capacity=capacity(ipo_id, facts, policy),
         inputs=rec.values if rec else {}, inputs_by=rec.created_by if rec else None,
         inputs_version=rec.version if rec else 0, documents=repo.list_documents(ipo_id),
-        approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC))
+        approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC),
+        allotment=ev.allotment, limits=ev.limits)
 
 
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)

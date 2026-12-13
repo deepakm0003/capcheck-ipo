@@ -74,6 +74,11 @@ fields:
   - {field: offer_for_sale_shares, unit: count, page: 89, value: "12174046"}
   - {field: employee_reservation_shares, unit: count, page: 89, value: "14000"}
   - {field: post_offer_shares, unit: count, page: 89, value: "57282100"}
+  # Offer structure, % of the Net Offer (definitions p14, offer structure p487, procedure p489)
+  - {field: qib_portion_pct, unit: percent, page: 14, value: "50"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 9, value: "60"}
+  - {field: nii_portion_pct, unit: percent, page: 13, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 14, value: "35"}
   - {field: issued_capital_shares, unit: count, page: 111, value: "57282100"}
   - {field: face_value, unit: INR, page: 89, value: "2"}
   - {field: cap_price_times_face_value, unit: x, page: 143, value: "[●]"}

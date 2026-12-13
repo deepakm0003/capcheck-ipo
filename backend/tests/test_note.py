@@ -147,3 +147,44 @@ def test_offer_wholly_for_sale_is_flagged_with_its_calculation():
     assert pure.refs["C-new-shares"].formula == "shares after the offer − shares before the offer"
     fresh = note_for(tonbo_like(fld("issued_capital_shares", "50000000", unit="count")))
     assert not [t for t in _point_texts(fresh) if "offer for sale, so" in t]
+
+
+def test_proposal_and_limits_sections():
+    from capcheck.engine.allotment import LimitsBook, evaluate_limits, plan_allotment
+
+    fields = tonbo_like(fld("qib_portion_pct", "50", unit="percent"),
+                        fld("anchor_portion_pct_of_qib", "60", unit="percent"), fld("min_bid_lot", "21", unit="count"))
+    w = build_working(IPO, fields)
+    policy = load_policy()
+    inputs = {**INPUTS, "application_crore": "500",
+              "limits_book": {"as_of": "2026-09-30", "net_worth_crore": "1000", "lines": [
+                  {"id": "scrip", "name": "Single scrip", "kind": "internal", "basis": "net_worth", "pct": "10",
+                   "current_exposure_crore": "0"}]}}
+    plan = plan_allotment(IPO, w, policy.rules, application_crore=Decimal(500), times=None,
+                          existing_shares=Decimal(0))
+    limits = evaluate_limits(LimitsBook(**inputs["limits_book"]), Decimal(500), "mainboard")
+    facts = replace(w.facts, proposed_allotment_crore=plan.largest_expected_allotment_crore)
+    note = build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
+                      policy_result=evaluate(IPO, facts, policy), policy=policy,
+                      capacity=capacity(IPO, facts, policy), inputs=inputs, inputs_by="maker.1", inputs_version=1,
+                      documents=[], approval=DRAFT, generated_by="maker.1", generated_at=datetime.now(UTC),
+                      allotment=plan, limits=limits)
+    ids = [s.id for s in note.sections]
+    assert ids.index("proposal") < ids.index("limits") < ids.index("policy")
+    proposal = next(s for s in note.sections if s.id == "proposal")
+    tables = [b for b in proposal.blocks if not isinstance(b, Para)]
+    assert [r.label for r in tables[1].rows] == ["25 times", "50 times", "75 times", "100 times"]
+    assert note.refs["C-full_book-all"].text == "₹595.84 crore"
+    assert note.refs["C-allot-25"].text == "₹20.00 crore"
+    assert note.refs["C-sl-share"].text == "₹35.00"
+    words = [text_of(note, p) for p in proposal.blocks if isinstance(p, Para)]
+    assert any("within the full book" in t for t in words)
+    limit_rows = next(s for s in note.sections if s.id == "limits").blocks[0].rows
+    assert limit_rows[0].cells[-1].text == "✕ Fail"  # 500 cr is more than 10% of 1,000 cr
+    for para in paragraphs(note):  # still no number typed into the wording
+        for part in para.parts:
+            if part.text:
+                assert not re.search(r"\d", PERIOD_NAMES.sub("", part.text)), part.text
+    data = build_note_docx(note)
+    text = "\n".join(c.text for t in Document(io.BytesIO(data)).tables for r in t.rows for c in r.cells)
+    assert "Room after (₹ cr)" in text

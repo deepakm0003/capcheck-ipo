@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
-import type { AnalystInputs, ComplianceTest, InputsOut, PolicyResult, RuleStatus } from "../types";
+import type { AnalystInputs, ComplianceTest, InputsOut, LimitResult, LimitsBook, PolicyResult, RuleStatus } from "../types";
 import "./decision.css";
 
 const RULE_NAMES: Record<string, string> = {
@@ -44,7 +44,23 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 function clean(values: AnalystInputs): AnalystInputs {
-  return Object.fromEntries(Object.entries(values).filter(([, v]) => v !== "" && v !== null && v !== undefined));
+  return Object.fromEntries(Object.entries(values).filter(([, v]) =>
+    v !== "" && v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0)));
+}
+
+function fmt(v: string | null | undefined, digits = 2): string {
+  if (v === null || v === undefined) return "—";
+  return Number(v).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** ₹ amount in crore, or a dash when there is no figure. */
+function cr(v: string | null | undefined): string {
+  return v === null || v === undefined ? "—" : `₹${fmt(v)} cr`;
+}
+
+/** A percentage as the limits book states it: 20%, 1.5%. */
+function pctText(v: string): string {
+  return `${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`;
 }
 
 const ORDER: Record<RuleStatus, number> = { fail: 0, conditional: 1, manual_review: 2, pass: 3 };
@@ -103,8 +119,8 @@ function Verdict({ r }: { r: PolicyResult }) {
   );
 }
 
-function Capacity({ r, proposed, setProposed, editable }: {
-  r: PolicyResult; proposed: string; setProposed: (v: string) => void; editable: boolean;
+function Capacity({ r, proposed, setProposed, editable, derived }: {
+  r: PolicyResult; proposed: string; setProposed: (v: string) => void; editable: boolean; derived: boolean;
 }) {
   const max = r.max_allotment_crore === null ? null : Number(r.max_allotment_crore);
   const top = Math.max(10, Math.ceil(((max ?? 50) * 1.5) / 5) * 5);
@@ -128,7 +144,8 @@ function Capacity({ r, proposed, setProposed, editable }: {
         {max !== null && <span className="gauge-max" style={{ left: pct(max) }}><i>limit</i></span>}
       </div>
       <label className="what-if">
-        <span>Proposed allotment (₹ cr){editable ? " · try a figure" : ""}</span>
+        <span>{derived ? "Expected allotment at the lowest subscription scenario (₹ cr)" : "Proposed allotment (₹ cr)"}
+          {editable ? " · try a figure" : ""}</span>
         <div className="rowflex">
           <input type="range" min={0} max={top} step={0.5} value={p}
             onChange={(e) => setProposed(e.target.value)} aria-label="Proposed allotment slider" />
@@ -174,6 +191,168 @@ function KeyFacts({ r }: { r: PolicyResult }) {
         </div>
       </div>
     </div>
+  );
+}
+
+const DEFAULT_TIMES = ["25", "50", "75", "100"];
+
+/** Application against the full book, and what it would be allotted at each QIB subscription. */
+function Allotment({ r, values, set, editable }: {
+  r: PolicyResult; values: AnalystInputs; editable: boolean;
+  set: (k: keyof AnalystInputs) => (v: string | string[]) => void;
+}) {
+  const a = r.allotment;
+  const times = values.oversubscription_times ?? [];
+  const [timesText, setTimesText] = useState(times.join(", "));
+  useEffect(() => { setTimesText((values.oversubscription_times ?? []).join(", ")); }, [values.oversubscription_times]);
+  const fb = a?.full_book_crore ? Number(a.full_book_crore) : null;
+  const app = values.application_crore ? Number(values.application_crore) : null;
+  const pct = fb && app ? Math.min(100, (100 * app) / fb) : 0;
+  return (
+    <section className="card al-card">
+      <div className="al-head">
+        <div>
+          <div className="dk-label">Application and expected allotment</div>
+          <h3>What an application would be allotted</h3>
+        </div>
+        <div className="al-inputs">
+          <label>Application (₹ cr)
+            <input className="num" value={values.application_crore ?? ""} disabled={!editable} inputMode="decimal"
+              placeholder="e.g. 250" onChange={(e) => set("application_crore")(e.target.value.replace(/[^0-9.]/g, ""))} />
+          </label>
+          <label>QIB subscription scenarios (times)
+            <input className="num" value={timesText} disabled={!editable} placeholder={DEFAULT_TIMES.join(", ")}
+              onChange={(e) => setTimesText(e.target.value)}
+              onBlur={() => set("oversubscription_times")(timesText.split(/[ ,]+/).map((x) => x.trim()).filter(Boolean))} />
+          </label>
+        </div>
+      </div>
+      <div className="al-book">
+        <div className="al-book-row">
+          <span>Full book <span className="muted small">offer less the anchor portion and employee reservation</span></span>
+          <strong className="num">{fb === null ? "needs the offer structure" : `₹${fmt(a!.full_book_crore)} cr`}</strong>
+        </div>
+        {fb !== null && app !== null && (
+          <>
+            <div className="al-bar" aria-hidden><i className={a?.within_full_book === false ? "over" : ""} style={{ width: `${pct}%` }} /></div>
+            <p className={`small ${a?.within_full_book === false ? "cap-over" : "muted"}`}>
+              {a?.within_full_book === false
+                ? "The application is above the full book: it cannot be allotted in full."
+                : `The application is ${fmt(String(pct), 1)}% of the full book.`}
+            </p>
+          </>
+        )}
+      </div>
+      {a && a.scenarios.length > 0 ? (
+        <table className="al-table">
+          <thead>
+            <tr><th>QIB book subscribed</th><th>Expected allotment</th><th>Shares (whole lots)</th>
+              <th>Face value</th><th>% of the company</th><th>Holding vs {fmt(a.holding_limit_pct, 0)}% limit</th></tr>
+          </thead>
+          <tbody>
+            {a.scenarios.map((s, i) => (
+              <tr key={s.times} className={i === 0 && r.allotment_source !== "typed" ? "al-tested" : ""}>
+                <td className="num">{Number(s.times)}×</td>
+                <td className="num">₹{fmt(s.value_crore)} cr</td>
+                <td className="num">{fmt(s.shares, 0)}</td>
+                <td className="num">₹{fmt(s.face_value_lakh)} lakh</td>
+                <td className="num">{fmt(s.pct_of_post_issue, 3)}%</td>
+                <td>{s.holding_ok === null ? <span className="chip">? needs existing holding</span>
+                  : s.holding_ok ? <span className="chip ok">✓ below</span> : <span className="chip bad">✕ above</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="small muted">Enter an application amount to see the expected allotment at each subscription level.</p>
+      )}
+      <div className="al-foot small">
+        {a?.stop_loss_per_share && (
+          <span>Stop-loss: <strong className="num">₹{fmt(a.stop_loss_per_share)}</strong> per share
+            ({fmt(a.stop_loss_pct, 0)}% of the price); exit review below <strong className="num">₹{fmt(a.stop_loss_trigger_price)}</strong></span>
+        )}
+        <span className="muted">
+          {r.allotment_source === "typed"
+            ? "The policy checks use the allotment you typed."
+            : r.allotment_source
+              ? "The policy checks use the largest expected allotment (the lowest multiple, highlighted)."
+              : "Subscription multiples are scenarios, not forecasts."}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+const LIMIT_STATUS: Record<LimitResult["status"], [string, string]> = {
+  pass: ["chip ok", "✓ Fits"], fail: ["chip bad", "✕ Too large"], manual_review: ["chip", "? Input needed"],
+  not_applicable: ["chip", "Not applicable"],
+};
+
+/** The bank's regulatory and internal limits, from a limits book the analyst loads. */
+function Limits({ r, book, setBook, editable }: {
+  r: PolicyResult; book: LimitsBook | null | undefined; editable: boolean; setBook: (b: LimitsBook | null) => void;
+}) {
+  const [err, setErr] = useState<string | null>(null);
+  async function load(file: File | undefined) {
+    if (!file) return;
+    setErr(null);
+    try {
+      const parsed = JSON.parse(await file.text()) as LimitsBook;
+      if (!parsed || !Array.isArray(parsed.lines)) throw new Error("the file has no \"lines\" list");
+      setBook(parsed);
+    } catch (e) {
+      setErr(`Could not read the limits book: ${(e as Error).message}`);
+    }
+  }
+  return (
+    <section className="card lim-card">
+      <div className="al-head">
+        <div>
+          <div className="dk-label">Exposure limits</div>
+          <h3>Room under each limit after this application</h3>
+          <p className="small muted">{book
+            ? `Limits book as of ${book.as_of ?? "date not stated"}${book.source ? ` · ${book.source}` : ""}`
+            : "Load the bank's limits book (JSON): capital base, each limit's percentage and current exposure."}</p>
+        </div>
+        {editable && (
+          <div className="rowflex">
+            <label className="btn small">{book ? "Replace limits book" : "Load limits book"}
+              <input type="file" accept="application/json,.json" hidden onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
+            </label>
+            {book && <button type="button" className="btn small ghost" onClick={() => setBook(null)}>Remove</button>}
+          </div>
+        )}
+      </div>
+      {err && <p className="error small">{err}</p>}
+      {r.limits.length > 0 && (
+        <table className="al-table">
+          <thead>
+            <tr><th>Limit</th><th>Basis</th><th>Limit</th><th>Current exposure</th><th>Available</th>
+              <th>Room after</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            {r.limits.map((l) => {
+              const after = l.after_application_crore === null || l.status === "not_applicable"
+                ? null : Number(l.after_application_crore);
+              const [cls, word] = LIMIT_STATUS[l.status];
+              return (
+                <tr key={l.id} className={l.status === "not_applicable" ? "lim-na" : ""}>
+                  <td><strong>{l.name}</strong><span className="lim-kind">{l.kind}</span></td>
+                  <td className="small">{pctText(l.pct)} of {l.basis}</td>
+                  <td className="num">{cr(l.limit_crore)}</td>
+                  <td className="num">{cr(l.current_exposure_crore)}</td>
+                  <td className="num">{cr(l.available_crore)}</td>
+                  <td className={`num${after !== null && after < 0 ? " over-by" : ""}`}>
+                    {after === null ? "—" : after < 0 ? `₹${fmt(String(-after))} cr short` : `₹${fmt(String(after))} cr`}</td>
+                  <td><span className={cls} title={l.reason}>{word}</span></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {r.limits.length > 0 && <p className="small muted">Room after = limit − current exposure − this application. A formula on the bank's limits, not a bid suggestion.</p>}
+    </section>
   );
 }
 
@@ -234,7 +413,8 @@ export function Decision({ ipoId }: { ipoId: string }) {
     },
   });
 
-  const set = (k: keyof AnalystInputs) => (v: string) => setValues((s) => ({ ...(s ?? {}), [k]: v }));
+  const set = (k: keyof AnalystInputs) => (v: string | string[]) => setValues((s) => ({ ...(s ?? {}), [k]: v }));
+  const setBook = (b: LimitsBook | null) => setValues((s) => ({ ...(s ?? {}), limits_book: b }));
   function submit(e: FormEvent) {
     e.preventDefault();
     save.mutate();
@@ -246,10 +426,15 @@ export function Decision({ ipoId }: { ipoId: string }) {
     <main className="decision">
       <div className="decision-top">
         <Verdict r={r} />
-        <Capacity r={r} proposed={values.proposed_allotment_crore ?? ""} setProposed={set("proposed_allotment_crore")}
+        <Capacity r={r} derived={!values.proposed_allotment_crore && !!r.allotment?.largest_expected_allotment_crore}
+          proposed={values.proposed_allotment_crore
+            || (r.allotment?.largest_expected_allotment_crore ? Number(r.allotment.largest_expected_allotment_crore).toFixed(2) : "")}
+          setProposed={set("proposed_allotment_crore")}
           editable={editable} />
       </div>
       <KeyFacts r={r} />
+      <Allotment r={r} values={values} set={set} editable={editable} />
+      <Limits r={r} book={values.limits_book} setBook={setBook} editable={editable} />
       {dirty && (
         <div className="what-if-bar small">
           <span className="chip warn">What-if</span> These results use figures that are not saved.

@@ -179,6 +179,38 @@ fields:
     criticality: non_critical
     sections: [THE OFFER, CAPITAL STRUCTURE, OFFER STRUCTURE]
 
+  # Offer structure: shares of the Net Offer by category. Reg. 6(1) books print "not more than
+  # 50%" QIB; Reg. 6(2) books print "not less than 75%". Used for
+  # the QIB portion, the anchor portion and the full book. Printed in the definitions, the
+  # offer structure and the offer procedure, so they confirm each other.
+  - id: qib_portion_pct
+    kind: text
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net Offer(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
+    unit: percent
+    criticality: critical
+    sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
+
+  - id: anchor_portion_pct_of_qib
+    kind: text
+    pattern: 'up to (?P<value>\d+(?:\.\d+)?)%\s+of the QIB Portion'
+    unit: percent
+    criticality: critical
+    sections: [DEFINITIONS AND ABBREVIATIONS, THE OFFER, OFFER STRUCTURE, OFFER PROCEDURE]
+
+  - id: nii_portion_pct
+    kind: text
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net Offer(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Non-Institutional|NIBs)'
+    unit: percent
+    criticality: non_critical
+    sections: [DEFINITIONS AND ABBREVIATIONS, THE OFFER, OFFER STRUCTURE, OFFER PROCEDURE]
+
+  - id: retail_portion_pct
+    kind: text
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net Offer(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Retail|RIBs|RIIs)'
+    unit: percent
+    criticality: non_critical
+    sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
+
   - id: post_offer_shares
     kind: text
     patterns:  # a pure offer for sale states one count for both; with a fresh issue the RHP prints [●]

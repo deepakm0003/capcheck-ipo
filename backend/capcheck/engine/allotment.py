@@ -1,0 +1,243 @@
+"""Application, expected allotment and the bank's exposure limits.
+
+Three calculations the desk makes for every IPO, done in code from verified fields and the
+analyst's inputs:
+
+- Allotment scenarios: for an application amount, the allotment expected if the QIB book is
+  oversubscribed N times, rounded down to whole lots as the registrar allots, with the face
+  value of those shares and their share of the post-issue capital. The bank-holding limit is
+  tested on each scenario.
+- Stop-loss: the price drop that triggers an exit review, per share.
+- Limits table: each regulatory and internal limit from the bank's limits book (a percentage
+  of net worth, of paid-up capital and reserves, or of capital funds), with the current
+  exposure, the room left, and whether this application fits.
+
+The oversubscription multiples are scenarios the analyst chooses, not forecasts. Nothing here
+suggests an amount to bid: the application amount is the analyst's input, and each limit is
+reported as the room it leaves.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date
+from decimal import ROUND_FLOOR, Decimal
+from typing import Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from capcheck.domain.records import CalculatedMetric
+from capcheck.engine import metrics as m
+from capcheck.engine.metrics import Input
+from capcheck.engine.working import Working
+
+LAKH = Decimal(10) ** 5
+DEFAULT_TIMES = (Decimal(25), Decimal(50), Decimal(75), Decimal(100))
+
+
+# --- Allotment scenarios ----------------------------------------------------------------
+
+
+class Scenario(BaseModel):
+    times: Decimal
+    expected_allotment_crore: Decimal | None  # application / times
+    shares: Decimal | None  # whole lots only
+    lots: Decimal | None
+    value_crore: Decimal | None  # shares x price
+    face_value_lakh: Decimal | None  # shares x face value
+    pct_of_post_issue: Decimal | None
+    holding_pct: Decimal | None  # existing + allotted, % of post-issue shares
+    holding_ok: bool | None  # below the policy's holding limit
+    metrics: list[CalculatedMetric] = []
+
+
+class AllotmentPlan(BaseModel):
+    application_crore: Decimal | None
+    full_book_crore: Decimal | None
+    within_full_book: bool | None  # an application above the full book cannot be allotted in full
+    application_shares: Decimal | None
+    application_pct_of_post_issue: Decimal | None
+    holding_limit_pct: Decimal | None
+    holding_limit_shares: Decimal | None
+    stop_loss_pct: Decimal | None
+    stop_loss_per_share: Decimal | None
+    stop_loss_trigger_price: Decimal | None
+    scenarios: list[Scenario]
+    largest_expected_allotment_crore: Decimal | None  # the lowest multiple: what limits are tested on
+    gaps: list[str]
+    metrics: list[CalculatedMetric] = []
+
+
+def _metric(w: Working, name: str) -> CalculatedMetric | None:
+    return next((x for x in w.metrics if x.metric == name), None)
+
+
+def _rule_param(policy_rules: Sequence[dict], kind: str, key: str) -> Decimal | None:
+    rule = next((r for r in policy_rules if r["kind"] == kind), None)
+    return Decimal(str(rule["params"][key])) if rule else None
+
+
+def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
+                   application_crore: Decimal | None, times: Sequence[Decimal] | None,
+                   existing_shares: Decimal | None) -> AllotmentPlan:
+    price, post = w.inputs.get("price"), w.inputs.get("post_offer_shares")
+    lot, fv = w.inputs.get("min_bid_lot"), w.inputs.get("face_value")
+    full_book = _metric(w, "full_book")
+    full_book_crore = full_book.result if full_book else None
+    gaps = [f"{name}: not verified" for name, i in
+            (("price", price), ("post-offer shares", post), ("bid lot", lot), ("face value", fv)) if i is None]
+    out: list[CalculatedMetric] = []
+
+    hold_pct = _rule_param(policy_rules, "holding_limit", "max_pct")
+    loss_pct = _rule_param(policy_rules, "stop_loss", "loss_pct")
+    hold_shares = post.value * hold_pct / m.HUNDRED if post and hold_pct is not None else None
+
+    stop = trigger = None
+    if price and loss_pct is not None:
+        sl = m.calculate(ipo_id=ipo_id, metric="stop_loss_per_share", unit="INR",
+                         formula="price * stop_loss_pct / 100",
+                         inputs={"price": price, "stop_loss_pct": Input(loss_pct)},
+                         fn=lambda v: v["price"] * v["stop_loss_pct"] / m.HUNDRED)
+        out.append(sl)
+        stop, trigger = sl.result, price.value - sl.result
+
+    app_shares = app_pct = within = None
+    if application_crore is not None and price:
+        app_shares = application_crore * m.CRORE / price.value
+        app_pct = app_shares / post.value * m.HUNDRED if post else None
+        within = application_crore <= full_book_crore if full_book_crore is not None else None
+        if within is None:
+            gaps.append("full book: not available, so the application cannot be checked against it")
+
+    scenarios: list[Scenario] = []
+    for t in (times or DEFAULT_TIMES):
+        if application_crore is None:
+            break
+        t = Decimal(t)
+        allot = m.calculate(ipo_id=ipo_id, metric="expected_allotment", unit="INR crore",
+                            formula="application_crore / times_subscribed",
+                            inputs={"application_crore": Input(application_crore), "times_subscribed": Input(t)},
+                            fn=lambda v: m._div(v["application_crore"], v["times_subscribed"]))
+        s = Scenario(times=t, expected_allotment_crore=allot.result, shares=None, lots=None, value_crore=None,
+                     face_value_lakh=None, pct_of_post_issue=None, holding_pct=None, holding_ok=None,
+                     metrics=[allot])
+        if allot.result is not None and price and lot and lot.value > 0:
+            lots = (allot.result * m.CRORE / price.value / lot.value).to_integral_value(ROUND_FLOOR)
+            shares = lots * lot.value
+            s.lots, s.shares = lots, shares
+            s.metrics.append(m.calculate(
+                ipo_id=ipo_id, metric="allotted_shares", unit="shares",
+                formula="floor(expected_allotment * 1e7 / price / lot) * lot",
+                inputs={"expected_allotment": Input(allot.result), "price": price, "lot": lot},
+                fn=lambda v: (v["expected_allotment"] * m.CRORE / v["price"] / v["lot"])
+                .to_integral_value(ROUND_FLOOR) * v["lot"]))
+            s.value_crore = shares * price.value / m.CRORE
+            if fv:
+                s.face_value_lakh = shares * fv.value / LAKH
+            if post and post.value > 0:
+                s.pct_of_post_issue = shares / post.value * m.HUNDRED
+                if existing_shares is not None and hold_pct is not None:
+                    s.holding_pct = (existing_shares + shares) / post.value * m.HUNDRED
+                    s.holding_ok = s.holding_pct < hold_pct
+        scenarios.append(s)
+
+    # Limits are tested on the largest expected allotment: the lowest oversubscription multiple.
+    largest = min(scenarios, key=lambda s: s.times).value_crore if scenarios else None
+    return AllotmentPlan(
+        application_crore=application_crore, full_book_crore=full_book_crore, within_full_book=within,
+        application_shares=app_shares, application_pct_of_post_issue=app_pct,
+        holding_limit_pct=hold_pct, holding_limit_shares=hold_shares,
+        stop_loss_pct=loss_pct, stop_loss_per_share=stop, stop_loss_trigger_price=trigger,
+        scenarios=scenarios, largest_expected_allotment_crore=largest, gaps=gaps, metrics=out,
+    )
+
+
+# --- Limits book --------------------------------------------------------------------------
+
+Basis = Literal["net_worth", "capital_and_reserves", "capital_funds"]
+BASIS_LABEL = {
+    "net_worth": "net worth",
+    "capital_and_reserves": "paid-up capital and reserves",
+    "capital_funds": "capital funds (Tier I + Tier II)",
+}
+
+
+class LimitLine(BaseModel):
+    """One limit as the bank's limits book states it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=60, pattern=r"^[a-z0-9_]+$")
+    name: str = Field(min_length=1, max_length=120)
+    kind: Literal["regulatory", "internal"]
+    basis: Basis
+    pct: Decimal = Field(gt=0, le=100)
+    current_exposure_crore: Decimal | None = Field(default=None, ge=0)
+    applies_to: Literal["all", "mainboard", "sme"] = "all"
+    clause: str | None = Field(default=None, max_length=200)
+
+
+class LimitsBook(BaseModel):
+    """The bank's capital base and limits, as of a date. An analyst input, kept outside the
+    code because the figures are the bank's own."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    as_of: date | None = None
+    source: str | None = Field(default=None, max_length=200)
+    net_worth_crore: Decimal | None = Field(default=None, gt=0)
+    capital_and_reserves_crore: Decimal | None = Field(default=None, gt=0)
+    capital_funds_crore: Decimal | None = Field(default=None, gt=0)
+    lines: list[LimitLine] = Field(default_factory=list, max_length=40)
+
+
+class LimitResult(BaseModel):
+    id: str
+    name: str
+    kind: str
+    basis: str
+    pct: Decimal
+    base_crore: Decimal | None
+    limit_crore: Decimal | None
+    current_exposure_crore: Decimal | None
+    available_crore: Decimal | None
+    application_crore: Decimal | None
+    after_application_crore: Decimal | None
+    status: Literal["pass", "fail", "manual_review", "not_applicable"]
+    reason: str
+    clause: str | None
+
+
+def evaluate_limits(book: LimitsBook | None, application_crore: Decimal | None,
+                    board: str) -> list[LimitResult]:
+    if book is None:
+        return []
+    out = []
+    for line in book.lines:
+        base = getattr(book, f"{line.basis}_crore")
+        limit = base * line.pct / m.HUNDRED if base is not None else None
+        current = line.current_exposure_crore
+        available = limit - current if limit is not None and current is not None else None
+        after = available - application_crore if available is not None and application_crore is not None else None
+        common = dict(id=line.id, name=line.name, kind=line.kind, basis=BASIS_LABEL[line.basis], pct=line.pct,
+                      base_crore=base, limit_crore=limit, current_exposure_crore=line.current_exposure_crore,
+                      available_crore=available, application_crore=application_crore,
+                      after_application_crore=after, clause=line.clause)
+        if line.applies_to != "all" and line.applies_to != board:
+            out.append(LimitResult(**common, status="not_applicable",
+                                   reason=f"applies to {line.applies_to} IPOs; this is a {board} IPO"))
+        elif base is None:
+            out.append(LimitResult(**common, status="manual_review",
+                                   reason=f"{BASIS_LABEL[line.basis]} not in the limits book"))
+        elif line.current_exposure_crore is None:
+            out.append(LimitResult(**common, status="manual_review", reason="current exposure not stated"))
+        elif application_crore is None:
+            out.append(LimitResult(**common, status="manual_review", reason="no application amount entered"))
+        elif after is not None and after >= 0:
+            out.append(LimitResult(**common, status="pass",
+                                   reason="room left = limit - current exposure - application"))
+        else:
+            out.append(LimitResult(**common, status="fail",
+                                   reason="the application is larger than the room left under this limit"))
+    return out

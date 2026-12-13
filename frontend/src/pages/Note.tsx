@@ -55,7 +55,7 @@ function Block({ block, note, sel, onPick, signoff }: {
     );
   }
   return (
-    <div className={`note-table${signoff ? " signoff" : ""}`}>
+    <div className={`note-table${signoff ? " signoff" : ""}${block.columns.length > 5 ? " wide" : ""}`}>
       <table className="data">
         <thead><tr>{block.columns.map((c, i) => <th key={i} className={i > 0 ? "r" : ""}>{c}</th>)}</tr></thead>
         <tbody>

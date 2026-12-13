@@ -93,6 +93,36 @@
 .rule-why { margin: 2px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--warnbg); color: #6b4a00; }
 .rule.fail .rule-why { background: var(--capbg); color: var(--cap); }
 
+/* --- application, expected allotment and limits ------------------------------------------ */
+.al-card, .lim-card { display: grid; gap: 14px; }
+.al-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.al-head h3 { font-size: 17px; margin: 2px 0 0; }
+.al-head p { margin: 4px 0 0; }
+.al-inputs { display: flex; gap: 12px; flex-wrap: wrap; }
+.al-inputs label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink2); }
+.al-inputs input { width: 150px; }
+.al-inputs label + label input { width: 190px; }
+.al-book { display: grid; gap: 6px; }
+.al-book p { margin: 0; }
+.al-book-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.al-book-row strong { font-size: 18px; }
+.al-bar { height: 8px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+.al-bar i { display: block; height: 100%; background: var(--navy); border-radius: 99px; transition: width 0.3s; }
+.al-bar i.over { background: var(--cap); }
+.al-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.al-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink2); text-transform: uppercase;
+  letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.al-table td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.al-table tr:last-child td { border-bottom: 0; }
+.al-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.al-table tr.al-tested td { background: #fffbe6; }
+.al-table tr.al-tested td:first-child { box-shadow: inset 3px 0 0 var(--navy); }
+.al-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px;
+  border-top: 1px solid var(--rule); }
+.lim-kind { margin-left: 8px; font-size: 11px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.04em; }
+.lim-card tr.lim-na td { color: var(--ink2); }
+.lim-card .btn input[hidden] { display: none; }
+
 /* --- inputs ----------------------------------------------------------------------------- */
 .inputs-card { display: grid; gap: 10px; position: sticky; top: 64px; }
 .what-if-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 10px;

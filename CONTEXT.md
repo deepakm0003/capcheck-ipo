@@ -127,6 +127,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Learning | `extract/learning.py`, `api/learning.py` | When a maker corrects a value, CapCheck proposes the row name as a new label. A different checker approves it; no model training is involved |
 | Pipeline | `pipeline/` | Extraction jobs and the job runner |
 | Metrics | `engine/metrics.py`, `engine/working.py` | Decimal metrics with lineage; document figures are recomputed and matched |
+| Allotment and limits | `engine/allotment.py` | Full book (offer less anchor and employee portions, from cited QIB/anchor % in the RHP); expected allotment per QIB-subscription scenario rounded to whole lots; stop-loss per share; limits table from the bank's limits book (an analyst input, loaded as JSON). Shown on the decision page, in the Excel "Allotment" sheet (live formulas) and in the IC note |
 | Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit |
 | Excel | `exports/excel.py` | IPO Working with live formulas reconciled to the engine, exception report and conflict register |
 | IC note | `note/` | Note model, builder and DOCX export. Each line is labelled FACT, CALC, INPUT or AI TEXT |
@@ -135,7 +136,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Review | `review.py`, `api/review.py` | Field review (accept, correct, reject), versioned analyst inputs, hashed submission, independent approval, stale detection |
 | Audit | `audit/chain.py`, `db/audit_store.py` | Hash-chained events with signed checkpoints; `/api/audit/verify` checks the chain |
 | Storage | `store/repo.py` (memory), `store/sql.py` + `db/` (Postgres + Alembic) | Append-only evidence; the database role cannot update or delete audit rows |
-| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 104 of 104 right, 0 silent errors |
+| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 108 of 108 right, 0 silent errors |
 
 ### API (all under `/api`; POSTs need the header `X-Requested-With: capcheck`)
 
@@ -426,7 +427,7 @@ for it:
 
 | Area | Weight | Bank's acceptance bar | CapCheck today |
 |---|---|---|---|
-| Extraction accuracy | 20% | ≥95% of mandatory fields | Strong on RHP financials (104/104 on our key); several mandatory fields not extracted yet (see below) |
+| Extraction accuracy | 20% | ≥95% of mandatory fields | Strong on RHP financials (108/108 on our key); several mandatory fields not extracted yet (see below) |
 | Numerical accuracy | 20% | 100% of formula-driven calcs | Decimal engine with lineage; missing several bank calcs (see below) |
 | Source traceability | 15% | 100% of material facts linked | Strong: page, box and quote for every value |
 | Policy compliance | 15% | All applicable limits tested | 7 checks done; regulatory and internal exposure limits missing; clauses still "TBC" |
@@ -460,22 +461,18 @@ The pack itself contains real conflicts we can use, for example:
   the NSE post-anchor parameters.
 
 **Calculations** (Data Document 4.2–4.5 and the expected working):
-- **Full book:** issue size minus the anchor portion and the employee reservation.
-- **Allotment scenarios:** proposed application against expected oversubscription (for
-  example 25x, 50x, 75x and 100x), giving the expected allotment in ₹ crore, the shares
-  rounded down to whole lots, and the face value of the allotted shares.
-- **1% holding test:** done on the expected allotment, not the application.
-- **Stop-loss per share:** 5% of the issue price.
+- **Done (13 Dec):** the full book; allotment scenarios (expected allotment, whole lots,
+  face value, % of the company); the 1% holding test on the expected allotment; stop-loss per
+  share; and the limits table, loaded from a limits-book JSON. They reproduce the bank's
+  Tonbo working to the share. The demo limits book lives outside the repo in
+  `data_pack/internal/`.
 - **Annualised EPS and P/E** at both ends of the band, plus price-to-book on post-issue net
   worth.
 - **Free float:** offered shares over total shares.
 - **Valuation:** EV, EV/EBITDA and CAGR. Peer median, and our premium or discount to it.
 - **Anchor analysis:** allocation value, share of the anchor book, domestic institutional
   share, top-5 and top-10 concentration, and the count of mutual fund schemes.
-- **Limits table:** the regulatory direct capital-market exposure limit, the internal
-  single-scrip limit and the total mainboard limit, each showing the limit, current exposure,
-  available amount and this application. Also the SME IPO limit, and the statutory 30%
-  shareholding and single or group borrower limits.
+- **Statutory 30% shareholding limit:** still to add to the limits table.
 - **Optional:** cost of funds while the bid money is blocked.
 
 **Policy checks:**

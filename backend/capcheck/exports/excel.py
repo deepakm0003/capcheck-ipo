@@ -32,6 +32,7 @@ from capcheck.domain.records import (
     ExtractedField,
     ValidationStatus,
 )
+from capcheck.engine.allotment import DEFAULT_TIMES, AllotmentPlan, LimitResult, LimitsBook
 from capcheck.engine.working import MONEY_UNITS, PRICE_POINTS, Working, usable
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult
 from capcheck.store.repo import DocumentRecord, IPORecord
@@ -168,9 +169,14 @@ class _Source:
 class _Book:
     def __init__(self, ipo: IPORecord, documents: Sequence[DocumentRecord], fields: Sequence[ExtractedField],
                  working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
-                 generated_by: str, generated_at: datetime):
+                 generated_by: str, generated_at: datetime, allotment: AllotmentPlan | None = None,
+                 limits: Sequence[LimitResult] = (), limits_book: LimitsBook | None = None,
+                 oversubscription_times: Sequence[Decimal] | None = None):
         self.ipo, self.documents, self.working, self.policy, self.result = ipo, documents, working, policy, result
         self.facts, self.generated_by, self.generated_at = facts, generated_by, generated_at
+        self.allotment, self.limits, self.limits_book = allotment, list(limits), limits_book
+        self.times = list(oversubscription_times or DEFAULT_TIMES)
+        self.offer_cells: dict[str, str | None] = {}
         self.fields = sorted(fields, key=lambda f: (f.field, f.period or ""))
         self.docs_by_id = {d.id: d for d in documents}
         self.buffer = io.BytesIO()
@@ -186,7 +192,8 @@ class _Book:
         self.checks_rows: list[int] = []
         # Sheet order as the reader sees it; Sources is written first because others link to it.
         self.ws = {name: self.wb.add_worksheet(name) for name in
-                   ["Cover", "Working", "Reconciliation", "Policy", "Exceptions", "Conflicts", "Sources"]}
+                   ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Exceptions", "Conflicts",
+                    "Sources"]}
 
     # --- Sources --------------------------------------------------------------------
 
@@ -346,6 +353,51 @@ class _Book:
                       num(self.facts.price / Decimal(self.sources[("face_value", None)].field.value))
                       if p and fv and self.facts.price else None, positive=[fv] if fv else [])
         ws.write(r, 2, "x", f.text)
+
+        # Offer structure and full book
+        r += 2
+        ws.write(r, 0, "Offer structure and full book", f.section)
+        for name, label, kind, unit in [
+            ("qib_portion_pct", "QIB portion (% of the net offer)", "raw", "%"),
+            ("anchor_portion_pct_of_qib", "Anchor portion (most allowed, % of QIB portion)", "raw", "%"),
+            ("min_bid_lot", "Bid lot (shares)", "count", "shares"),
+        ]:
+            r += 1
+            ws.write(r, 0, label, f.label)
+            cell[name] = self._link(ws, r, 1, name, None, kind)
+            ws.write(r, 2, unit, f.text)
+            src = self.sources.get((name, None))
+            if src and src.field.source:
+                ws.write(r, 7, f"{src.field.source.file_name}, page {src.field.source.page}", f.note)
+        qib, anc = cell["qib_portion_pct"], cell["anchor_portion_pct_of_qib"]
+        rows_ = [
+            ("net_offer_shares", "Net offer (shares)", "{ofs}-{emp}", ["ofs", "emp"], "count", "shares",
+             "offer shares - employee reservation"),
+            ("qib_portion_shares", "QIB portion (shares)", "{net}*{qib}/100", ["net", "qib"], "count", "shares",
+             "net offer x QIB %"),
+            ("anchor_portion_shares", "Anchor portion (shares, most allowed)", "{qibs}*{anc}/100", ["qibs", "anc"],
+             "count", "shares", "QIB portion x anchor %; an actual anchor allocation can only be smaller"),
+            ("full_book_shares", "Full book (shares)", "{net}-{ancs}", ["net", "ancs"], "count", "shares",
+             "net offer - anchor portion"),
+            ("full_book", "Full book at price used", "{fbs}*{p}/10^7", ["fbs", "p"], "crore", "INR crore",
+             "the largest application the book takes outside the anchor round"),
+        ]
+        refs_: dict[str, str | None] = {"ofs": ofs, "emp": emp, "qib": qib, "anc": anc, "p": p}
+        short = {"net_offer_shares": "net", "qib_portion_shares": "qibs", "anchor_portion_shares": "ancs",
+                 "full_book_shares": "fbs"}
+        for metric, label, expr, needs, kind, unit, how in rows_:
+            r += 1
+            ws.write(r, 0, label, f.bold if metric == "full_book" else f.label)
+            refs = [refs_.get(n) for n in needs]
+            addr = self._formula(ws, r, 1, expr.format(**{k: v or "" for k, v in refs_.items()}), refs, kind,
+                                 self._cached(metric))
+            if all(refs):
+                self.cells[(metric, None)] = (addr, self._cached(metric))
+            refs_[short.get(metric, metric)] = addr if all(refs) else None
+            ws.write(r, 2, unit, f.text)
+            ws.write(r, 7, how, f.note)
+        self.offer_cells = {"price": p, "post": post, "fv": fv, "lot": cell["min_bid_lot"],
+                            "full_book": refs_.get("full_book")}
 
         # Financials block
         r += 2
@@ -589,6 +641,176 @@ class _Book:
         ws.write(top + len(res.tests) + 2, 0, "Headroom is a formula on the bank's limits, not a bid suggestion.",
                  f.note)
 
+    # --- Allotment and limits ----------------------------------------------------------
+
+    def write_allotment(self) -> None:
+        ws, f, plan = self.ws["Allotment"], self.f, self.allotment
+        ws.set_column(0, 0, 40)
+        ws.set_column(1, 12, 15)
+        ws.set_column(13, 13, 40)
+        ws.write(0, 0, "Application, expected allotment and exposure limits", f.title)
+        ws.write(1, 0, "Yellow cells are analyst inputs. Oversubscription multiples are scenarios, not forecasts. "
+                       "Nothing here suggests an amount to apply for.", f.subtitle)
+        oc = {k: (f"'Working'!{v}" if v else None) for k, v in self.offer_cells.items()}
+
+        def link(r: int, label: str, target: str | None, kind: str, cached: Decimal | None) -> str | None:
+            ws.write(r, 0, label, f.label)
+            if target is None:
+                ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
+                return None
+            ws.write_formula(r, 1, f"={target}", f.num(kind, "green"), num(cached))
+            return xl_rowcol_to_cell(r, 1)
+
+        def inp(r: int, label: str, value: Decimal | None, kind: str) -> str:
+            ws.write(r, 0, label, f.label)
+            if value is None:
+                ws.write_blank(r, 1, None, f.input(kind))
+            else:
+                ws.write_number(r, 1, float(value), f.input(kind))
+            return xl_rowcol_to_cell(r, 1)
+
+        def const(r: int, label: str, value: Decimal | None, kind: str, note: str) -> str | None:
+            ws.write(r, 0, label, f.label)
+            ws.write(r, 7, note, f.note)
+            if value is None:
+                ws.write(r, 1, "not in policy", f.missing)
+                return None
+            ws.write_number(r, 1, float(value), f.num(kind, "blue"))
+            return xl_rowcol_to_cell(r, 1)
+
+        def calc(r: int, label: str, expr: str, refs: Sequence[str | None], kind: str, cached: Any,
+                 note: str = "", positive: Sequence[str] = ()) -> str | None:
+            ws.write(r, 0, label, f.label)
+            ws.write(r, 7, note, f.note)
+            if any(x is None for x in refs):
+                ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
+                return None
+            ws.write_formula(r, 1, _guard(expr, refs, positive=positive), f.num(kind), cached)
+            return xl_rowcol_to_cell(r, 1)
+
+        fb_metric = next((m for m in self.working.metrics if m.metric == "full_book"), None)
+        w_in = self.working.inputs
+        ws.write(3, 0, "Application", f.section)
+        app = inp(4, "Application (INR crore)", plan.application_crore if plan else None, "crore")
+        fb = link(5, "Full book (INR crore)", oc.get("full_book"), "crore", fb_metric.result if fb_metric else None)
+        ws.write(6, 0, "Within the full book?", f.label)
+        if fb:
+            within = "" if not plan or plan.within_full_book is None else ("yes" if plan.within_full_book else "NO")
+            ws.write_formula(6, 1, f'=IF(AND(ISNUMBER({app}),ISNUMBER({fb})),IF({app}<={fb},"yes","NO"),"")',
+                             f.status(within or "manual_review"), within)
+        price = link(7, "Price used (INR per share)", oc.get("price"), "rupee", self.facts.price)
+        lot = link(8, "Bid lot (shares)", oc.get("lot"), "count", w_in["min_bid_lot"].value
+                   if w_in.get("min_bid_lot") else None)
+        fv = link(9, "Face value (INR per share)", oc.get("fv"), "rupee",
+                  w_in["face_value"].value if w_in.get("face_value") else None)
+        post = link(10, "Post-offer shares", oc.get("post"), "count", self.facts.post_issue_shares)
+        existing = inp(11, "Bank's existing shares (exposure book)", self.facts.bank_existing_shares, "count")
+        hold = const(12, "Holding limit (% of post-issue shares)", plan.holding_limit_pct if plan else None, "raw",
+                     "from the policy rules")
+        calc(13, "Holding limit (shares)", f"{post}*{hold}/100", [post, hold], "count",
+             num(plan.holding_limit_shares) if plan else None)
+        sl = const(14, "Stop-loss (% below the issue price)", plan.stop_loss_pct if plan else None, "raw",
+                   "from the policy rules")
+        slps = calc(15, "Stop-loss per share (INR)", f"{price}*{sl}/100", [price, sl], "rupee",
+                    num(plan.stop_loss_per_share) if plan else None, "price x stop-loss %")
+        calc(16, "Stop-loss trigger price (INR)", f"{price}-{slps}", [price, slps], "rupee",
+             num(plan.stop_loss_trigger_price) if plan else None, "price - stop-loss per share")
+
+        top = 18
+        ws.write(top, 0, "Expected allotment by QIB oversubscription", f.section)
+        headers = ["Times subscribed", "Expected allotment (INR cr)", "Lots (whole)", "Shares", "Value (INR cr)",
+                   "Face value (INR lakh)", "% of post-issue", "Holding with existing", "Below holding limit?",
+                   "Engine value (INR cr)", "Agrees"]
+        for c, h in enumerate(headers):
+            ws.write(top + 1, c, h, f.header)
+        scen = {s.times: s for s in (plan.scenarios if plan else [])}
+        for i, t in enumerate(self.times):
+            r = top + 2 + i
+            s_ = scen.get(Decimal(t))
+            ws.write_number(r, 0, float(t), f.input("raw"))
+            a0 = xl_rowcol_to_cell(r, 0)
+            cells = [xl_rowcol_to_cell(r, c) for c in range(11)]
+            if None in (price, lot, post):
+                ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
+                continue
+            ws.write_formula(r, 1, _guard(f"{app}/{a0}", [app, a0], positive=[a0]), f.num("crore"),
+                             num(s_.expected_allotment_crore) if s_ else "")
+            ws.write_formula(r, 2, _guard(f"ROUNDDOWN({cells[1]}*10^7/{price}/{lot},0)", [cells[1], price, lot],
+                                          positive=[price, lot]), f.num("count"), num(s_.lots) if s_ else "")
+            ws.write_formula(r, 3, _guard(f"{cells[2]}*{lot}", [cells[2], lot]), f.num("count"),
+                             num(s_.shares) if s_ else "")
+            ws.write_formula(r, 4, _guard(f"{cells[3]}*{price}/10^7", [cells[3], price]), f.num("crore"),
+                             num(s_.value_crore) if s_ else "")
+            if fv:
+                ws.write_formula(r, 5, _guard(f"{cells[3]}*{fv}/10^5", [cells[3], fv]), f.num("rupee"),
+                                 num(s_.face_value_lakh) if s_ else "")
+            ws.write_formula(r, 6, _guard(f"{cells[3]}/{post}", [cells[3], post], positive=[post]),
+                             f.num("percent"), float(s_.pct_of_post_issue / 100) if s_ and s_.pct_of_post_issue
+                             is not None else "")
+            ws.write_formula(r, 7, _guard(f"({existing}+{cells[3]})/{post}", [existing, cells[3], post],
+                                          positive=[post]), f.num("percent"),
+                             float(s_.holding_pct / 100) if s_ and s_.holding_pct is not None else "")
+            ok = "" if not s_ or s_.holding_ok is None else ("yes" if s_.holding_ok else "NO")
+            if hold:
+                ws.write_formula(r, 8, f'=IF(ISNUMBER({cells[7]}),IF({cells[7]}<{hold}/100,"yes","NO"),"")',
+                                 f.status(ok or "manual_review"), ok)
+            if s_ and s_.value_crore is not None:
+                ws.write_number(r, 9, float(s_.value_crore), f.num("crore", "blue"))
+            e, x = cells[9], cells[4]
+            ws.write_formula(r, 10, f'=IF(ISNUMBER({e}),IF(ISNUMBER({x}),IF(ABS({x}-{e})<=1E-9*MAX(1,ABS({e})),'
+                                    f'"yes","NO"),"NO"),IF(ISNUMBER({x}),"NO","yes"))', f.status("yes"), "yes")
+        r = top + 2 + len(self.times)
+        ws.write(r, 0, "The policy's holding and group-exposure checks use the largest expected allotment "
+                       "(the lowest multiple) unless the analyst types an allotment.", f.note)
+
+        r += 2
+        ws.write(r, 0, "Exposure limits (the bank's limits book)", f.section)
+        book = self.limits_book
+        ws.write(r + 1, 0, f"As of {book.as_of or 'date not stated'}; {book.source or 'source not stated'}"
+                 if book else "No limits book entered: add it in the analyst inputs.", f.note)
+        bases = {}
+        for j, (key, label) in enumerate([("net_worth", "Net worth (INR crore)"),
+                                           ("capital_and_reserves", "Paid-up capital and reserves (INR crore)"),
+                                           ("capital_funds", "Capital funds, Tier I + II (INR crore)")]):
+            bases[key] = inp(r + 2 + j, label, getattr(book, f"{key}_crore") if book else None, "crore")
+        top = r + 6
+        headers = ["Limit", "Kind", "Applies to", "Basis", "% of basis", "Limit (INR cr)", "Current exposure",
+                   "Available", "This application", "Room after", "Status (live)", "Status (engine)", "Clause"]
+        for c, h in enumerate(headers):
+            ws.write(top, c, h, f.header)
+        lines = {ln.id: ln for ln in (book.lines if book else [])}
+        for i, res in enumerate(self.limits):
+            r = top + 1 + i
+            ln = lines.get(res.id)
+            c = [xl_rowcol_to_cell(r, k) for k in range(13)]
+            ws.write(r, 0, res.name, f.text)
+            ws.write(r, 1, res.kind, f.text)
+            ws.write(r, 2, ln.applies_to if ln else "all", f.text)
+            ws.write(r, 3, res.basis, f.text)
+            ws.write_number(r, 4, float(res.pct), f.input("raw"))
+            base = bases[ln.basis] if ln else None
+            ws.write_formula(r, 5, _guard(f"{base}*{c[4]}/100", [base, c[4]]), f.num("crore"),
+                             num(res.limit_crore) if res.limit_crore is not None else "")
+            if res.current_exposure_crore is None:
+                ws.write_blank(r, 6, None, f.input("crore"))
+            else:
+                ws.write_number(r, 6, float(res.current_exposure_crore), f.input("crore"))
+            ws.write_formula(r, 7, _guard(f"{c[5]}-{c[6]}", [c[5], c[6]]), f.num("crore"),
+                             num(res.available_crore) if res.available_crore is not None else "")
+            ws.write_formula(r, 8, f"={app}", f.num("crore"), num(res.application_crore)
+                             if res.application_crore is not None else "")
+            ws.write_formula(r, 9, _guard(f"{c[7]}-{c[8]}", [c[7], c[8]]), f.num("crore"),
+                             num(res.after_application_crore) if res.after_application_crore is not None else "")
+            if res.status == "not_applicable":
+                ws.write(r, 10, "not_applicable", f.text)
+            else:
+                ws.write_formula(r, 10, f'=IF(ISNUMBER({c[9]}),IF({c[9]}>=0,"pass","fail"),"manual_review")',
+                                 f.status(res.status), res.status)
+            ws.write(r, 11, res.status, f.status(res.status))
+            ws.write(r, 12, res.clause or "", f.text)
+        ws.write(top + 2 + len(self.limits), 0, "Room after = limit - current exposure - this application. "
+                 "A formula on the bank's limits, not a bid suggestion.", f.note)
+
     # --- Exceptions and conflicts ---------------------------------------------------
 
     def exceptions(self) -> list[dict[str, str]]:
@@ -767,6 +989,7 @@ class _Book:
         self.write_working()
         self.write_reconciliation()
         self.write_policy()
+        self.write_allotment()
         n_exc = self.write_exceptions()
         n_con = self.write_conflicts()
         self.write_cover(n_exc, n_con)
@@ -777,7 +1000,11 @@ class _Book:
 def build_ipo_working_xlsx(*, ipo: IPORecord, documents: Sequence[DocumentRecord], fields: Sequence[ExtractedField],
                            working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
                            generated_by: str, generated_at: datetime,
-                           approval: str = "Draft: not submitted for approval") -> bytes:
-    book = _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at)
+                           approval: str = "Draft: not submitted for approval",
+                           allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
+                           limits_book: LimitsBook | None = None,
+                           oversubscription_times: Sequence[Decimal] | None = None) -> bytes:
+    book = _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at,
+                 allotment, limits, limits_book, oversubscription_times)
     book.approval = approval
     return book.build()
