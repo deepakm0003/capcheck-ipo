@@ -22,6 +22,7 @@ from capcheck.extract.candidates import FieldSpec, extract_candidates
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
 from capcheck.extract.passages import read_passages
 from capcheck.extract.verify import FieldResult, to_records, verify
+from capcheck.llm.background import to_fields, topics_with_material, write_background
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
 from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
@@ -126,7 +127,7 @@ def respect_reviews(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[E
 
 def _default_gateway(audit) -> Gateway | None:
     settings = get_settings()
-    if not ai_check_enabled():
+    if not (ai_check_enabled() or ai_background_enabled()):
         return None
     return build_gateway(settings, audit)
 
@@ -134,6 +135,11 @@ def _default_gateway(audit) -> Gateway | None:
 def ai_check_enabled() -> bool:
     s = get_settings()
     return s.ai_label_check and s.ai_mode is not AIMode.DETERMINISTIC_ONLY
+
+
+def ai_background_enabled() -> bool:
+    s = get_settings()
+    return s.ai_background and s.ai_mode is not AIMode.DETERMINISTIC_ONLY
 
 
 def run_job(job_id: UUID, *, repo, store, audit,
@@ -159,7 +165,14 @@ def run_job(job_id: UUID, *, repo, store, audit,
             ai = {"status": "skipped", "reason": "no table labels to check"}
         else:
             ai = {"status": "queued", "labels": len(items_from_map(label_map))}
-        summary = {**analysis.summary(), "ai_label_check": ai}
+        topics = topics_with_material(records)
+        if not ai_background_enabled():
+            background = {"status": "skipped", "reason": "AI background text switched off"}
+        elif not topics:
+            background = {"status": "skipped", "reason": "no RHP passages to write from"}
+        else:
+            background = {"status": "queued", "topics": topics}
+        summary = {**analysis.summary(), "ai_label_check": ai, "ai_background": background}
         repo.update_job(job_id, status="done", summary={**summary, "label_map": label_map},
                         finished_at=datetime.now(UTC))
         audit.record(actor=job.requested_by, role="maker", action="extraction_completed", entity="document",
@@ -171,7 +184,7 @@ def run_job(job_id: UUID, *, repo, store, audit,
         audit.record(actor=job.requested_by, role="maker", action="extraction_failed", entity="document",
                      entity_id=str(job.document_id), after={"error": message})
         return
-    if ai["status"] == "queued" and after is not None:
+    if (ai["status"] == "queued" or background["status"] == "queued") and after is not None:
         after(job_id)
 
 
@@ -204,6 +217,35 @@ def run_label_check_job(job_id: UUID, *, repo, audit, gateway: Gateway | None | 
     repo.update_job(job_id, summary={**(job.summary or {}), "ai_label_check": ai})
     audit.record(actor=job.requested_by, role="maker", action="ai_label_check_finished", entity="document",
                  entity_id=str(doc.id), after={"job_id": str(job_id), **ai})
+    _write_background(job_id, repo=repo, audit=audit, gateway=gw)
+
+
+def _write_background(job_id: UUID, *, repo, audit, gateway: Gateway | None) -> None:
+    """AI TEXT for the note's background, in the LLM worker after the label check. Replies with
+    a figure or a word of advice are refused by the guard; any failure leaves the passages as
+    printed for the note to use."""
+    job = repo.get_job(job_id)
+    doc = repo.get_document(job.document_id)
+    background = (job.summary or {}).get("ai_background") or {}
+    if background.get("status") != "queued":
+        return
+    if gateway is None:
+        background = {"status": "skipped", "reason": "AI background text switched off"}
+    else:
+        try:
+            drafts, skipped = write_background(gateway, repo.latest_fields(doc.ipo_id), ipo_id=doc.ipo_id,
+                                               classification=doc.confidentiality, actor=job.requested_by)
+        except Exception as exc:  # noqa: BLE001 - AI is optional; record and carry on
+            log.exception("background text for job %s failed", job_id)
+            background = {"status": "skipped", "reason": f"{type(exc).__name__}: {exc}"[:300]}
+        else:
+            written = to_fields(drafts, ipo_id=doc.ipo_id, document_id=doc.id, file_name=doc.file_name)
+            repo.add_fields(written, reason=f"AI background text for extraction job {job_id}")
+            background = {"status": "done" if written else "skipped", "topics": [d.topic for d in drafts],
+                          "skipped": skipped, "model": drafts[0].model if drafts else None}
+    repo.update_job(job_id, summary={**(job.summary or {}), "ai_background": background})
+    audit.record(actor=job.requested_by, role="maker", action="ai_background_finished", entity="document",
+                 entity_id=str(doc.id), after={"job_id": str(job_id), **background})
 
 
 def run_job_by_id(job_id: str) -> None:
