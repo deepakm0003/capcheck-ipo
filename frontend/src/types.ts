@@ -57,7 +57,7 @@ export interface NoteRef {
 }
 
 export interface Part { text?: string | null; ref?: string | null }
-export interface Para { kind: "para"; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[] }
+export interface Para { kind: "para"; heading?: string | null; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[] }
 export interface NoteTable {
   kind: "table"; columns: string[]; caption: string | null;
   rows: { label: string; labels: RefKind[]; cells: (Part | null)[] }[];
@@ -69,7 +69,7 @@ export interface ICNote {
   policy_version: string; policy_conclusion: string; max_allotment_crore: string | null; binding_rule: string | null;
   sections: { id: string; title: string; blocks: (Para | NoteTable)[] }[];
   refs: Record<string, NoteRef>;
-  stats: { facts: number; calcs: number; inputs: number; pages_cited: number };
+  stats: { facts: number; calcs: number; inputs: number; ai_texts: number; pages_cited: number };
   open_items: string[];
   documents: { id: string; file_name: string; doc_type: string; sha256: string; page_count: number }[];
 }

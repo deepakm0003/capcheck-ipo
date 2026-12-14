@@ -65,6 +65,21 @@ const NAMES: Record<string, string> = {
     name: "name", basis: "basis (consolidated / standalone)", revenue: "revenue from operations", face_value: "face value",
     price: "closing price", pe: "P/E", eps_basic: "EPS, basic", eps_diluted: "EPS, diluted", ronw: "RoNW", nav: "NAV per share",
   }).map(([cell, label]) => [`peer_${String(n).padStart(2, "0")}_${cell}`, `Peer ${n}, ${label}`]))),
+  // people, strengths, strategies and AI text, as capcheck.extract.passages and capcheck.llm.background name them
+  ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => i + 1).flatMap((n) => [
+    [`strength_${String(n).padStart(2, "0")}`, `Competitive strength ${n}`],
+    [`strategy_${String(n).padStart(2, "0")}`, `Business strategy ${n}`]])),
+  ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => i + 1).flatMap((n) => Object.entries({
+    name: "name", designation: "designation", din: "DIN", profile: "brief profile",
+  }).map(([cell, label]) => [`director_${String(n).padStart(2, "0")}_${cell}`, `Director ${n}, ${label}`]))),
+  ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => i + 1).flatMap((n) => Object.entries({
+    name: "name", profile: "background",
+  }).map(([cell, label]) => [`promoter_${String(n).padStart(2, "0")}_${cell}`, `Promoter ${n}, ${label}`]))),
+  ...Object.fromEntries(Object.entries({
+    promoters: "promoter background", history: "business background", overview: "business overview",
+    products: "products", strengths: "competitive strengths", strategies: "key business strategies",
+  }).map(([topic, label]) => [`ai_text_${topic}`, `AI text: ${label}`])),
+  offer_open_date: "Offer opens on", offer_close_date: "Offer closes on", anchor_bidding_date: "Anchor investor bidding date",
   offer_for_sale_shares: "Offer for sale, shares",
   employee_reservation_shares: "Employee reservation, shares",
   post_offer_shares: "Shares after the offer",
