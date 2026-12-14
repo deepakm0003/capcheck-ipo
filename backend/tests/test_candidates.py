@@ -97,3 +97,28 @@ def test_real_rhp_candidates():
     assert values("offer_for_sale_shares") == {(89, Decimal("12174046")), (111, Decimal("12174046"))}
     assert values("post_offer_shares") == {(89, Decimal("57282100"))}
     assert all(c.placeholder for c in found["cap_price_times_face_value"])
+
+
+def test_whole_line_text_field_takes_the_line_as_printed():
+    page = text_page(0, ["EXAMPLE LIMITED", "OUR PROMOTERS: ANIL KUMAR AND BINA SHAH", "Registered Office: here"])
+    found = extract_candidates([page], SectionMap([], 1, 0), [SPEC["promoters"]])
+    (c,) = found["promoters"]
+    assert c.value == "ANIL KUMAR AND BINA SHAH" and c.unit is Unit.TEXT and c.printed == c.value
+    assert c.bbox[1] > 100  # the box is on the second line, at the value
+
+
+def test_text_values_keep_their_words_and_dates_become_iso():
+    from capcheck.extract.candidates import bare, loose_key
+
+    page = text_page(0, ["Corporate Identity Number: U12345KA2003PLC012345 and a certificate of incorporation",
+                         "Our Company was originally incorporated as \"Example Private Limited\" under the Act",
+                         "pursuant to a certificate of incorporation dated December 18, 2003 issued by the RoC"])
+    smap = SectionMap([section("GENERAL INFORMATION", 1, 1), section("HISTORY AND CERTAIN CORPORATE MATTERS", 1, 1)],
+                      1, 0)
+    found = extract_candidates([page], smap, [SPEC["cin"], SPEC["original_name"], SPEC["incorporation_date"]])
+    assert found["cin"][0].value == "U12345KA2003PLC012345"
+    assert found["original_name"][0].value == "Example Private Limited"
+    assert found["incorporation_date"][0].value == "2003-12-18" and found["incorporation_date"][0].unit is Unit.DATE
+    assert loose_key("ANKIT KUMAR, ARVIND LAKSHMIKUMAR") == loose_key("Ankit Kumar, Arvind Lakshmikumar")
+    assert loose_key("No. 12, Industrial Area, Bengaluru") == loose_key("No 12 Industrial Area Bengaluru")
+    assert bare("\"Sarnoff,") == "Sarnoff" and bare("(Limited)") == "Limited" and bare("India.") == "India"

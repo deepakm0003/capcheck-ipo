@@ -20,6 +20,7 @@ from capcheck.extract.basis import BasisStatement, find_basis_statement
 from capcheck.extract.basis_tables import finish_basis, read_basis_tables
 from capcheck.extract.candidates import FieldSpec, extract_candidates
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
+from capcheck.extract.passages import read_passages
 from capcheck.extract.verify import FieldResult, to_records, verify
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
@@ -83,6 +84,10 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
         results += tables.text_results
         extra = extra + tables.text_specs
         finish_basis(results, tables)
+    if doc_type in {"rhp", "drhp"}:  # verbatim prose and people for the IC note
+        prose = read_passages(pages, sections)
+        results += prose.results
+        extra = extra + prose.specs
     return Analysis(
         page_count=len(pages), sections=sections, basis=basis, results=results, spec_version=version,
         seconds=time.perf_counter() - started,
