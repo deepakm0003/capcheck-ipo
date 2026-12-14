@@ -46,7 +46,7 @@ export interface Approval {
 }
 
 // --- IC note -------------------------------------------------------------------------
-export type RefKind = "FACT" | "CALC" | "INPUT";
+export type RefKind = "FACT" | "CALC" | "INPUT" | "AI TEXT";
 
 export interface NoteRef {
   id: string; kind: RefKind; label: string; display: string; text: string; unit: string; period: string | null;
@@ -154,6 +154,8 @@ export interface AnalystInputs {
   group_existing_exposure_crore?: string | null; acquisition_price?: string | null; current_price?: string | null;
   application_crore?: string | null; oversubscription_times?: string[] | null; limits_book?: LimitsBook | null;
   cost_of_funds_pct?: string | null; days_blocked?: string | null;
+  sector_industry?: string | null; expected_listing_premium?: string | null; tentative_listing_date?: string | null;
+  rbi_defaulter_check?: "not on the list" | "on the list" | null; rbi_defaulter_checked_on?: string | null;
 }
 
 export interface InputsOut {

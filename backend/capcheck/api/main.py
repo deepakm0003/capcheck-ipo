@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -508,10 +508,20 @@ class AnalystInputs(BaseModel):
     # Cost of funds while the bid money is blocked: annual rate, and days from issue close to refund.
     cost_of_funds_pct: Decimal | None = Field(default=None, gt=0, le=30)
     days_blocked: Decimal | None = Field(default=None, gt=0, le=60)
+    # IC note lines the documents do not state. The listing premium is an analyst's figure,
+    # never computed or guessed; the RBI defaulter list is a check a person makes and records.
+    sector_industry: str | None = Field(default=None, max_length=120)
+    expected_listing_premium: Decimal | None = Field(default=None, ge=0)  # INR per share
+    tentative_listing_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    rbi_defaulter_check: Literal["not on the list", "on the list"] | None = None
+    rbi_defaulter_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 # Analyst inputs that feed the allotment plan and limits table, not the policy facts directly.
 PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "cost_of_funds_pct", "days_blocked"}
+# Analyst inputs that appear only in the IC note.
+NOTE_INPUTS = {"sector_industry", "expected_listing_premium", "tentative_listing_date", "rbi_defaulter_check",
+               "rbi_defaulter_checked_on"}
 
 
 class PolicyResultOut(BaseModel):
@@ -599,7 +609,7 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_
                           bank_capital_and_reserves_crore=(inputs.limits_book.capital_and_reserves_crore
                                                            if inputs.limits_book else None),
                           days_blocked=inputs.days_blocked, cost_of_funds_pct=inputs.cost_of_funds_pct)
-    values = inputs.model_dump(exclude=PLAN_INPUTS)
+    values = inputs.model_dump(exclude=PLAN_INPUTS | NOTE_INPUTS)
     source = "typed" if values.get("proposed_allotment_crore") is not None else None
     if source is None and plan.largest_expected_allotment_crore is not None:
         values["proposed_allotment_crore"] = plan.largest_expected_allotment_crore

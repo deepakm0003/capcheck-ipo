@@ -21,7 +21,7 @@ INK = RGBColor(0x1C, 0x1B, 0x22)
 GREY = RGBColor(0x6B, 0x68, 0x75)
 RED = RGBColor(0xB3, 0x30, 0x2A)
 GREEN = RGBColor(0x1E, 0x6A, 0x56)
-PREFIX = {"FACT": "F", "CALC": "C", "INPUT": "I"}
+PREFIX = {"FACT": "F", "CALC": "C", "INPUT": "I", "AI TEXT": "A"}
 # Characters XML 1.0 does not allow; PDF text can contain them and Word would refuse the file.
 _NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 

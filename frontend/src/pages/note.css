@@ -55,6 +55,7 @@
 .lab.fact { background: #fff3bf; color: #6b5300; }
 .lab.calc { background: var(--navy); color: #fff; }
 .lab.input { background: var(--chip); color: var(--ink2); }
+.lab.ai { background: #ede9fe; color: #4c1d95; }
 .lab.text { color: #aab3c7; padding-left: 0; }
 .lab.flag { background: #c2410c; color: #fff; }
 .lab.okp { background: var(--fax); color: #fff; }

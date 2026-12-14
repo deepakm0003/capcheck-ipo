@@ -5,6 +5,8 @@ a reference to one of:
   FACT   a value read from a document, with its page, position and quote
   CALC   a result of the calculation engine, with its formula and the references it used
   INPUT  a value an analyst entered (not in the documents), with who entered it and when
+A paragraph may also be labelled AI TEXT: prose a model wrote over verbatim passages of the
+RHP, which it cites (FACT references to the passages); such prose carries no figure at all.
 So a reader can open any number and see where it came from, and a test can prove that no
 text part carries a figure of its own.
 """
@@ -19,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from capcheck.domain.records import SourceRef
 
-Kind = Literal["FACT", "CALC", "INPUT"]
+Kind = Literal["FACT", "CALC", "INPUT", "AI TEXT"]
 
 
 class RefInput(BaseModel):

@@ -7,14 +7,15 @@ import { shortTime } from "../format";
 import type { ICNote, NoteRef, NoteTable, Para, Part, RefKind } from "../types";
 import "./note.css";
 
-const KIND_WORD: Record<RefKind, string> = { FACT: "Fact", CALC: "Calculation", INPUT: "Analyst input" };
+const KIND_WORD: Record<RefKind, string> = { FACT: "Fact", CALC: "Calculation", INPUT: "Analyst input", "AI TEXT": "AI text" };
+const KIND_CLASS: Record<RefKind, string> = { FACT: "fact", CALC: "calc", INPUT: "input", "AI TEXT": "ai" };
 
 function Labels({ labels, tone }: { labels: RefKind[]; tone?: string }) {
   return (
     <span className={`labels ${tone ?? ""}`}>
       {tone === "flag" && <span className="lab flag">! Point</span>}
       {tone === "ok" && <span className="lab okp">✓ Met</span>}
-      {labels.length ? labels.map((l) => <span key={l} className={`lab ${l.toLowerCase()}`}>{l}</span>)
+      {labels.length ? labels.map((l) => <span key={l} className={`lab ${KIND_CLASS[l]}`}>{l}</span>)
         : !tone || tone === "plain" ? <span className="lab text">TEXT</span> : null}
     </span>
   );
@@ -24,7 +25,7 @@ function RefButton({ r, table, selected, onPick }: {
   r: NoteRef; table?: boolean; selected: boolean; onPick: (id: string) => void;
 }) {
   return (
-    <button className={`ref ${r.kind.toLowerCase()}${selected ? " selected" : ""} num`} onClick={() => onPick(r.id)}
+    <button className={`ref ${KIND_CLASS[r.kind]}${selected ? " selected" : ""} num`} onClick={() => onPick(r.id)}
       title={`${KIND_WORD[r.kind]}: ${r.label}. Click to see where it came from.`}>
       {table ? r.display : r.text}
     </button>
@@ -115,7 +116,7 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
           <button className="crumb close" onClick={() => setTrail([])} aria-label="Close">✕</button>
         </div>
         <div className="rowflex" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
-          <span className={`kind ${r.kind.toLowerCase()}`}>{KIND_WORD[r.kind]}</span>
+          <span className={`kind ${KIND_CLASS[r.kind]}`}>{KIND_WORD[r.kind]}</span>
           <h3>{r.label}</h3>
           <span className="insp-value num">{r.text}</span>
         </div>
@@ -138,7 +139,7 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
                 {r.inputs.map((i, k) => (
                   <li key={k}>
                     {i.ref
-                      ? <button className={`ref ${note.refs[i.ref].kind.toLowerCase()} num`} onClick={() => go(i.ref!)}>
+                      ? <button className={`ref ${KIND_CLASS[note.refs[i.ref].kind]} num`} onClick={() => go(i.ref!)}>
                           {i.text}</button>
                       : <span className="num">{i.text}</span>}
                     <span className="muted"> {i.name}</span>
