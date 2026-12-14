@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
+from capcheck.domain.dates import DateParseError, parse_date
 from capcheck.domain.numbers import NumberParseError, Unit, convert, parse_number
 from capcheck.domain.records import (
     Basis,
@@ -34,7 +35,7 @@ from capcheck.domain.records import (
     ValidationStatus,
 )
 from capcheck.extract.basis import BasisStatement
-from capcheck.extract.candidates import Candidate, FieldSpec
+from capcheck.extract.candidates import Candidate, FieldSpec, text_key
 from capcheck.pdf.model import Page
 
 _MONEY = {Unit.RUPEE, Unit.THOUSAND, Unit.LAKH, Unit.MILLION, Unit.CRORE, Unit.BILLION}
@@ -52,27 +53,42 @@ def anchor_ok(c: Candidate, pages: dict[int, Page]) -> bool:
     page = pages.get(c.page)
     if page is None:
         return False
+    pieces = c.printed.split()
+    if len(pieces) > 1:  # a date or a name spans several words: each must sit inside the cited box
+        inside = sorted((w for w in page.words if _overlap(w.bbox, c.bbox) > 0.8),
+                        key=lambda w: (round((w.bbox[1] + w.bbox[3]) / 2), w.bbox[0]))
+        joined = " ".join(w.text for w in inside)
+        return c.printed in {joined, joined.rstrip(",.;:")}
     return any(w.text == c.printed and _overlap(w.bbox, c.bbox) > 0.8 for w in page.words)
 
 
 def round_trip_ok(c: Candidate) -> bool:
     if c.placeholder:
         return True
-    text = c.printed.strip().rstrip("#*^,.;")
+    text = c.printed.strip().strip("\"“”").rstrip("#*^,.;")
     if text.startswith("(") and text.endswith("%)"):
         text = f"({text[1:-2]})"
     if text in {"-", "–", "—", "Nil", "nil", "NIL"}:
         return c.value == 0  # nil amount
     if c.value is None:
         return False
+    if c.unit is Unit.DATE:
+        try:
+            return parse_date(c.printed) == c.value
+        except DateParseError:
+            return False
+    if c.unit is Unit.TEXT:
+        return isinstance(c.value, str) and text_key(c.printed) == text_key(c.value)
     try:
-        return parse_number(text) == c.value
+        return parse_number(text.removesuffix("/-")) == c.value
     except NumberParseError:
         return False
 
 
-def comparable(value: Decimal, unit: Unit | None) -> Decimal:
+def comparable(value: Decimal | str, unit: Unit | None) -> Decimal | str:
     """Amounts in rupees for money, unchanged otherwise, so sources in lakh and crore compare."""
+    if isinstance(value, str):
+        return value  # a date (ISO) or a name as printed
     return convert(value, unit, Unit.RUPEE) if unit in _MONEY else value
 
 
@@ -80,7 +96,7 @@ def comparable(value: Decimal, unit: Unit | None) -> Decimal:
 class FieldResult:
     field: str
     period: str | None
-    value: Decimal | None
+    value: Decimal | str | None
     unit: Unit | None
     confidence: Confidence
     status: ValidationStatus
@@ -115,6 +131,14 @@ IDENTITIES = [
              "profit_before_exceptional_items_and_tax", ((1, "total_income"), (-1, "total_expenses"))),
     Identity("total equity = equity share capital + other equity + instruments entirely equity in nature",
              "total_equity", ((1, "equity_share_capital"), (1, "other_equity"), (1, "instruments_entirely_equity"))),
+    # NSE post-anchor parameters: the category split must add up to the issue.
+    Identity("issue size after anchor = QIB (net of anchor) + NII + retail + employee reservation",
+             "total_issue_shares_ex_anchor", ((1, "qib_shares_net_of_anchor"), (1, "nii_shares"), (1, "retail_shares"),
+                                              (1, "employee_reservation_shares")), applies_to_periods=False),
+    Identity("NII = NII above 10 lakh + NII 2 to 10 lakh", "nii_shares",
+             ((1, "nii_big_shares"), (1, "nii_small_shares")), applies_to_periods=False),
+    Identity("offer for sale = issue size after anchor + anchor allocation", "offer_for_sale_shares",
+             ((1, "total_issue_shares_ex_anchor"), (1, "anchor_shares_allocated")), applies_to_periods=False),
 ]
 
 
@@ -149,6 +173,8 @@ def _agree(cands: list[Candidate]) -> tuple[bool, str]:
     if any(v is None for v in values):
         return all(v is None for v in values), ""
     units = {c.unit for c in cands}
+    if any(isinstance(v, str) for v in values):
+        return len({text_key(str(v)) for v in values}) == 1, ""
     exponents = {v.as_tuple().exponent for v in values}
     if len(exponents) > 1 and len(units) == 1:
         coarse = Decimal(1).scaleb(max(exponents))
@@ -198,7 +224,7 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
     # Report the most precise printing; among equals, the first found (sections are searched
     # in order of authority, and max() keeps the first of equal keys).
     def decimals(c: Candidate) -> int:
-        return -c.value.as_tuple().exponent if c.value is not None else -1
+        return -c.value.as_tuple().exponent if isinstance(c.value, Decimal) else -1
 
     best = max(good, key=decimals)
     locations = len({(c.page, c.bbox) for c in good})
@@ -215,7 +241,7 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
 def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> None:
     def value(f: str, period: str | None) -> tuple[Decimal, Unit | None] | None:
         r = results.get((f, period))
-        if r is None or r.value is None or r.confidence is Confidence.RED:
+        if r is None or not isinstance(r.value, Decimal) or r.confidence is Confidence.RED:
             return None
         return r.value, r.unit
 
