@@ -1,0 +1,138 @@
+# Field specifications for the NSE issue snapshots (version 1): the "Security Parameters
+# (Post Anchor)" sheet and the public "Issue Information - NSE India" page, saved as PDF.
+#
+# Both print the issue dates, price band, lot size, face value, employee discount and the
+# offer size, so they are a second source for the RHP and the price band advertisement:
+# a field id shared with fields_v1.yaml / price_band_ad_v1.yaml is cross-checked across
+# documents by the pipeline (same value confirms, a different value is a conflict).
+# The parameters sheet also splits the issue by category in shares, after the anchor
+# allocation; those fields are new and are checked against the RHP's offer structure by
+# capcheck.engine.anchor. No contents page: every pattern searches the whole document.
+# unit: money | percent | rupee | count | multiple | date | text
+
+version: nse_post_anchor_v1
+
+fields:
+  - id: offer_open_date
+    kind: text
+    pattern: 'Issue Period\s*(?P<value>\d{1,2}-[A-Z][a-z]{2}-\d{4}) to \d{1,2}-[A-Z][a-z]{2}-\d{4}'
+    unit: date
+    criticality: critical
+
+  - id: offer_close_date
+    kind: text
+    patterns:
+      - 'Issue Period\s*\d{1,2}-[A-Z][a-z]{2}-\d{4} to (?P<value>\d{1,2}-[A-Z][a-z]{2}-\d{4})'
+      - 'QIB and NIB Closure Date & Time (?P<value>\d{1,2}-[A-Z][a-z]{2}-\d{4})'
+    unit: date
+    criticality: critical
+
+  - id: price_band_lower
+    kind: text
+    pattern: 'Price Range\s*Rs\.?\s*(?P<value>\d[\d,]*(?:\.\d+)?) to Rs\.?\s*\d[\d,]*(?:\.\d+)? per Equity Share'
+    unit: rupee
+    criticality: critical
+
+  - id: price_band_upper
+    kind: text
+    patterns:
+      - 'Price Range\s*Rs\.?\s*\d[\d,]*(?:\.\d+)? to Rs\.?\s*(?P<value>\d[\d,]*(?:\.\d+)?) per Equity Share'
+      - 'Higher end of the Price Band of Rs\.?\s*(?P<value>\d[\d,]*(?:\.\d+)?)'
+      - 'Calculated at Higher Price band of Rs\.?\s*(?P<value>\d[\d,]*(?:\.\d+)?)'
+    unit: rupee
+    criticality: critical
+
+  - id: face_value
+    kind: text
+    pattern: 'Face Value\s*Rs\.?\s*(?P<value>\d+(?:\.\d+)?) per Equity Share'
+    unit: rupee
+    criticality: critical
+
+  - id: min_bid_lot
+    kind: text
+    patterns:
+      - '(?:Lot size|Bid Lot)\s*(?P<value>\d+) Equity shares and in multiples thereof'
+      - 'Minimum Order (?:Size\s*)?(?P<value>\d+) Equity Shares'
+    unit: count
+    criticality: critical
+
+  - id: employee_discount
+    kind: text
+    pattern: 'Discount\s*Rs\.?\s*(?P<value>\d[\d,]*(?:\.\d+)?) per Equity Share (?:offered )?to Eligible Employees'
+    unit: rupee
+    criticality: non_critical
+
+  - id: offer_for_sale_shares
+    kind: text
+    pattern: 'Offer for Sale of up to (?P<value>\d[\d,]+) Equity Shares'
+    unit: count
+    criticality: critical
+
+  - id: employee_reservation_shares
+    kind: text
+    patterns:
+      - 'Employee Reservation Portion of up to (?P<value>\d[\d,]+) Equity Shares'
+      - 'Eligible Up to (?P<value>\d[\d,]+)(?: \d+){1,2} Equity Shares'  # category table: label, serial and lot interleave
+    unit: count
+    criticality: non_critical
+
+  - id: anchor_shares_allocated
+    kind: text
+    patterns:
+      - '(?:Anchor\s+)?reservation(?:\s+\S+){0,3}?\s+portion of (?P<value>\d[\d,]+)'  # web page: a page break and menu words interleave
+      - 'Excluding(?:\s+\S+){0,3}?\s+Anchor portion(?:\s+\S+){0,3}?\s+of (?P<value>\d[\d,]+)'
+    unit: count
+    criticality: critical
+
+  # Category split of the issue after the anchor allocation, in shares (parameters sheet, page 2).
+  - id: qib_shares_net_of_anchor
+    kind: text
+    pattern: 'Not more than(?:\s+\S+){0,12}?\s+(?P<value>\d[\d,]{5,}) Equity Shares'
+    unit: count
+    criticality: critical
+
+  - id: nii_shares
+    kind: text
+    pattern: 'NIB\s+2\s+(?P<value>\d[\d,]{5,}) Equity Shares'
+    unit: count
+    criticality: critical
+
+  - id: nii_big_shares
+    kind: text
+    pattern: 'NIB \(Above 10 (?P<value>\d[\d,]{5,}) Equity Shares'
+    unit: count
+    criticality: non_critical
+
+  - id: nii_small_shares
+    kind: text
+    pattern: '200001 to (?P<value>\d[\d,]{5,}) Rs\.'
+    unit: count
+    criticality: non_critical
+
+  - id: retail_shares
+    kind: text
+    pattern: '3 Retail (?P<value>\d[\d,]{5,}) \d+ Equity Shares'
+    unit: count
+    criticality: critical
+
+  - id: total_issue_shares_ex_anchor
+    kind: text
+    pattern: 'Total Issue Size (?P<value>\d[\d,]{5,}) \(1\+2\+3\+4\) Equity Shares'
+    unit: count
+    criticality: critical
+
+  - id: qib_max_bid_shares
+    kind: text
+    patterns:
+      - 'Maximum Bid Quantity for QIB "?(?P<value>\d[\d,]{5,}) Equity Shares'
+      - 'QIB (?P<value>\d[\d,]{5,}) Equity shares Rs\.'
+    unit: count
+    criticality: non_critical
+
+  - id: nii_max_bid_shares
+    kind: text
+    patterns:
+      - 'Maximum Bid Quantity for NIB "?(?P<value>\d[\d,]{5,}) Equity Shares'
+      - 'NIB (?P<value>\d[\d,]{5,}) Equity shares Rs\.'
+    unit: count
+    criticality: non_critical

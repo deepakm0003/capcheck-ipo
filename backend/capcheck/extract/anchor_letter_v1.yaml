@@ -1,0 +1,105 @@
+# Field specifications for the anchor investor allocation letter (version 1).
+#
+# The letter the issuer sends the stock exchanges once the anchor book closes. The summary
+# figures below come from its sentences; the TOTAL rows of its tables are added by
+# capcheck.extract.anchor, so most of them are printed in two places and can be GREEN.
+# The per-investor rows (anchor_investor_NNN_name / shares / pct / price / amount /
+# category) are read by capcheck.extract.anchor from the table geometry, not from here.
+# No contents page: every pattern searches the whole document.
+# unit: money | percent | rupee | count | multiple | date | text
+
+version: anchor_letter_v1
+
+fields:
+  - id: anchor_allocation_date
+    kind: text
+    patterns:
+      - 'Date:\s*(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4})'
+      - 'meeting held on (?P<value>[A-Z][a-z]+ \d{1,2}, \d{4})'
+    unit: date
+    criticality: critical
+
+  - id: anchor_shares_allocated
+    kind: text
+    patterns:
+      - 'allocation of (?P<value>\d[\d,]+) Equity Shares in aggregate, to Anchor Investors'
+      - 'Out of the total allocation of (?P<value>\d[\d,]+) Equity Shares to the Anchor Investors'
+    unit: count
+    criticality: critical
+
+  - id: anchor_allocation_price
+    kind: text
+    pattern: 'Anchor Investor Allocation Price of (?:₹|Rs\.?)\s?(?P<value>\d[\d,]*(?:\.\d+)?)/- per Equity Share'
+    unit: rupee
+    criticality: critical
+
+  - id: anchor_share_premium
+    kind: text
+    pattern: 'including share premium of (?:₹|Rs\.?)\s?(?P<value>\d[\d,]*(?:\.\d+)?)/- per Equity Share'
+    unit: rupee
+    criticality: non_critical
+
+  - id: anchor_total_amount
+    kind: text  # printed only in the TOTAL row of the allocation table (read by capcheck.extract.anchor)
+    unit: rupee
+    criticality: critical
+
+  - id: anchor_mf_shares
+    kind: text
+    pattern: '(?P<value>\d[\d,]+) Equity Shares \(i\.e\. [\d.]+% of the total allocation to Anchor Investors\) were allocated to \d+ domestic Mutual Funds'
+    unit: count
+    criticality: non_critical
+
+  - id: anchor_mf_pct
+    kind: text
+    pattern: '\d[\d,]+ Equity Shares \(i\.e\. (?P<value>[\d.]+)% of the total allocation to Anchor Investors\) were allocated to \d+ domestic Mutual Funds'
+    unit: percent
+    criticality: non_critical
+
+  - id: anchor_mf_count
+    kind: text
+    pattern: 'were allocated to (?P<value>\d+) domestic Mutual Funds'
+    unit: count
+    criticality: non_critical
+    note: "Number of fund houses as the letter states it; the letter lists schemes, not houses, so this cannot be recounted."
+
+  - id: anchor_mf_schemes
+    kind: text
+    pattern: 'domestic Mutual Funds applied through a total of (?P<value>\d+) schemes'
+    unit: count
+    criticality: non_critical
+
+  - id: anchor_mf_amount
+    kind: text  # TOTAL row of the mutual fund scheme table
+    unit: rupee
+    criticality: non_critical
+
+  - id: anchor_insurer_shares
+    kind: text
+    pattern: '(?P<value>\d[\d,]+) Equity Shares \(i\.e\. [\d.]+% of the total allocation to Anchor Investors\) were allocated to \d+ Life Insurance Companies'
+    unit: count
+    criticality: non_critical
+
+  - id: anchor_insurer_pct
+    kind: text
+    pattern: '\d[\d,]+ Equity Shares \(i\.e\. (?P<value>[\d.]+)% of the total allocation to Anchor Investors\) were allocated to \d+ Life Insurance Companies'
+    unit: percent
+    criticality: non_critical
+
+  - id: anchor_insurer_count
+    kind: text
+    pattern: 'were allocated to (?P<value>\d+) Life Insurance Companies'
+    unit: count
+    criticality: non_critical
+    note: "Number of insurers as the letter states it; the letter lists schemes, not companies, so this cannot be recounted."
+
+  - id: anchor_insurer_schemes
+    kind: text
+    pattern: 'Life Insurance Companies \(through (?P<value>\d+) schemes\)'
+    unit: count
+    criticality: non_critical
+
+  - id: anchor_insurer_amount
+    kind: text  # TOTAL row of the life insurer table
+    unit: rupee
+    criticality: non_critical
