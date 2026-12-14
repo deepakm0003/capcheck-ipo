@@ -74,6 +74,28 @@ export interface ICNote {
   documents: { id: string; file_name: string; doc_type: string; sha256: string; page_count: number }[];
 }
 
+// --- Valuation against peers (GET /api/ipos/{id}/valuation) ---
+export interface ValFact { value: string; unit: string | null; period: string | null; field_id: string; confidence: Confidence; usable: boolean }
+export interface ValMetric {
+  id: string; metric: string; result: string | null; formula: string; inputs: Record<string, string>;
+  input_record_ids: string[]; period: string | null; unit: string; exception: string | null;
+}
+export interface ValPeer {
+  index: number; name: ValFact | null; basis: ValFact | null; revenue: ValFact | null; face_value: ValFact | null;
+  price: ValFact | null; pe: ValFact | null; eps_basic: ValFact | null; eps_diluted: ValFact | null;
+  ronw: ValFact | null; nav: ValFact | null; pb: ValMetric | null; not_stated: string[];
+}
+export interface ValCheck {
+  name: string; computed: string | null; stated: string | null; unit: string; ok: boolean | null;
+  stated_field_id: string | null; note: string;
+}
+export interface Valuation {
+  ipo_id: string; available: boolean; latest_fy: string | null; stub: string | null; stub_months: number | null;
+  cagr_span: string | null; peers: ValPeer[]; metrics: ValMetric[];
+  points: { point: "floor" | "cap"; price: ValFact | null; metrics: ValMetric[] }[];
+  checks: ValCheck[]; gaps: string[];
+}
+
 // --- policy ---------------------------------------------------------------------------
 export type RuleStatus = "pass" | "fail" | "conditional" | "manual_review";
 

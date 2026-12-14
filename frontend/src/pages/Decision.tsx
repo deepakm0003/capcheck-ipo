@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
 import type { AnalystInputs, ComplianceTest, InputsOut, LimitResult, LimitsBook, PolicyResult, RuleStatus } from "../types";
+import type { ValMetric, Valuation } from "../types";
 import "./decision.css";
 
 const RULE_NAMES: Record<string, string> = {
@@ -191,6 +192,125 @@ function KeyFacts({ r }: { r: PolicyResult }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A valuation figure as the card shows it: the engine's exact decimal, or why there is none. */
+function valText(m: ValMetric | null | undefined, suffix = ""): string {
+  if (!m) return "—";
+  if (m.result === null) return m.exception?.startsWith("P/E not meaningful") ? "n/m (loss)" : "—";
+  const digits = m.unit === "INR crore" ? 1 : 2;
+  const n = Number(m.result);
+  const text = Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${n < 0 ? "−" : ""}${text}${suffix}`;
+}
+
+/** Peer P/E strip: one bar per peer with the median marked, and the issuer's own P/E at the cap for scale. */
+function PeerStrip({ v }: { v: Valuation }) {
+  const peers = v.peers.filter((p) => p.pe?.usable);
+  const median = v.metrics.find((m) => m.metric === "peer_median_pe");
+  const own = v.points.find((p) => p.point === "cap")?.metrics.find((m) => m.metric === "pe");
+  const values = [...peers.map((p) => Number(p.pe!.value)), own?.result ? Number(own.result) : 0];
+  const top = Math.max(1, ...values) * 1.08;
+  const x = (n: number) => `${Math.min(100, (100 * n) / top)}%`;
+  if (peers.length === 0) return <p className="small muted">No peer P/E is verified yet.</p>;
+  return (
+    <div className="vl-strip">
+      {peers.map((p) => (
+        <div key={p.index} className="vl-peer" title={`${p.name?.value ?? `Peer ${p.index}`}: P/E ${p.pe!.value}x, as the RHP prints it`}>
+          <span className="vl-peer-name">{p.name?.value ?? `Peer ${p.index}`}<i>{p.basis?.value ?? ""}</i></span>
+          <span className="vl-peer-bar"><i style={{ width: x(Number(p.pe!.value)) }} /></span>
+          <span className="vl-peer-v num">{Number(p.pe!.value).toLocaleString("en-IN", { minimumFractionDigits: 2 })}x</span>
+        </div>
+      ))}
+      {own?.result && (
+        <div className="vl-peer vl-own" title={`The issuer at the cap price: P/E ${valText(own)}x on ${own.period} diluted EPS`}>
+          <span className="vl-peer-name">This IPO at the cap<i>{own.period} EPS</i></span>
+          <span className="vl-peer-bar"><i style={{ width: x(Number(own.result)) }} /></span>
+          <span className="vl-peer-v num">{valText(own)}x</span>
+        </div>
+      )}
+      {median?.result && (
+        <span className="vl-median" style={{ left: `calc(178px + (100% - 250px) * ${Math.min(1, Number(median.result) / top)})` }}>
+          <i>median {valText(median)}x</i>
+        </span>
+      )}
+    </div>
+  );
+}
+
+const VL_ROWS: [string, string][] = [
+  ["pe", "P/E on {fy} diluted EPS"], ["pe_annualised", "P/E on annualised {stub} EPS"], ["pb", "Price to book"],
+  ["ev", "Enterprise value (₹ cr)"], ["ev_ebitda", "EV / EBITDA {fy}"], ["pe_vs_peer_median", "P/E vs the peer median"],
+];
+
+/** Compact valuation card: multiples at both ends of the band against the RHP's peer table. */
+function ValuationCard({ ipoId }: { ipoId: string }) {
+  const q = useQuery({ queryKey: ["valuation", ipoId], queryFn: () => api.get<Valuation>(`/api/ipos/${ipoId}/valuation`) });
+  const v = q.data;
+  if (!v || !v.available) return null;
+  const at = (point: string, name: string) => v.points.find((p) => p.point === point)?.metrics.find((m) => m.metric === name);
+  const label = (t: string) => t.replace("{fy}", v.latest_fy ?? "latest year").replace("{stub}", v.stub ?? "stub");
+  const suffix = (name: string) => (name === "ev" ? "" : name === "pe_vs_peer_median" ? "%" : "x");
+  const ok = v.checks.filter((c) => c.ok === true).length;
+  const off = v.checks.filter((c) => c.ok === false);
+  const ann = v.metrics.find((m) => m.metric === "eps_annualised");
+  const cagr = ["revenue_cagr", "ebitda_cagr", "pat_cagr"].map((k) => v.metrics.find((m) => m.metric === k));
+  const premium = at("cap", "pe_vs_peer_median");
+  return (
+    <section className="card vl-card">
+      <div className="al-head">
+        <div>
+          <div className="dk-label">Valuation against peers</div>
+          <h3>Multiples at the floor and the cap, against the RHP's own peer table</h3>
+        </div>
+        <div className="rowflex small" style={{ flexWrap: "wrap", gap: 6 }}>
+          {v.checks.length > 0 && (off.length === 0
+            ? <span className="chip ok">✓ {ok} printed figure{ok === 1 ? "" : "s"} match the recalculation</span>
+            : <span className="chip bad" title={off.map((c) => c.name).join(", ")}>✕ {off.length} printed figure{off.length === 1 ? "" : "s"} differ</span>)}
+          {premium?.result !== null && premium?.result !== undefined && (
+            <span className={`chip ${Number(premium.result) > 0 ? "warn" : ""}`}>
+              {Number(premium.result) > 0 ? "premium" : "discount"} to the peer median at the cap: {valText(premium, "%")}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="vl-split">
+        <table className="vl-table">
+          <thead><tr><th /><th className="num">Floor</th><th className="num">Cap</th></tr></thead>
+          <tbody>
+            {VL_ROWS.map(([name, text]) => (
+              <tr key={name}>
+                <td>{label(text)}</td>
+                <td className="num">{valText(at("floor", name), suffix(name))}</td>
+                <td className="num">{valText(at("cap", name), suffix(name))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="vl-peers">
+          <div className="dk-label">Peer P/E, as the RHP prints it</div>
+          <PeerStrip v={v} />
+        </div>
+      </div>
+      <div className="vl-foot small">
+        {ann && (
+          <span className={ann.result !== null && Number(ann.result) <= 0 ? "cap-over" : ""}>
+            Annualised {v.stub} EPS: <strong className="num">{ann.result === null ? "—" : `₹${valText(ann)}`}</strong>
+            <span className="muted"> = stub EPS × 12 ÷ {v.stub_months} months{ann.result !== null && Number(ann.result) <= 0 ? "; a loss, so no stub P/E" : ""}</span>
+          </span>
+        )}
+        {v.cagr_span && cagr.some((m) => m?.result !== null) && (
+          <span>CAGR {v.cagr_span}:{" "}
+            {(["revenue", "EBITDA", "PAT"] as const).map((k, i) => (
+              <span key={k} className="num"> {k} <strong>{valText(cagr[i], "%")}</strong></span>
+            ))}
+          </span>
+        )}
+        {v.gaps.filter((g) => g.startsWith("CAGR")).map((g) => <span key={g} className="muted">{g}.</span>)}
+        <span className="muted">EV = market cap + borrowings − cash. Every figure is a formula over verified values; the IC note and the Excel working cite each page.</span>
+      </div>
+    </section>
   );
 }
 
@@ -465,6 +585,7 @@ export function Decision({ ipoId }: { ipoId: string }) {
           editable={editable} />
       </div>
       <KeyFacts r={r} />
+      <ValuationCard ipoId={ipoId} />
       <Allotment r={r} values={values} set={set} editable={editable} />
       <Limits r={r} book={values.limits_book} setBook={setBook} editable={editable} />
       {dirty && (

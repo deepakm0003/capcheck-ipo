@@ -128,6 +128,33 @@
 .lim-card tr.lim-na td { color: var(--ink2); }
 .lim-card .btn input[hidden] { display: none; }
 
+/* --- valuation against peers (.vl-*) ---------------------------------------------------- */
+.vl-card { display: grid; gap: 14px; }
+.vl-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; align-items: start; }
+.vl-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.vl-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink2); text-transform: uppercase;
+  letter-spacing: 0.04em; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
+.vl-table th.num, .vl-table td.num { text-align: right; }
+.vl-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.vl-table tr:last-child td { border-bottom: 0; }
+.vl-table td.num { font-weight: 650; font-variant-numeric: tabular-nums; }
+.vl-peers { display: grid; gap: 8px; }
+.vl-strip { position: relative; display: grid; gap: 6px; padding-bottom: 18px; }
+.vl-peer { display: grid; grid-template-columns: 170px minmax(0, 1fr) 64px; gap: 8px; align-items: center; font-size: 12.5px; }
+.vl-peer-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vl-peer-name i { display: block; font-style: normal; font-size: 10.5px; color: var(--ink2); }
+.vl-peer-bar { height: 10px; border-radius: 99px; background: var(--chip); overflow: hidden; }
+.vl-peer-bar i { display: block; height: 100%; background: #aab3c7; border-radius: 99px; animation: bar-up 0.5s ease both; }
+.vl-own .vl-peer-bar i { background: var(--navy); }
+.vl-own .vl-peer-name { font-weight: 650; }
+.vl-peer-v { text-align: right; font-weight: 650; }
+.vl-median { position: absolute; top: 0; bottom: 14px; width: 2px; background: var(--hl2); pointer-events: none; }
+.vl-median i { position: absolute; bottom: -16px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10.5px;
+  font-weight: 700; color: var(--warn); white-space: nowrap; }
+.vl-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 4px; border-top: 1px solid var(--rule); }
+.vl-foot p { margin: 0; }
+@media (max-width: 960px) { .vl-split { grid-template-columns: 1fr; } .vl-peer { grid-template-columns: 120px minmax(0, 1fr) 56px; } }
+
 /* --- inputs ----------------------------------------------------------------------------- */
 .inputs-card { display: grid; gap: 10px; position: sticky; top: 64px; }
 .what-if-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 10px;
