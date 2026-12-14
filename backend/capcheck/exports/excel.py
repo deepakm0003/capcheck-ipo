@@ -21,7 +21,7 @@ from decimal import Decimal
 from typing import Any
 
 import xlsxwriter
-from xlsxwriter.utility import xl_rowcol_to_cell
+from xlsxwriter.utility import xl_col_to_name, xl_rowcol_to_cell
 
 from capcheck.domain.numbers import Unit, convert
 from capcheck.domain.records import (
@@ -33,6 +33,7 @@ from capcheck.domain.records import (
     ValidationStatus,
 )
 from capcheck.engine.allotment import DEFAULT_TIMES, AllotmentPlan, LimitResult, LimitsBook
+from capcheck.engine.anchor import AnchorAnalysis
 from capcheck.engine.working import MONEY_UNITS, PRICE_POINTS, Working, usable
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult
 from capcheck.store.repo import DocumentRecord, IPORecord
@@ -160,7 +161,7 @@ class _Source:
         return ref("Sources", self.row, 7 if crore else 4)
 
     def cached(self, crore: bool = False) -> float | None:
-        if self.field.value is None:
+        if self.field.value is None or isinstance(self.field.value, str):
             return None
         value = Decimal(self.field.value)
         return float(convert(value, Unit(self.field.unit), Unit.CRORE)) if crore else float(value)
@@ -171,8 +172,9 @@ class _Book:
                  working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
                  generated_by: str, generated_at: datetime, allotment: AllotmentPlan | None = None,
                  limits: Sequence[LimitResult] = (), limits_book: LimitsBook | None = None,
-                 oversubscription_times: Sequence[Decimal] | None = None):
+                 oversubscription_times: Sequence[Decimal] | None = None, anchor: AnchorAnalysis | None = None):
         self.ipo, self.documents, self.working, self.policy, self.result = ipo, documents, working, policy, result
+        self.anchor = anchor
         self.facts, self.generated_by, self.generated_at = facts, generated_by, generated_at
         self.allotment, self.limits, self.limits_book = allotment, list(limits), limits_book
         self.times = list(oversubscription_times or DEFAULT_TIMES)
@@ -192,8 +194,8 @@ class _Book:
         self.checks_rows: list[int] = []
         # Sheet order as the reader sees it; Sources is written first because others link to it.
         self.ws = {name: self.wb.add_worksheet(name) for name in
-                   ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Exceptions", "Conflicts",
-                    "Sources"]}
+                   ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Anchor book", "Exceptions",
+                    "Conflicts", "Sources"]}
 
     # --- Sources --------------------------------------------------------------------
 
@@ -219,6 +221,8 @@ class _Book:
             ws.write(r, 3, fld.basis.value, f.text)
             if fld.value is None:
                 ws.write(r, 4, "[●]" if fld.status is ValidationStatus.MISSING else NOT_VERIFIED, f.missing)
+            elif isinstance(fld.value, str):  # a date (ISO) or a name, as printed
+                ws.write_string(r, 4, fld.value, f.num("raw", "blue"))
             else:
                 ws.write_number(r, 4, float(Decimal(fld.value)), f.num(_kind(fld.unit), "blue"))
             ws.write(r, 5, fld.unit or "", f.text)
@@ -858,6 +862,169 @@ class _Book:
 
     # --- Exceptions and conflicts ---------------------------------------------------
 
+    # --- Anchor book ----------------------------------------------------------------
+
+    def write_anchor_book(self) -> None:
+        """The allocation letter's rows with live formulas: the book, concentration and the
+        category split recomputed from the rows, the letter's own totals linked from Sources,
+        and the RHP's anchor portion as the bound. Engine values sit in blue with an Agrees
+        column, like the Allotment sheet."""
+        ws, f, an = self.ws["Anchor book"], self.f, self.anchor
+        ws.set_column(0, 0, 5)
+        ws.set_column(1, 1, 62)
+        ws.set_column(2, 2, 22)
+        ws.set_column(3, 11, 16)
+        ws.write(0, 0, "Anchor book: the allocation letter, recomputed", f.title)
+        ws.write(1, 0, "Green cells link to the Sources sheet, black cells are formulas, blue cells are the engine's "
+                       "values with an Agrees column. Categories are the letter's own sub-tables; nothing is inferred "
+                       "from a name.", f.subtitle)
+        if an is None or not an.available:
+            ws.write(3, 1, "No anchor allocation letter has been read for this IPO.", f.missing)
+            return
+        engine = {m.metric: m for m in an.metrics if m.period is None}
+        first = 34  # first investor row (0-based); the summary ends at row 31, the titles sit at 33
+        last = first + len(an.investors) - 1
+        col = {name: xl_col_to_name(c) for name, c in
+               (("cat", 2), ("shares", 3), ("pct", 4), ("printed", 5), ("price", 7), ("amount", 8))}
+        rng = {k: f"${v}${first + 1}:${v}${last + 1}" for k, v in col.items()}
+
+        def agrees(r: int, x: str | None, metric: str, *, fraction: bool = False) -> None:
+            m = engine.get(metric)
+            if m is None or m.result is None:
+                return
+            ws.write_number(r, 4, float(m.result / 100 if fraction else m.result),
+                            f.num("percent" if fraction else "raw", "blue"))
+            e = xl_rowcol_to_cell(r, 4)
+            if x:
+                ws.write_formula(r, 5, f'=IF(ISNUMBER({x}),IF(ABS({x}-{e})<=1E-9*MAX(1,ABS({e})),"yes","NO"),"NO")',
+                                 f.status("yes"), "yes")
+
+        def link(r: int, label: str, name: str, kind: str, note: str = "") -> str | None:
+            ws.write(r, 1, label, f.label)
+            ws.write(r, 6, note, f.note)
+            src = self.sources.get((name, None))
+            if src is None or not src.usable:
+                ws.write(r, 3, f"input {NOT_VERIFIED}", f.missing)
+                return None
+            crore = kind == "crore"
+            ws.write_formula(r, 3, f"={src.value_ref(crore)}", f.num(kind, "green"), src.cached(crore) or "")
+            return xl_rowcol_to_cell(r, 3)
+
+        def calc(r: int, label: str, expr: str, refs: Sequence[str | None], kind: str, metric: str | None = None,
+                 note: str = "", fraction: bool = False) -> str | None:
+            ws.write(r, 1, label, f.label)
+            ws.write(r, 6, note, f.note)
+            if any(x is None for x in refs):
+                ws.write(r, 3, f"input {NOT_VERIFIED}", f.missing)
+                return None
+            m = engine.get(metric) if metric else None
+            cached = "" if m is None or m.result is None else float(m.result / 100 if fraction else m.result)
+            ws.write_formula(r, 3, _guard(expr, [x for x in refs if x]) if refs else f"={expr}", f.num(kind), cached)
+            x = xl_rowcol_to_cell(r, 3)
+            if metric:
+                agrees(r, x, metric, fraction=fraction)
+            return x
+
+        ws.write(3, 1, "The letter", f.section)
+        for c, h in enumerate(["", "", "", "Value", "Engine", "Agrees", "Note"]):
+            ws.write(3, c, h, f.header) if h else None
+        link(4, "Allocation date", "anchor_allocation_date", "raw")
+        price = link(5, "Allocation price (INR per share)", "anchor_allocation_price", "rupee")
+        stated = link(6, "Shares allocated, as the letter states", "anchor_shares_allocated", "count")
+        stated_amt = link(7, "Total amount, as the letter states (INR crore)", "anchor_total_amount", "crore")
+
+        ws.write(9, 1, "Recomputed from the rows", f.section)
+        total = calc(10, "Anchor book (shares): sum of the rows", f"SUM({rng['shares']})", [], "count",
+                     "anchor_book_shares")
+        ws.write(11, 1, "Agrees with the letter's total?", f.label)
+        if total and stated:
+            ws.write_formula(11, 3, f'=IF({total}={stated},"yes","NO")', f.status("yes"), "yes")
+        crore = calc(12, "Anchor book (INR crore): shares x price / 1,00,00,000", f"{total}*{price}/10^7",
+                     [total, price], "crore", "anchor_book_crore")
+        ws.write(13, 1, "Agrees with the letter's total amount?", f.label)
+        if crore and stated_amt:
+            ws.write_formula(13, 3, f'=IF(ABS({crore}-{stated_amt})<=1E-6,"yes","NO")', f.status("yes"), "yes")
+        calc(14, "Anchor investors (rows)", f"COUNT({rng['shares']})", [], "count", "anchor_investor_count")
+        for r, n, word in ((15, 5, "Five"), (17, 10, "Ten")):
+            if len(an.investors) < n:  # LARGE(range, n) has nothing to pick: the engine skips it too
+                rows = (f"{word} largest allocations (shares)", f"{word} largest, share of the book")
+                for i, label in enumerate(rows):
+                    ws.write(r + i, 1, label, f.label)
+                    ws.write(r + i, 3, f"fewer than {n} rows", f.missing)
+                continue
+            top = calc(r, f"{word} largest allocations (shares)",
+                       "+".join(f"LARGE({rng['shares']},{i})" for i in range(1, n + 1)), [], "count",
+                       f"anchor_top{n}_shares")
+            calc(r + 1, f"{word} largest, share of the book", f"{top}/{total}", [top, total], "percent",
+                 f"anchor_top{n}_pct", fraction=True)
+        r = 19
+        for cat in an.category_split:
+            sh = calc(r, f"{cat.name} (shares)", f'SUMIF({rng["cat"]},"{cat.category}",{rng["shares"]})', [], "count",
+                      f"anchor_{cat.category}_shares", "investors the letter lists under this category")
+            calc(r + 1, f"{cat.name}, share of the book", f"{sh}/{total}", [sh, total], "percent",
+                 f"anchor_{cat.category}_pct", fraction=True)
+            r += 2
+
+        ws.write(25, 1, "Against the RHP", f.section)
+        offered = link(26, "Shares offered for sale (RHP)", "offer_for_sale_shares", "count")
+        employee = link(27, "Employee reservation (RHP)", "employee_reservation_shares", "count")
+        qib = link(28, "QIB portion, % of the net offer (RHP)", "qib_portion_pct", "raw")
+        anc = link(29, "Anchor portion, % of the QIB portion (RHP)", "anchor_portion_pct_of_qib", "raw")
+        allowed = calc(30, "Anchor portion the RHP allows (shares)", f"({offered}-{employee})*{qib}/100*{anc}/100",
+                       [offered, employee, qib, anc], "count", "anchor_allowed_shares")
+        ws.write(31, 1, "Anchor allocation within the RHP's anchor portion?", f.label)
+        if total and allowed:
+            within = next((c for c in an.checks if c.name.startswith("anchor allocation within")), None)
+            ws.write_formula(31, 3, f'=IF({total}<={allowed},"yes","NO")',
+                             f.status("yes" if within and within.ok else "NO"), "yes" if within and within.ok else "NO")
+
+        # One row per anchor investor. Shares, printed share, price and amount link to Sources.
+        hr = first - 1
+        headers = ["#", "Anchor investor", "Category (letter)", "Shares", "Share of the book", "Share as printed",
+                   "Agrees", "Price (INR)", "Amount (INR)", "Shares x price", "Agrees", "Name confidence"]
+        for c, h in enumerate(headers):
+            ws.write(hr, c, h, f.header)
+        for i, inv in enumerate(an.investors):
+            r = first + i
+            ws.write_number(r, 0, inv.serial, f.text)
+            ws.write_string(r, 1, str(inv.name.value) if inv.name else NOT_VERIFIED, f.text)
+            ws.write_string(r, 2, str(inv.category.value) if inv.category else "", f.text)
+            conf = inv.name.confidence if inv.name else ""
+            ws.write_string(r, 11, conf, f.status(conf))
+            cells = {}
+            for key, c, kind in (("shares", 3, "count"), ("pct", 5, "percent"), ("price", 7, "rupee"),
+                                 ("amount", 8, "rupee")):
+                fact = getattr(inv, "pct_stated" if key == "pct" else key)
+                src = self.sources.get((f"anchor_investor_{inv.serial:03d}_{key}", None))
+                if fact is None or src is None or not src.usable:
+                    ws.write(r, c, NOT_VERIFIED, f.missing)
+                    cells[key] = None
+                    continue
+                if key == "pct":  # printed as a percentage: shown as a fraction so the cell format reads 6.84%
+                    ws.write_formula(r, c, f"={src.value_ref()}/100", f.num("percent", "green"),
+                                     float(fact.value) / 100 if isinstance(fact.value, Decimal) else "")
+                else:
+                    ws.write_formula(r, c, f"={src.value_ref()}", f.num(kind, "green"), src.cached() or "")
+                cells[key] = xl_rowcol_to_cell(r, c)
+            sh, pr, am, pc = cells["shares"], cells["price"], cells["amount"], cells["pct"]
+            if sh and total:
+                ws.write_formula(r, 4, f"={sh}/{total}", f.num("percent"),
+                                 float(inv.share_pct.result / 100) if inv.share_pct and inv.share_pct.result else "")
+                if pc:
+                    own = xl_rowcol_to_cell(r, 4)
+                    ws.write_formula(r, 6, f'=IF(ABS(ROUND({own}*100,2)-{pc}*100)<=0.011,"yes","NO")',
+                                     f.status("yes"), "yes")
+            if sh and pr:
+                ws.write_formula(r, 9, f"={sh}*{pr}", f.num("rupee"),
+                                 float(inv.shares.value * inv.price.value) if inv.shares and inv.price else "")
+                if am:
+                    ws.write_formula(r, 10, f'=IF(ABS({xl_rowcol_to_cell(r, 9)}-{am})<=1E-6,"yes","NO")',
+                                     f.status("yes"), "yes")
+        ws.write(last + 2, 1, "Category rules (from the letter, never from a name):", f.bold)
+        for i, (k, v) in enumerate(an.classification_rules.items()):
+            ws.write(last + 3 + i, 1, f"{k}: {v}", f.note)
+        ws.freeze_panes(first, 2)
+
     def exceptions(self) -> list[dict[str, str]]:
         rows: list[dict[str, str]] = []
 
@@ -960,6 +1127,11 @@ class _Book:
         for c in self.working.checks:
             if c.ok is False:
                 rows.append((c.name, "", f"calculation vs document: {c.note}"))
+        for a in (self.anchor.checks if self.anchor else []):
+            if a.ok is False:
+                kind = "expected" if a.relation == "=" else "bound"
+                rows.append((a.name, "", f"anchor book: computed {a.computed} {a.unit}, {kind} {a.relation} "
+                                         f"{a.stated}; {a.note}"))
         for i, (name, period, what) in enumerate(rows):
             r = 4 + i
             ws.write_number(r, 0, i + 1, f.text)
@@ -1035,6 +1207,7 @@ class _Book:
         self.write_reconciliation()
         self.write_policy()
         self.write_allotment()
+        self.write_anchor_book()
         n_exc = self.write_exceptions()
         n_con = self.write_conflicts()
         self.write_cover(n_exc, n_con)
@@ -1048,8 +1221,9 @@ def build_ipo_working_xlsx(*, ipo: IPORecord, documents: Sequence[DocumentRecord
                            approval: str = "Draft: not submitted for approval",
                            allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
                            limits_book: LimitsBook | None = None,
-                           oversubscription_times: Sequence[Decimal] | None = None) -> bytes:
+                           oversubscription_times: Sequence[Decimal] | None = None,
+                           anchor: AnchorAnalysis | None = None) -> bytes:
     book = _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at,
-                 allotment, limits, limits_book, oversubscription_times)
+                 allotment, limits, limits_book, oversubscription_times, anchor)
     book.approval = approval
     return book.build()
