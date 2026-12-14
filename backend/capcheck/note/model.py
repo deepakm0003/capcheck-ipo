@@ -59,6 +59,7 @@ class Part(BaseModel):
 
 class Para(BaseModel):
     kind: Literal["para"] = "para"
+    heading: str | None = None  # a run-in heading, e.g. the background topic
     labels: list[Kind]
     tone: Literal["plain", "flag", "ok"] = "plain"
     parts: list[Part]
@@ -90,6 +91,7 @@ class NoteStats(BaseModel):
     facts: int
     calcs: int
     inputs: int
+    ai_texts: int = 0
     pages_cited: int
 
 
