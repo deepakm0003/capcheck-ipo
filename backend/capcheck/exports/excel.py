@@ -33,6 +33,7 @@ from capcheck.domain.records import (
     ValidationStatus,
 )
 from capcheck.engine.allotment import DEFAULT_TIMES, AllotmentPlan, LimitResult, LimitsBook
+from capcheck.engine.valuation import Valuation
 from capcheck.engine.working import MONEY_UNITS, PRICE_POINTS, Working, usable
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult
 from capcheck.store.repo import DocumentRecord, IPORecord
@@ -56,11 +57,25 @@ FINANCIAL_ROWS = [
     ("depreciation_amortisation", "Depreciation and amortisation"),
     ("profit_before_tax", "Profit before tax"),
     ("pat", "Profit after tax"),
+    ("equity_share_capital", "Equity share capital"),
+    ("other_equity", "Other equity"),
     ("total_equity", "Total equity"),
     ("long_term_borrowings", "Long-term borrowings"),
     ("short_term_borrowings", "Short-term borrowings"),
     ("cash_and_bank_balances", "Cash and bank balances"),
 ]
+
+
+METRICS_WORDS = {
+    "market_cap": "price x post-offer shares / 1 crore",
+    "pe": "price / diluted EPS of the latest full year",
+    "pe_annualised": "price / (stub diluted EPS x 12 / months); not meaningful when the stub is a loss",
+    "pb": "price / NAV per share",
+    "ev": "market capitalisation + long-term and short-term borrowings - cash and bank balances",
+    "ev_ebitda": "enterprise value / EBITDA as reported; not meaningful when EBITDA is not positive",
+    "pe_vs_peer_median": "P/E / peer median P/E - 1 (positive = premium)",
+    "pe_vs_peer_average": "P/E / the RHP's stated peer average P/E - 1",
+}
 
 
 def ref(sheet: str, row: int, col: int) -> str:
@@ -160,7 +175,7 @@ class _Source:
         return ref("Sources", self.row, 7 if crore else 4)
 
     def cached(self, crore: bool = False) -> float | None:
-        if self.field.value is None:
+        if self.field.value is None or isinstance(self.field.value, str):
             return None
         value = Decimal(self.field.value)
         return float(convert(value, Unit(self.field.unit), Unit.CRORE)) if crore else float(value)
@@ -171,8 +186,11 @@ class _Book:
                  working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
                  generated_by: str, generated_at: datetime, allotment: AllotmentPlan | None = None,
                  limits: Sequence[LimitResult] = (), limits_book: LimitsBook | None = None,
-                 oversubscription_times: Sequence[Decimal] | None = None):
+                 oversubscription_times: Sequence[Decimal] | None = None, valuation: Valuation | None = None):
         self.ipo, self.documents, self.working, self.policy, self.result = ipo, documents, working, policy, result
+        self.valuation = valuation
+        # Valuation sheet formulas to reconcile: (label, metric, cell address, cached value)
+        self.val_cells: list[tuple[str, CalculatedMetric, str, float | str | None]] = []
         self.facts, self.generated_by, self.generated_at = facts, generated_by, generated_at
         self.allotment, self.limits, self.limits_book = allotment, list(limits), limits_book
         self.times = list(oversubscription_times or DEFAULT_TIMES)
@@ -192,8 +210,8 @@ class _Book:
         self.checks_rows: list[int] = []
         # Sheet order as the reader sees it; Sources is written first because others link to it.
         self.ws = {name: self.wb.add_worksheet(name) for name in
-                   ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Exceptions", "Conflicts",
-                    "Sources"]}
+                   ["Cover", "Working", "Valuation", "Reconciliation", "Policy", "Allotment", "Exceptions",
+                    "Conflicts", "Sources"]}
 
     # --- Sources --------------------------------------------------------------------
 
@@ -219,6 +237,8 @@ class _Book:
             ws.write(r, 3, fld.basis.value, f.text)
             if fld.value is None:
                 ws.write(r, 4, "[●]" if fld.status is ValidationStatus.MISSING else NOT_VERIFIED, f.missing)
+            elif isinstance(fld.value, str):  # a date (ISO) or a name, as printed
+                ws.write_string(r, 4, fld.value, f.num("raw", "blue"))
             else:
                 ws.write_number(r, 4, float(Decimal(fld.value)), f.num(_kind(fld.unit), "blue"))
             ws.write(r, 5, fld.unit or "", f.text)
@@ -529,22 +549,24 @@ class _Book:
             ws.write(4, c, h, f.header)
             ws.set_column(c, c, wd)
         r = 4
+        rows: list[tuple[str, CalculatedMetric, str, str, float | str | None]] = []
         for m in self.working.metrics:
             key = (m.metric, m.period)
-            if key not in self.cells:
-                continue
+            if key in self.cells:
+                rows.append((m.metric, m, "Working", *self.cells[key]))
+        rows += [(label, m, "Valuation", addr, cached) for label, m, addr, cached in self.val_cells]
+        for label, m, sheet, addr, cached in rows:
             r += 1
-            addr, cached = self.cells[key]
             fraction = m.unit == "percent"
             kind = {"INR crore": "crore", "percent": "percent", "x": "multiple"}.get(m.unit, "raw")
-            ws.write(r, 0, m.metric, f.text)
+            ws.write(r, 0, label, f.text)
             ws.write(r, 1, m.period or "", f.text)
             ws.write(r, 2, m.unit, f.text)
             if m.result is not None:
                 ws.write_number(r, 3, float(m.result / 100 if fraction else m.result), f.num(kind, "blue"))
             else:
                 ws.write(r, 3, "not calculated", f.missing)
-            ws.write_formula(r, 4, f"='Working'!{addr}", f.num(kind, "green"), cached if cached is not None else "")
+            ws.write_formula(r, 4, f"='{sheet}'!{addr}", f.num(kind, "green"), cached if cached is not None else "")
             d, e = xl_rowcol_to_cell(r, 3), xl_rowcol_to_cell(r, 4)
             ws.write_formula(r, 5, f'=IF(AND(ISNUMBER({d}),ISNUMBER({e})),{e}-{d},"")', f.num("raw"),
                              0 if m.result is not None else "")
@@ -559,6 +581,250 @@ class _Book:
         ws.write(3, 0, "Rows compared", f.label)
         ws.write_formula(3, 1, f'=COUNTIF(A6:A{last + 1},"?*")', f.num("count"), r - 4)
         ws.freeze_panes(5, 1)
+
+    # --- Valuation ------------------------------------------------------------------
+
+    def write_valuation(self) -> None:
+        """Multiples at both ends of the band and the peer table, as live formulas over Sources."""
+        ws, f, v = self.ws["Valuation"], self.f, self.valuation
+        ws.set_column(0, 0, 46)
+        ws.set_column(1, 13, 14)
+        ws.set_column(14, 14, 60)
+        ws.write(0, 0, "Valuation: the issuer at the floor and cap prices against its listed peers", f.title)
+        ws.write(1, 0, "Green cells link to the Sources sheet; black cells are formulas; blue cells are as printed. "
+                       "A ratio on a loss or a zero denominator is shown as not meaningful, never as a number.",
+                 f.subtitle)
+        if v is None or not v.available:
+            ws.write(3, 0, "No valuation inputs yet: the RHP's Basis for Offer Price has not been read.", f.missing)
+            return
+        latest, stub = v.latest_fy, v.stub
+
+        def link(r: int, c: int, name: str, period: str | None, kind: str) -> str | None:
+            return self._link(ws, r, c, name, period, kind)
+
+        def source_note(r: int, name: str, period: str | None = None) -> None:
+            src = self.sources.get((name, period))
+            if src and src.field.source:
+                ws.write(r, 14, f"{src.field.source.file_name}, page {src.field.source.page}", f.note)
+
+        def register(label: str, m: CalculatedMetric | None, addr: str) -> None:
+            if m is None:
+                return
+            cached: float | str | None = m.exception if m.result is None else (
+                float(m.result / 100) if m.unit == "percent" else float(m.result))
+            self.val_cells.append((label, m, addr, cached))
+
+        # Inputs
+        r = 3
+        ws.write(r, 0, "Inputs", f.section)
+        ws.write_row(r, 1, ["Value", "Unit"], f.bold)
+        ws.write(r, 14, "Source", f.bold)
+        cell: dict[str, str | None] = {}
+        inputs = [
+            ("price_band_lower", None, "Floor price (INR per share)", "rupee", "INR"),
+            ("price_band_upper", None, "Cap price (INR per share)", "rupee", "INR"),
+            ("post_offer_shares", None, "Post-offer equity shares", "count", "shares"),
+            ("eps_diluted", latest, f"Diluted EPS {latest} (INR)", "rupee", "INR"),
+            ("eps_diluted", stub, f"Diluted EPS {stub} (INR, not annualised)", "rupee", "INR"),
+            ("long_term_borrowings", latest, f"Long-term borrowings {latest}", "crore", "INR crore"),
+            ("short_term_borrowings", latest, f"Short-term borrowings {latest}", "crore", "INR crore"),
+            ("cash_and_bank_balances", latest, f"Cash and bank balances {latest}", "crore", "INR crore"),
+            ("ebitda_reported", latest, f"EBITDA {latest} (as reported)", "crore", "INR crore"),
+            ("peer_average_pe", None, "Peer average P/E, as the RHP states it", "multiple", "x"),
+            ("peer_pe_highest", None, "Highest peer P/E, as the RHP states it", "multiple", "x"),
+            ("peer_pe_lowest", None, "Lowest peer P/E, as the RHP states it", "multiple", "x"),
+        ]
+        pb_cap = v.metric("pb", "cap") or v.metric("pb", "floor")
+        nav_period = pb_cap.period if pb_cap else None
+        if nav_period:
+            inputs.insert(5, ("nav_per_share", nav_period, f"NAV per share {nav_period} (INR)", "rupee", "INR"))
+        for name, period, label, kind, unit in inputs:
+            if period is None and name in ("eps_diluted",):
+                continue
+            r += 1
+            ws.write(r, 0, label, f.label)
+            cell[f"{name}|{period}"] = link(r, 1, name, period, kind)
+            ws.write(r, 2, unit, f.text)
+            source_note(r, name, period)
+        r += 1
+        ws.write(r, 0, f"Months in the stub period {stub or ''}", f.label)
+        if v.stub_months:
+            ws.write_number(r, 1, v.stub_months, f.num("count", "blue"))
+            cell["months"] = xl_rowcol_to_cell(r, 1)
+        else:
+            ws.write(r, 1, "no stub period", f.missing)
+            cell["months"] = None
+        ws.write(r, 2, "months", f.text)
+        ws.write(r, 14, "from the stub period label; the financial year ends in March", f.note)
+
+        # Peers
+        r += 2
+        ws.write(r, 0, "Peers (RHP, Basis for Offer Price)", f.section)
+        heads = ["Basis", "Revenue (as printed)", "Face value", "Closing price", "P/E", "EPS basic", "EPS diluted",
+                 "RoNW %", "NAV per share", "P/E recomputed", "Agrees", "Price / NAV"]
+        ws.write_row(r, 1, heads, f.header)
+        first_peer = r + 1
+        for pr in v.peers:
+            r += 1
+            prefix = f"peer_{pr.index:02d}_"
+            name = self.sources.get((prefix + "name", None))
+            ws.write(r, 0, f"{pr.index}. {name.field.value if name and name.field.value else 'name not read'}",
+                     f.label)
+            basis = self.sources.get((prefix + "basis", None))
+            ws.write(r, 1, str(basis.field.value) if basis and basis.field.value else "", f.text)
+            cols = {}
+            for c, (key, kind) in enumerate((("revenue", "rupee"), ("face_value", "rupee"), ("price", "rupee"),
+                                             ("pe", "multiple"), ("eps_basic", "rupee"), ("eps_diluted", "rupee"),
+                                             ("ronw", "raw"), ("nav", "rupee")), start=2):
+                src = self.sources.get((prefix + key, None))
+                if src is not None and src.field.value is None and src.field.status is ValidationStatus.MISSING:
+                    ws.write(r, c, "NA in RHP", f.missing)
+                    cols[key] = None
+                else:
+                    cols[key] = link(r, c, prefix + key, None, kind)
+            price, eps, pe, nav = cols["price"], cols["eps_diluted"], cols["pe"], cols["nav"]
+            self._formula(ws, r, 10, f"{price}/{eps}", [price, eps], "multiple",
+                          float(Decimal(self.sources[(prefix + "price", None)].field.value)
+                                / Decimal(self.sources[(prefix + "eps_diluted", None)].field.value))
+                          if price and eps else None, positive=[eps] if eps else [])
+            k_, j_ = xl_rowcol_to_cell(r, 10), xl_rowcol_to_cell(r, 5)  # recomputed vs printed P/E
+            agrees = "yes" if price and eps and pe else "not compared"
+            ws.write_formula(r, 11, f'=IF(AND(ISNUMBER({k_}),ISNUMBER({j_})),IF(ABS({k_}-{j_})<=0.005,"yes","NO"),'
+                                    f'"not compared")', f.status("yes"), agrees)
+            addr = self._formula(ws, r, 12, f"{price}/{nav}", [price, nav], "multiple",
+                                 float(pr.pb.result) if pr.pb and pr.pb.result is not None else None,
+                                 positive=[nav] if nav else [])
+            if pr.pb is not None:
+                register(f"{prefix}pb", pr.pb, addr)
+            source_note(r, prefix + "pe")
+        last_peer = r
+        pe_col = f"{xl_rowcol_to_cell(first_peer, 5)}:{xl_rowcol_to_cell(last_peer, 5)}"
+        pb_col = f"{xl_rowcol_to_cell(first_peer, 12)}:{xl_rowcol_to_cell(last_peer, 12)}"
+
+        def median(rng: str) -> str:
+            n = f"COUNT({rng})"
+            return (f'IF({n}=0,"no peer values",IF(MOD({n},2)=1,SMALL({rng},({n}+1)/2),'
+                    f"(SMALL({rng},{n}/2)+SMALL({rng},{n}/2+1))/2))")
+
+        stats = [
+            ("peer_median_pe", "Peer median P/E", median(pe_col), "multiple", None),
+            ("peer_mean_pe", "Peer average P/E, recalculated",
+             f'IF(COUNT({pe_col})=0,"no peer values",AVERAGE({pe_col}))', "multiple", "peer_average_pe"),
+            ("peer_max_pe", "Highest peer P/E, recalculated", f'IF(COUNT({pe_col})=0,"no peer values",MAX({pe_col}))',
+             "multiple", "peer_pe_highest"),
+            ("peer_min_pe", "Lowest peer P/E, recalculated", f'IF(COUNT({pe_col})=0,"no peer values",MIN({pe_col}))',
+             "multiple", "peer_pe_lowest"),
+            ("peer_median_pb", "Peer median price / NAV", median(pb_col), "multiple", None),
+        ]
+        for metric, label, expr, kind, stated in stats:
+            r += 1
+            ws.write(r, 0, label, f.label)
+            m = v.metric(metric)
+            cached = float(m.result) if m and m.result is not None else None
+            ws.write_formula(r, 1, f"={expr}", f.num(kind), cached if cached is not None else "")
+            cell[metric] = xl_rowcol_to_cell(r, 1)
+            if m is not None:
+                register(metric, m, cell[metric])
+            if stated:
+                st = cell.get(f"{stated}|None")
+                ws.write(r, 2, "stated in the RHP:", f.note)
+                if st:
+                    ws.write_formula(r, 3, f"={st}", f.num(kind, "green"))
+                    a_, b_ = cell[metric], xl_rowcol_to_cell(r, 3)
+                    ws.write_formula(r, 4, f'=IF(AND(ISNUMBER({a_}),ISNUMBER({b_})),'
+                                            f'IF(ABS({a_}-{b_})<=0.005,"yes","NO"),"not compared")', f.status("yes"),
+                                     "yes")
+                else:
+                    ws.write(r, 3, NOT_VERIFIED, f.missing)
+            ws.write(r, 14, "from the peer rows above; the engine uses only verified peer values", f.note)
+
+        # Annualised EPS and CAGR (price-independent)
+        r += 2
+        ws.write(r, 0, "Growth and annualised earnings", f.section)
+        eps_stub, months = cell.get(f"eps_diluted|{stub}"), cell.get("months")
+        r += 1
+        ws.write(r, 0, f"Diluted EPS {stub or 'stub'} annualised (x 12 / months)", f.label)
+        ann = v.metric("eps_annualised")
+        addr = self._formula(ws, r, 1, f"{eps_stub}*12/{months}", [eps_stub, months], "rupee",
+                             float(ann.result) if ann and ann.result is not None else None,
+                             positive=[months] if months else [])
+        cell["eps_annualised"] = addr if eps_stub and months else None
+        ws.write(r, 2, "INR", f.text)
+        register("eps_annualised", ann, addr)
+        span = v.cagr_span
+        if span:
+            start, end = span.split("-", 1)
+            years = int(end[2:]) - int(start[2:])
+            ws.write(r + 1, 14, f"CAGR over {span}: {years} year{'s' if years != 1 else ''} on the same basis", f.note)
+            for metric, name, label in (("revenue_cagr", "revenue_from_operations", "Revenue CAGR"),
+                                        ("ebitda_cagr", "ebitda_reported", "EBITDA CAGR"),
+                                        ("pat_cagr", "pat", "PAT CAGR")):
+                r += 1
+                ws.write(r, 0, f"{label} {span}", f.label)
+                a = link(r, 3, name, start, "crore")
+                b = link(r, 4, name, end, "crore")
+                ws.write(r, 2, "%", f.text)
+                m = v.metric(metric)
+                cached = m.exception if m and m.result is None else (float(m.result / 100) if m else None)
+                addr = self._formula(ws, r, 1, f"(({b}/{a})^(1/{years})-1)", [a, b], "percent", cached,
+                                     positive=[a, b] if a and b else [])
+                register(metric, m, addr)
+        else:
+            r += 1
+            ws.write(r, 0, "CAGR", f.label)
+            ws.write(r, 1, "n/c: fewer than two full years on one basis", f.missing)
+
+        # At the floor and at the cap
+        r += 2
+        ws.write(r, 0, "At the floor and at the cap", f.section)
+        ws.write_row(r, 1, ["Floor", "Cap", "Unit"], f.header)
+        post, eps_l = cell.get("post_offer_shares|None"), cell.get(f"eps_diluted|{latest}")
+        nav = cell.get(f"nav_per_share|{nav_period}") if nav_period else None
+        lt, st_, cash = (cell.get(f"{n}|{latest}") for n in ("long_term_borrowings", "short_term_borrowings",
+                                                             "cash_and_bank_balances"))
+        ebitda = cell.get(f"ebitda_reported|{latest}")
+        med, avg = cell.get("peer_median_pe"), cell.get("peer_average_pe|None")
+        ann_c = cell.get("eps_annualised")
+        rows_ = [
+            ("market_cap", "Market capitalisation (INR crore)", "{p}*{post}/10^7", ["p", "post"], "crore", ()),
+            ("pe", f"P/E on {latest} diluted EPS", "{p}/{eps}", ["p", "eps"], "multiple", ("eps",)),
+            ("pe_annualised", f"P/E on annualised {stub} EPS", "{p}/{ann}", ["p", "ann"], "multiple", ("ann",)),
+            ("pb", f"Price to book (NAV {nav_period})", "{p}/{nav}", ["p", "nav"], "multiple", ("nav",)),
+            ("ev", "Enterprise value (INR crore)", "{mcap}+{lt}+{st}-{cash}", ["mcap", "lt", "st", "cash"], "crore",
+             ()),
+            ("ev_ebitda", f"EV / EBITDA {latest}", "{ev}/{ebitda}", ["ev", "ebitda"], "multiple", ("ebitda",)),
+            ("pe_vs_peer_median", "P/E premium (discount) to the peer median", "({pe}/{med}-1)", ["pe", "med"],
+             "percent", ("med",)),
+            ("pe_vs_peer_average", "P/E premium (discount) to the RHP's peer average", "({pe}/{avg}-1)",
+             ["pe", "avg"], "percent", ("avg",)),
+        ]
+        for metric, label, expr, needs, kind, positive in rows_:
+            r += 1
+            ws.write(r, 0, label, f.label)
+            ws.write(r, 3, {"crore": "INR crore", "multiple": "x", "percent": "%"}[kind], f.text)
+            for c, point in ((1, "floor"), (2, "cap")):
+                refs_: dict[str, str | None] = {
+                    "p": cell.get(f"{PRICE_POINTS[point]}|None"), "post": post, "eps": eps_l, "ann": ann_c, "nav": nav,
+                    "lt": lt, "st": st_, "cash": cash, "ebitda": ebitda, "med": med, "avg": avg,
+                    "mcap": cell.get(f"market_cap@{point}"), "ev": cell.get(f"ev@{point}"),
+                    "pe": cell.get(f"pe@{point}")}
+                refs = [refs_.get(n) for n in needs]
+                m = v.metric(metric, point)
+                cached = (None if m is None else m.exception if m.result is None else
+                          float(m.result / 100) if m.unit == "percent" else float(m.result))
+                if metric in ("pe_annualised", "ev_ebitda") and all(refs):
+                    d = refs_[positive[0]]
+                    inner = _guard(expr.format(**{k: x or "" for k, x in refs_.items()}), [x for x in refs if x])[1:]
+                    ws.write_formula(r, c, f'=IF(ISNUMBER({d}),IF({d}<=0,"n/m: not positive",{inner}),{inner})',
+                                     f.num(kind), cached if cached is not None else "")
+                    addr = xl_rowcol_to_cell(r, c)
+                else:
+                    addr = self._formula(ws, r, c, expr.format(**{k: x or "" for k, x in refs_.items()}), refs, kind,
+                                         cached, positive=[refs_[n] for n in positive if refs_.get(n)])
+                cell[f"{metric}@{point}"] = addr if all(refs) else None
+                register(f"{metric} ({point} price)", m, addr)
+            ws.write(r, 14, METRICS_WORDS.get(metric, ""), f.note)
+        ws.freeze_panes(3, 1)
 
     # --- Policy ---------------------------------------------------------------------
 
@@ -907,6 +1173,15 @@ class _Book:
             if c.ok is False:
                 add("High", "Recomputed figure differs from document", c.name, None, c.note, "",
                     "Checker to reconcile before the working is used", "Checker")
+        if self.valuation is not None:
+            for c in self.valuation.checks:
+                if c.ok is False:
+                    add("High", "Recomputed figure differs from document", c.name, None, c.note, "",
+                        "Checker to reconcile before the valuation is used", "Checker")
+            for m in [*self.valuation.metrics, *(x for pt in self.valuation.points for x in pt.metrics)]:
+                if m.exception and not m.exception.startswith("input not verified"):
+                    add("Medium", "Valuation metric not calculated", m.metric, m.period, m.exception, "",
+                        "Reviewer to note in the IC note; no number is shown", "Analyst")
         for t in self.result.tests:
             if t.status in {ComplianceStatus.FAIL, ComplianceStatus.MANUAL_REVIEW, ComplianceStatus.CONDITIONAL}:
                 sev = "High" if t.status is ComplianceStatus.FAIL else "Medium"
@@ -960,6 +1235,9 @@ class _Book:
         for c in self.working.checks:
             if c.ok is False:
                 rows.append((c.name, "", f"calculation vs document: {c.note}"))
+        for c in (self.valuation.checks if self.valuation else []):
+            if c.ok is False:
+                rows.append((c.name, "", f"valuation vs document: {c.note}"))
         for i, (name, period, what) in enumerate(rows):
             r = 4 + i
             ws.write_number(r, 0, i + 1, f.text)
@@ -1032,6 +1310,7 @@ class _Book:
     def build(self) -> bytes:
         self.write_sources()
         self.write_working()
+        self.write_valuation()
         self.write_reconciliation()
         self.write_policy()
         self.write_allotment()
@@ -1048,8 +1327,9 @@ def build_ipo_working_xlsx(*, ipo: IPORecord, documents: Sequence[DocumentRecord
                            approval: str = "Draft: not submitted for approval",
                            allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
                            limits_book: LimitsBook | None = None,
-                           oversubscription_times: Sequence[Decimal] | None = None) -> bytes:
+                           oversubscription_times: Sequence[Decimal] | None = None,
+                           valuation: Valuation | None = None) -> bytes:
     book = _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at,
-                 allotment, limits, limits_book, oversubscription_times)
+                 allotment, limits, limits_book, oversubscription_times, valuation)
     book.approval = approval
     return book.build()

@@ -14,8 +14,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from uuid import UUID
 
+from capcheck.domain.dates import long_date
 from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult
+from capcheck.engine.valuation import Valuation
 from capcheck.engine.working import StatedCheck, Working, usable
 from capcheck.note.model import (
     ICNote,
@@ -90,12 +92,23 @@ class _Builder:
             return None
         return self._fact_ref(f)
 
+    def fact_any(self, name: str) -> str | None:
+        """A name or label read from a document, cited whatever its confidence (the reference
+        carries it, so an unconfirmed name is marked). Never used as a calculation input."""
+        f = self.fields.get((name, None))
+        if f is None or f.value is None:
+            return None
+        return self._fact_ref(f)
+
     def _fact_ref(self, f: ExtractedField) -> str:
         rid = f"F-{f.id}"
         if rid not in self.refs:
-            value = Decimal(str(f.value))
-            display = indian(value, _places(value))
             unit = f.unit or ""
+            if isinstance(f.value, str):  # a date (ISO) or a name as printed
+                display = long_date(f.value) if unit == "date" else f.value.replace("_", " ")
+            else:
+                value = Decimal(str(f.value))
+                display = indian(value, _places(value))
             self.refs[rid] = NoteRef(
                 id=rid, kind="FACT", label=field_name(f.field) + (f", {f.period}" if f.period else ""),
                 display=display, text=with_unit(display, unit), unit=unit, period=f.period, source=f.source,
@@ -103,10 +116,12 @@ class _Builder:
                 confirmed_by=None if f.created_by == "system" else f.created_by)
         return rid
 
-    def calc(self, m: CalculatedMetric | None, places: int = 2, label: str | None = None) -> str | None:
+    def calc(self, m: CalculatedMetric | None, places: int = 2, label: str | None = None,
+             key: str | None = None) -> str | None:
+        """Reference a calculation; `key` separates two results of one metric (e.g. at the floor and the cap)."""
         if m is None:
             return None
-        rid = f"C-{m.metric}-{m.period or 'all'}"
+        rid = f"C-{key or m.metric}-{m.period or 'all'}"
         if rid in self.refs:
             return rid
         name, formula = METRICS.get(m.metric, (m.metric.replace("_", " ").capitalize(), m.formula))
@@ -212,7 +227,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
                policy_result: PolicyResult, policy: Policy, capacity: Capacity,
                inputs: dict[str, Any], inputs_by: str | None, inputs_version: int,
                documents: Iterable[Any], approval: Any, generated_by: str, generated_at: datetime,
-               allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = ()) -> ICNote:
+               allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
+               valuation: Valuation | None = None) -> ICNote:
     b = _Builder(fields)
     w = working
     b.metrics = {m.metric: m for m in w.metrics if m.period is None}
@@ -403,8 +419,12 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
     # --- 4. Financial performance ------------------------------------------------------
     fin_rows = [
         ("revenue_from_operations", "Revenue from operations (₹ mn)"), ("total_income", "Total income (₹ mn)"),
-        ("ebitda_reported", "EBITDA, as reported (₹ mn)"), ("pat", "Profit after tax (₹ mn)"),
-        ("eps_diluted", "EPS, diluted (₹)"), ("total_equity", "Net worth (₹ mn)"),
+        ("ebitda_reported", "EBITDA, as reported (₹ mn)"), ("ebitda_margin_reported", "EBITDA margin, as reported (%)"),
+        ("pat", "Profit after tax (₹ mn)"), ("pat_margin_reported", "PAT margin, as reported (%)"),
+        ("eps_diluted", "EPS, diluted (₹)"), ("nav_per_share", "NAV per share (₹)"),
+        ("equity_share_capital", "Equity share capital (₹ mn)"), ("other_equity", "Other equity (₹ mn)"),
+        ("total_equity", "Net worth (₹ mn)"),
+        ("roe_reported", "ROE, as reported (%)"), ("roce_reported", "ROCE, as reported (%)"),
         ("long_term_borrowings", "Long-term borrowings (₹ mn)"),
         ("short_term_borrowings", "Short-term borrowings (₹ mn)"),
         ("cash_and_bank_balances", "Cash and bank balances (₹ mn)"),
@@ -423,6 +443,10 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
     sections.append(Section(id="financials", title="Financial performance", blocks=[Table(
         columns=["", *periods], rows=[r for r in rows if any(r.cells)],
         caption="As printed in the RHP restated financial information. Basis: " + "; ".join(basis) + ".")]))
+
+    valuation_section = _valuation(b, valuation, w)
+    if valuation_section is not None:
+        sections.append(valuation_section)
 
     # --- 5. Proposal: application and expected allotment ------------------------------
     proposal = _proposal(b, w, allotment, inp, policy, inputs, inputs_by, inputs_version)
@@ -646,6 +670,122 @@ def _limits(b: _Builder, limits: Sequence[LimitResult], inp: dict[str, str | Non
                            "Room after (₹ cr)", "Result"], rows=rows,
                   caption=f"From the bank's limits book as of {as_of}, entered by {by}, version {version}. "
                           "Room after = limit − current exposure − this application; not a bid suggestion.")]
+
+
+def _valuation(b: _Builder, v: Valuation | None, w: Working) -> Section | None:
+    """Multiples at both ends of the band, the peer table as the RHP prints it, and growth."""
+    if v is None or not v.available:
+        return None
+    R = lambda rid: (rid,)  # noqa: E731
+    latest = v.latest_fy
+
+    def at(point: str, name: str, **kw: Any) -> str | None:
+        mt = v.metric(name, point)
+        if mt is None or (mt.result is None and name not in ("pe_annualised", "ev_ebitda")):
+            return None
+        return b.calc(mt, label=f"{METRICS.get(name, (name, ''))[0]} at the {point} price"
+                      + (f", {mt.period}" if mt.period else ""), key=f"{name}@{point}", **kw)
+
+    def row(label: str, *cells: str | None) -> Row:
+        return Row(label=label, labels=b.labels(cells), cells=[Part(ref=c) if c else None for c in cells])
+
+    pe_f, pe_c = at("floor", "pe"), at("cap", "pe")
+    median = b.calc(v.metric("peer_median_pe"))
+    prem_c = v.metric("pe_vs_peer_median", "cap")
+    blocks: list[Any] = []
+    if prem_c is not None and prem_c.result is not None:
+        word = "premium" if prem_c.result > 0 else "discount"
+        avg = b.fact("peer_average_pe")  # the RHP's own average, when verified; left out otherwise
+        stated = (" (the RHP states an average of ", R(avg), ")") if avg else ()
+        blocks.append(b.para(f"The P/E on {latest} diluted EPS is ", R(pe_c), " at the cap price and ", R(pe_f),
+                             " at the floor. The median P/E of the peers in the RHP is ", R(median), *stated,
+                             f", so the cap price is at a {word} of ", R(at("cap", "pe_vs_peer_median")),
+                             " to the peer median.", tone="flag" if prem_c.result > 0 else "plain"))
+    else:
+        blocks.append(b.para(f"The P/E on {latest} diluted EPS is ", R(pe_c), " at the cap price and ", R(pe_f),
+                             " at the floor."))
+    ann = v.metric("eps_annualised")
+    if ann is not None and ann.result is not None:
+        a_ref = b.calc(ann)
+        if ann.result <= 0:
+            blocks.append(b.para(f"The diluted EPS for {v.stub} annualised is ", R(a_ref),
+                                 ": a loss in the stub period, so no P/E on the stub is meaningful.", tone="flag"))
+        else:
+            blocks.append(b.para(f"The diluted EPS for {v.stub} annualised is ", R(a_ref), ", a P/E of ",
+                                 R(at("cap", "pe_annualised")), " at the cap price and ",
+                                 R(at("floor", "pe_annualised")), " at the floor."))
+    pb_c = v.metric("pb", "cap")
+    if pb_c is not None and pb_c.result is not None:
+        blocks.append(b.para(f"Price to book on the NAV per share at {pb_c.period} is ", R(at("cap", "pb")),
+                             " at the cap price and ", R(at("floor", "pb")), " at the floor."))
+    ev_c, eve_c = v.metric("ev", "cap"), v.metric("ev_ebitda", "cap")
+    if ev_c is not None and ev_c.result is not None:
+        if eve_c is not None and eve_c.result is not None:
+            blocks.append(b.para("Enterprise value at the cap price is ", R(at("cap", "ev")),
+                                 f" (market capitalisation plus borrowings less cash at {latest}), ",
+                                 R(at("cap", "ev_ebitda")), f" times {latest} EBITDA; at the floor it is ",
+                                 R(at("floor", "ev")), " and ", R(at("floor", "ev_ebitda")), " times."))
+        else:
+            blocks.append(b.para("Enterprise value at the cap price is ", R(at("cap", "ev")),
+                                 f" (market capitalisation plus borrowings less cash at {latest}); EV/EBITDA is "
+                                 "not meaningful because EBITDA is zero or negative.", tone="flag"))
+    cagr = {k: v.metric(k) for k in ("revenue_cagr", "ebitda_cagr", "pat_cagr")}
+    if v.cagr_span and all(mt is not None and mt.result is not None for mt in cagr.values()):
+        years = int(v.cagr_span[-2:]) - int(v.cagr_span[2:4])
+        neg = any(mt.result < 0 for mt in cagr.values() if mt and mt.result is not None)
+        blocks.append(b.para(f"Over {v.cagr_span} ({'one year' if years == 1 else 'the same basis'}), revenue "
+                             "changed at a compound annual rate of ", R(b.calc(cagr["revenue_cagr"])), ", EBITDA ",
+                             R(b.calc(cagr["ebitda_cagr"])), " and profit after tax ", R(b.calc(cagr["pat_cagr"])),
+                             ".", tone="flag" if neg else "plain"))
+    for gap in v.gaps:
+        if gap.startswith("CAGR"):  # fixed engine wording: period labels only, no figures
+            blocks.append(Para(labels=[], tone="flag", parts=[Part(text=gap + ".")]))
+    mism = [c for c in v.checks if c.ok is False]
+    if any(c.ok for c in v.checks) and not mism:
+        blocks.append(b.para("The peer average, highest and lowest P/E the RHP states, and the P/E at both ends "
+                             "of the band in the price band advertisement, match the recalculation.", tone="ok"))
+    elif mism:
+        blocks.append(b.para("These printed figures do not match the recalculation: "
+                             + ", ".join(c.name for c in mism) + ".", tone="flag"))
+
+    val_rows = [
+        row("Price (₹)", b.fact("price_band_lower"), b.fact("price_band_upper")),
+        row("Market capitalisation (₹ cr)", at("floor", "market_cap"), at("cap", "market_cap")),
+        row(f"P/E on {latest} diluted EPS (x)", pe_f, pe_c),
+        row(f"P/E on annualised {v.stub} EPS (x)", at("floor", "pe_annualised"), at("cap", "pe_annualised")),
+        row("Price to book (x)", at("floor", "pb"), at("cap", "pb")),
+        row("Enterprise value (₹ cr)", at("floor", "ev"), at("cap", "ev")),
+        row("EV / EBITDA (x)", at("floor", "ev_ebitda"), at("cap", "ev_ebitda")),
+        row("P/E premium (discount) to the peer median (%)", at("floor", "pe_vs_peer_median"),
+            at("cap", "pe_vs_peer_median")),
+        row("P/E premium (discount) to the RHP's peer average (%)", at("floor", "pe_vs_peer_average"),
+            at("cap", "pe_vs_peer_average")),
+    ]
+    blocks.append(Table(columns=["", "At the floor price", "At the cap price"],
+                        rows=[r for r in val_rows if any(r.cells)],
+                        caption="Annualised EPS = stub EPS × 12 ÷ months in the stub; the P/E on it is left out "
+                                "when the stub is a loss. EV = market capitalisation + borrowings − cash."))
+    peer_rows = []
+    if latest:
+        peer_rows.append(row(
+            "Issuer (at the cap price)", None, b.fact("revenue_from_operations", latest), b.fact("face_value"),
+            b.fact("price_band_upper"), pe_c, b.fact("eps_basic", latest), b.fact("eps_diluted", latest),
+            b.fact("roe_reported", latest), b.fact("nav_per_share", latest)))
+    for pr in v.peers:
+        prefix = f"peer_{pr.index:02d}_"
+        cells = [b.fact_any(prefix + c) for c in ("basis", "revenue", "face_value", "price", "pe", "eps_basic",
+                                                    "eps_diluted", "ronw", "nav")]
+        name = b.fact_any(prefix + "name")
+        label = b.refs[name].display if name else f"Peer {pr.index}"
+        peer_rows.append(row(label, *cells))
+    if v.peers:
+        blocks.append(Table(
+            columns=["", "Basis", "Revenue (₹ mn)", "Face value (₹)", "Price (₹)", "P/E (x)", "EPS basic (₹)",
+                     "EPS diluted (₹)", "RoNW (%)", "NAV (₹)"],
+            rows=[r for r in peer_rows if any(r.cells)],
+            caption="Peers as the RHP's Basis for Offer Price lists them, with its figures; a cell the RHP prints "
+                    "as NA is blank. Every cell cites its page; values printed once are marked for review."))
+    return Section(id="valuation", title="Valuation against peers", blocks=[x for x in blocks if x is not None])
 
 
 def _field_for(metric: str) -> str:
