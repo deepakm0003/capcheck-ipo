@@ -154,7 +154,7 @@ def test_missing_field_is_red():
 
 
 def test_spec_kinds_are_known():
-    assert all(isinstance(s, FieldSpec) and s.kind in {"table", "text"} for s in SPECS)
+    assert all(isinstance(s, FieldSpec) and s.kind in {"table", "text", "basis"} for s in SPECS)
 
 
 @pytest.mark.skipif(not os.path.exists(RHP_PATH), reason="Tonbo RHP not downloaded")

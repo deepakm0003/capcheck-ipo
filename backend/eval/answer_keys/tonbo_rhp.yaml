@@ -82,3 +82,79 @@ fields:
   - {field: issued_capital_shares, unit: count, page: 111, value: "57282100"}
   - {field: face_value, unit: INR, page: 89, value: "2"}
   - {field: cap_price_times_face_value, unit: x, page: 143, value: "[●]"}
+
+  # Equity breakdown, Summary Statement of Assets and Liabilities (printed page 87)
+  - {field: other_equity, unit: INR million, page: 92,
+     values: {Jun-2026: "5270.81", FY26: "5417.03", FY25: "4894.05", FY24: "1689.87"}}
+  - {field: instruments_entirely_equity, unit: INR million, page: 92,
+     values: {Jun-2026: "0", FY26: "0", FY25: "0", FY24: "608.44"}}
+
+  # More KPIs, Basis for Offer Price (printed page 144)
+  - {field: ebitda_margin_reported, unit: percent, page: 149,
+     values: {Jun-2026: "-36.21", FY26: "28.85", FY25: "29.65", FY24: "26.23"}}
+  - {field: roce_reported, unit: percent, page: 149,
+     values: {Jun-2026: "-4.31", FY26: "14.54", FY25: "27.41", FY24: "67.76"}}
+
+  # Basis for Offer Price: EPS, RoNW and NAV tables (printed pages 139 and 140)
+  - {field: weighted_average_eps_basic, unit: INR, page: 144, value: "19.49"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 144, value: "10.95"}
+  - {field: ronw_reported, unit: percent, page: 145,
+     values: {Jun-2026: "-3.25", FY26: "9.75", FY25: "20.20", FY24: "52.72"}}
+  - {field: weighted_average_ronw, unit: percent, page: 145, value: "20.40"}
+  - {field: nav_per_share, unit: INR, page: 145, values: {Jun-2026: "94.01", FY26: "96.57"}}
+  - {field: peer_pe_highest, unit: x, page: 144, value: "117.74"}
+  - {field: peer_pe_lowest, unit: x, page: 145, value: "45.70"}
+  - {field: peer_average_pe, unit: x, page: 145, value: "81.62"}
+
+  # Comparison of accounting ratios with listed industry peers (printed page 141). Revenue in
+  # INR million for FY26; closing price on BSE as on October 7, 2026; "NA" is printed as [●].
+  - {field: peer_01_name, unit: text, page: 146, value: "Paras Defence and Space Technologies Limited"}
+  - {field: peer_01_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_01_revenue, unit: INR million, page: 146, value: "4765.70"}
+  - {field: peer_01_face_value, unit: INR, page: 146, value: "5.00"}
+  - {field: peer_01_price, unit: INR, page: 146, value: "1286.95"}
+  - {field: peer_01_pe, unit: x, page: 146, value: "117.74"}
+  - {field: peer_01_eps_basic, unit: INR, page: 146, value: "10.93"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 146, value: "10.93"}
+  - {field: peer_01_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_01_nav, unit: INR, page: 146, value: "90.02"}
+  - {field: peer_02_name, unit: text, page: 146, value: "Data Patterns (India) Limited"}
+  - {field: peer_02_basis, unit: text, page: 146, value: "Standalone"}
+  - {field: peer_02_revenue, unit: INR million, page: 146, value: "9247.70"}
+  - {field: peer_02_face_value, unit: INR, page: 146, value: "2.00"}
+  - {field: peer_02_price, unit: INR, page: 146, value: "4231.00"}
+  - {field: peer_02_pe, unit: x, page: 146, value: "87.29"}
+  - {field: peer_02_eps_basic, unit: INR, page: 146, value: "48.47"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 146, value: "48.47"}
+  - {field: peer_02_ronw, unit: percent, page: 146, value: "17.00"}
+  - {field: peer_02_nav, unit: INR, page: 146, value: "310.08"}
+  - {field: peer_03_name, unit: text, page: 146, value: "Astra Microwave Products Limited"}
+  - {field: peer_03_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_03_revenue, unit: INR million, page: 146, value: "11628.02"}
+  - {field: peer_03_face_value, unit: INR, page: 146, value: "2.00"}
+  - {field: peer_03_price, unit: INR, page: 146, value: "1701.15"}
+  - {field: peer_03_pe, unit: x, page: 146, value: "83.92"}
+  - {field: peer_03_eps_basic, unit: INR, page: 146, value: "20.32"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 146, value: "20.27"}
+  - {field: peer_03_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_03_nav, unit: INR, page: 146, value: "138.46"}
+  - {field: peer_04_name, unit: text, page: 146, value: "Zen Technologies Limited"}
+  - {field: peer_04_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_04_revenue, unit: INR million, page: 146, value: "6876.90"}
+  - {field: peer_04_face_value, unit: INR, page: 146, value: "1.00"}
+  - {field: peer_04_price, unit: INR, page: 146, value: "1580.35"}
+  - {field: peer_04_pe, unit: x, page: 146, value: "73.44"}
+  - {field: peer_04_eps_basic, unit: INR, page: 146, value: "21.52"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 146, value: "21.52"}
+  - {field: peer_04_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_04_nav, unit: INR, page: 146, value: "209.22"}
+  - {field: peer_05_name, unit: text, page: 146, value: "Bharat Electronics Limited"}
+  - {field: peer_05_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_05_revenue, unit: INR million, page: 146, value: "276101.10"}
+  - {field: peer_05_face_value, unit: INR, page: 146, value: "1.00"}
+  - {field: peer_05_price, unit: INR, page: 146, value: "378.85"}
+  - {field: peer_05_pe, unit: x, page: 146, value: "45.70"}
+  - {field: peer_05_eps_basic, unit: INR, page: 146, value: "8.29"}
+  - {field: peer_05_eps_diluted, unit: INR, page: 146, value: "8.29"}
+  - {field: peer_05_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_05_nav, unit: INR, page: 146, value: "32.82"}

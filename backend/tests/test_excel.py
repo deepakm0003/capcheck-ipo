@@ -46,7 +46,8 @@ def find_row(ws, label: str) -> int:
 def test_every_formula_evaluates_and_agrees_with_the_engine(tmp_path):
     data, _ = workbook(tonbo_like(), free_float_pct=Decimal("21.25"))
     wb, xl = compile_book(data, tmp_path)
-    assert wb.sheetnames == ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Exceptions", "Conflicts",
+    assert wb.sheetnames == ["Cover", "Working", "Valuation", "Reconciliation", "Policy", "Allotment", "Exceptions",
+                             "Conflicts",
                             "Sources"]
     formulas = [f"{ws.title}!{c.coordinate}" for ws in wb.worksheets for row in ws.iter_rows() for c in row
                 if isinstance(c.value, str) and c.value.startswith("=")]

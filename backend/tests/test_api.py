@@ -164,11 +164,15 @@ def test_end_to_end_tonbo(env):
     assert job["summary"]["sections_found"] == 43 and job["summary"]["standalone_periods"] == ["FY24"]
 
     fields = client.get(f"/api/ipos/{ipo_id}/fields").json()
-    assert fields["counts"]["GREEN"] >= 80 and fields["counts"]["RED"] == 1
+    # RED: the [●] cap price, and the four peers whose RoNW the Basis for Offer Price table prints as NA
+    assert fields["counts"]["GREEN"] >= 130 and fields["counts"]["RED"] == 5
     pat = next(f for f in fields["fields"] if f["field"] == "pat" and f["period"] == "FY26")
     assert pat["value"] == "508.80" and pat["source"]["file_name"] == "Tonbo_RHP.pdf"
     red = client.get(f"/api/ipos/{ipo_id}/fields", params={"confidence": "RED"}).json()["fields"]
-    assert [f["field"] for f in red] == ["cap_price_times_face_value"] and red[0]["value"] is None
+    assert sorted(f["field"] for f in red) == ["cap_price_times_face_value", "peer_01_ronw", "peer_03_ronw",
+                                                "peer_04_ronw", "peer_05_ronw"]
+    assert all(f["value"] is None for f in red)
+    assert all("printed as NA" in f["note"] for f in red if f["field"].startswith("peer_"))
 
     # Running again creates version 2 of each field, linked to version 1.
     client.post(f"/api/documents/{doc['id']}/extract")

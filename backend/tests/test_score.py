@@ -56,7 +56,7 @@ def test_answer_keys_load_and_are_internally_consistent():
     a misread figure shows up here."""
     rhp = load_key(KEYS / "tonbo_rhp.yaml")
     ad = load_key(KEYS / "tonbo_price_band_ad.yaml")
-    assert len(rhp.values) == 94 and len(ad.values) == 14
+    assert len(rhp.values) == 172 and len(ad.values) == 14
     v = {(x.field, x.period): x.value for x in rhp.values}
     for p in ("Jun-2026", "FY26", "FY25", "FY24"):
         assert v[("total_income", p)] == v[("revenue_from_operations", p)] + v[("other_income", p)]
@@ -66,9 +66,31 @@ def test_answer_keys_load_and_are_internally_consistent():
         assert abs(ebitda - v[("ebitda_reported", p)]) <= Decimal("0.04")  # RHP rounds each line
         margin = v[("pat", p)] / v[("total_income", p)] * 100
         assert abs(margin - v[("pat_margin_reported", p)]) <= Decimal("0.005")
+        assert v[("total_equity", p)] == (v[("equity_share_capital", p)] + v[("other_equity", p)]
+                                          + v[("instruments_entirely_equity", p)])
+        ebitda_margin = v[("ebitda_reported", p)] / v[("revenue_from_operations", p)] * 100
+        assert abs(ebitda_margin - v[("ebitda_margin_reported", p)]) <= Decimal("0.005")
+        assert v[("ronw_reported", p)] == v[("roe_reported", p)]  # RoNW in Basis for Offer Price = ROE in the KPIs
     a = {x.field: x.value for x in ad.values}
     assert a["market_cap_at_cap_million"] == v[("post_offer_shares", None)] * a["price_band_upper"] / 10**6
     assert a["cap_price_times_face_value"] == a["price_band_upper"] / v[("face_value", None)]
+    # Basis for Offer Price: the RHP's own weighted averages (weights 3, 2, 1 for FY26, FY25, FY24)
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("eps_diluted", "weighted_average_eps_diluted"),
+                        ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert abs(wavg - v[(target, None)]) <= Decimal("0.005"), name
+    # NAV per share = total equity / shares outstanding, as the RHP defines it
+    for p in ("Jun-2026", "FY26"):
+        nav = v[("total_equity", p)] * 10**6 / v[("issued_capital_shares", None)]
+        assert abs(nav - v[("nav_per_share", p)]) <= Decimal("0.005"), p
+    # Peer table: each P/E is closing price / diluted EPS; the stated average, highest and lowest follow
+    pes = []
+    for i in range(1, 6):
+        pe = v[(f"peer_{i:02d}_pe", None)]
+        assert abs(v[(f"peer_{i:02d}_price", None)] / v[(f"peer_{i:02d}_eps_diluted", None)] - pe) <= Decimal("0.005")
+        pes.append(pe)
+    assert abs(sum(pes) / len(pes) - v[("peer_average_pe", None)]) <= Decimal("0.005")
+    assert max(pes) == v[("peer_pe_highest", None)] and min(pes) == v[("peer_pe_lowest", None)]
 
 
 def test_duplicate_key_entries_are_rejected(tmp_path):
@@ -86,5 +108,5 @@ def test_tonbo_scores(tmp_path):
                  "--doc", f"{AD_PATH}:price_band_ad:{KEYS / 'tonbo_price_band_ad.yaml'}", "--out", str(out)])
     assert code == 0  # no silent errors
     text = out.read_text("utf-8")
-    assert "| Tonbo_RHP.pdf | development | 94 | 0 | 100.0% |" in text
+    assert "| Tonbo_RHP.pdf | development | 172 | 0 | 100.0% |" in text
     assert "| Tonbo_Price_Band_Ad.pdf | development | 14 | 0 | 100.0% |" in text
