@@ -10,14 +10,15 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from uuid import UUID
 
 from capcheck.config import AIMode, get_settings
 from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus
 from capcheck.extract.basis import BasisStatement, find_basis_statement
-from capcheck.extract.candidates import extract_candidates
+from capcheck.extract.basis_tables import finish_basis, read_basis_tables
+from capcheck.extract.candidates import FieldSpec, extract_candidates
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
 from capcheck.extract.verify import FieldResult, to_records, verify
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
@@ -39,6 +40,7 @@ class Analysis:
     seconds: float
     pages_needing_ocr: list[int]
     hidden_text_pages: list[int]
+    extra_specs: list[FieldSpec] = field(default_factory=list)  # fields found at run time (one set per peer)
 
     def summary(self) -> dict:
         tiers = Counter(r.confidence.value for r in self.results)
@@ -68,12 +70,25 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
         basis = find_basis_statement(pages, sections)
     else:  # short documents (price band advertisement): no contents page, search every page
         sections, basis = SectionMap([], 0, 0), None
-    results = verify(specs, extract_candidates(pages, sections, specs), pages, basis)
+    candidates = extract_candidates(pages, sections, specs)
+    extra: list[FieldSpec] = []
+    tables = None
+    if doc_type in {"rhp", "drhp"}:  # peer comparison, EPS, RoNW and NAV tables in Basis for Offer Price
+        tables = read_basis_tables(pages, sections)
+        for name, found in tables.candidates.items():
+            candidates[name] = candidates.get(name, []) + found
+        extra = tables.specs
+    results = verify([*specs, *extra], candidates, pages, basis)
+    if tables is not None:
+        results += tables.text_results
+        extra = extra + tables.text_specs
+        finish_basis(results, tables)
     return Analysis(
         page_count=len(pages), sections=sections, basis=basis, results=results, spec_version=version,
         seconds=time.perf_counter() - started,
         pages_needing_ocr=[p.number for p in pages if p.needs_ocr],
         hidden_text_pages=[p.number for p in pages if p.hidden],
+        extra_specs=extra,
     )
 
 
@@ -128,6 +143,7 @@ def run_job(job_id: UUID, *, repo, store, audit,
         rules = RuleBook(store).load()  # row names checkers approved from earlier corrections
         analysis = analyse(data, doc.doc_type, rules)
         _, specs = specs_for(doc.doc_type, rules)
+        specs = [*specs, *analysis.extra_specs]
         records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
         records = respect_reviews(repo, doc.ipo_id, keep_stated_values(repo, doc.ipo_id, records))
         repo.add_fields(records, reason=f"extraction job {job_id}")

@@ -246,3 +246,98 @@ fields:
     cover: true
     primary_source: "price band advertisement"
     note: "The RHP is filed before pricing; the band is announced separately."
+
+  # --- Equity breakdown (balance sheet): other equity confirms total equity by identity ------
+  - id: other_equity
+    kind: table
+    label: '-?other equity(?: ?- ?attributable to (?:the )?owners of the (?:company|parent))?'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: instruments_entirely_equity
+    kind: table
+    label: '-?instruments? entirely (?:in the nature of equity|equity in nature)'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  # --- More company-reported KPIs (Basis for Offer Price) ------------------------------------
+  - id: ebitda_margin_reported
+    kind: table
+    label: 'ebitda margin ?%?'
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "The RHP defines EBITDA margin on revenue from operations (KPI note)."
+
+  - id: roce_reported
+    kind: table
+    label: 'roce ?%?|return on capital employed ?%?'
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "Capital employed is the RHP's own definition; CapCheck cannot recompute it from the statements."
+
+  # --- Basis for Offer Price: EPS, RoNW and NAV tables (rows labelled by date), read by
+  # capcheck.extract.basis_tables. kind "basis" marks fields that module fills. ---------------
+  - id: ronw_reported
+    kind: basis
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "RoNW as the RHP states it: PAT / average net worth."
+
+  - id: nav_per_share
+    kind: basis
+    unit: rupee
+    criticality: critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: weighted_average_eps_basic
+    kind: basis
+    unit: rupee
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: weighted_average_eps_diluted
+    kind: basis
+    unit: rupee
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: weighted_average_ronw
+    kind: basis
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  # Peer group P/E as the RHP states it: in a sentence and again in a small table, so the two
+  # printings confirm each other; the peer table (peer_NN_pe) must reproduce them.
+  - id: peer_average_pe
+    kind: text
+    patterns:
+      - 'the average P/E ratio is (?P<value>\d+\.\d+)'
+      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s*$'
+      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s+(?:#|Notes?|\(|[A-Z])'
+    unit: multiple
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: peer_pe_highest
+    kind: text
+    patterns:
+      - 'the highest P/E ratio is (?P<value>\d+\.\d+)'
+      - 'Highest\s+(?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: peer_pe_lowest
+    kind: text
+    patterns:
+      - 'the lowest P/E ratio is (?P<value>\d+\.\d+)'
+      - 'Lowest\s+(?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]

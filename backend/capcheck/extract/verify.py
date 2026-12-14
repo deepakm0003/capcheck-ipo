@@ -113,6 +113,8 @@ IDENTITIES = [
               (-1, "other_income"))),
     Identity("profit before exceptional items and tax = total income - total expenses",
              "profit_before_exceptional_items_and_tax", ((1, "total_income"), (-1, "total_expenses"))),
+    Identity("total equity = equity share capital + other equity + instruments entirely equity in nature",
+             "total_equity", ((1, "equity_share_capital"), (1, "other_equity"), (1, "instruments_entirely_equity"))),
 ]
 
 
@@ -131,6 +133,9 @@ class Check:
 CHECKS = [
     Check("PAT margin (reported) = PAT / total income x 100", ("pat", "total_income"),
           lambda v: v["pat"] / v["total_income"] * 100, "pat_margin_reported"),
+    Check("EBITDA margin (reported) = EBITDA / revenue from operations x 100", ("ebitda_reported",
+          "revenue_from_operations"), lambda v: v["ebitda_reported"] / v["revenue_from_operations"] * 100,
+          "ebitda_margin_reported"),
     Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
           ("issued_capital_shares",), lambda v: v["issued_capital_shares"], "post_offer_shares", places=0,
           applies_to_periods=False),
