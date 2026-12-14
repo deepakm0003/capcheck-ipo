@@ -26,6 +26,8 @@ class Unit(StrEnum):
     COUNT = "count"
     PERCENT = "percent"
     MULTIPLE = "x"
+    DATE = "date"  # value stored in ISO form, YYYY-MM-DD
+    TEXT = "text"  # a name as printed (anchor investors)
 
 
 # How many rupees one unit represents.
