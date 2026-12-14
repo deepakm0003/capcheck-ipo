@@ -49,6 +49,7 @@ from capcheck.auth import NAME_RE, LoginThrottle, issue_token
 from capcheck.config import check_settings, get_settings
 from capcheck.domain.records import AuditEvent, CalculatedMetric, ComplianceTest, Confidence, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
+from capcheck.engine.valuation import Valuation, analyse_valuation
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
@@ -479,6 +480,13 @@ def get_working(ipo_id: UUID, repo: RepoDep, _user: UserDep, price_point: PriceP
                       policy_facts=vars(w.facts), gaps=w.gaps)
 
 
+@app.get("/api/ipos/{ipo_id}/valuation", response_model=Valuation)
+def get_valuation(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> Valuation:
+    """Multiples at both ends of the band, the RHP's peer table, CAGR and the printed figures recomputed."""
+    repo.get_ipo(ipo_id)
+    return analyse_valuation(ipo_id, repo.latest_fields(ipo_id))
+
+
 class AnalystInputs(BaseModel):
     """Facts that are not in the offer documents. Everything the documents state (market cap,
     PAT history, shares, price) comes from verified fields and cannot be typed in here."""
@@ -641,7 +649,8 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
                                   working=w, policy=policy, result=result, facts=facts, generated_by=user.name,
                                   generated_at=now, approval=approval.label, allotment=ev.allotment,
                                   limits=ev.limits, limits_book=_stored_inputs(repo, ipo_id).limits_book,
-                                  oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times)
+                                  oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times,
+                                  valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
     store.put(key, data)
@@ -671,7 +680,7 @@ def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
         inputs=rec.values if rec else {}, inputs_by=rec.created_by if rec else None,
         inputs_version=rec.version if rec else 0, documents=repo.list_documents(ipo_id),
         approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC),
-        allotment=ev.allotment, limits=ev.limits)
+        allotment=ev.allotment, limits=ev.limits, valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
 
 
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)
