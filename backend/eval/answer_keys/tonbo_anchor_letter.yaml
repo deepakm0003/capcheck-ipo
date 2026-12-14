@@ -1,0 +1,288 @@
+# Answer key: Tonbo Imaging India Limited, anchor investor allocation letter (October 14, 2026).
+#
+# Built by reading the page text directly, independently of the CapCheck extractor.
+# Pages are physical PDF pages. Values as printed, commas removed; names exactly as printed
+# (including a hyphen split by a line break, "LONG- SHORT", and a token split by one, "PENSPRESER10 4)").
+# Dates are ISO. The letter prints each row once in the main table (pages 1-4) and repeats the
+# mutual fund scheme rows (pages 4-6) and the life insurer rows (pages 6-7).
+
+document: Anchor_Intimation_Letter.pdf
+doc_type: anchor_letter
+sha256: ff254e0d59e395055f6c7452934770ed99361447e5c5dad5409d63554f7e2142
+spot_checked_by: null
+role: development
+
+fields:
+  - {field: anchor_allocation_date, unit: date, page: 1, value: "2026-10-14"}
+  - {field: anchor_shares_allocated, unit: count, page: 1, value: "3648013"}
+  - {field: anchor_allocation_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_share_premium, unit: INR, page: 1, value: "698.00"}
+  - {field: anchor_total_amount, unit: INR, page: 4, value: "2553609100.00"}
+  - {field: anchor_mf_shares, unit: count, page: 4, value: "2105565"}
+  - {field: anchor_mf_pct, unit: percent, page: 4, value: "57.72"}
+  - {field: anchor_mf_count, unit: count, page: 4, value: "12"}
+  - {field: anchor_mf_schemes, unit: count, page: 4, value: "25"}
+  - {field: anchor_mf_amount, unit: INR, page: 6, value: "1473895500.00"}
+  - {field: anchor_insurer_shares, unit: count, page: 6, value: "285810"}
+  - {field: anchor_insurer_pct, unit: percent, page: 6, value: "7.83"}
+  - {field: anchor_insurer_count, unit: count, page: 6, value: "4"}
+  - {field: anchor_insurer_schemes, unit: count, page: 6, value: "9"}
+  - {field: anchor_insurer_amount, unit: INR, page: 7, value: "200067000.00"}
+  # row 1
+  - {field: anchor_investor_001_name, unit: text, page: 1, value: "SBI INFRASTRUCTURE FUND"}
+  - {field: anchor_investor_001_shares, unit: count, page: 1, value: "249690"}
+  - {field: anchor_investor_001_pct, unit: percent, page: 1, value: "6.84"}
+  - {field: anchor_investor_001_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_001_amount, unit: INR, page: 1, value: "174783000.00"}
+  # row 2
+  - {field: anchor_investor_002_name, unit: text, page: 1, value: "ICICI PRUDENTIAL SMALLCAP FUND"}
+  - {field: anchor_investor_002_shares, unit: count, page: 1, value: "249690"}
+  - {field: anchor_investor_002_pct, unit: percent, page: 1, value: "6.84"}
+  - {field: anchor_investor_002_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_002_amount, unit: INR, page: 1, value: "174783000.00"}
+  # row 3
+  - {field: anchor_investor_003_name, unit: text, page: 1, value: "HDFC MUTUAL FUND - HDFC DEFENCE FUND"}
+  - {field: anchor_investor_003_shares, unit: count, page: 1, value: "136206"}
+  - {field: anchor_investor_003_pct, unit: percent, page: 1, value: "3.73"}
+  - {field: anchor_investor_003_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_003_amount, unit: INR, page: 1, value: "95344200.00"}
+  # row 4
+  - {field: anchor_investor_004_name, unit: text, page: 1, value: "HDFC MUTUAL FUND-HDFC CONSERVATIVE HYBRID FUND"}
+  - {field: anchor_investor_004_shares, unit: count, page: 1, value: "56742"}
+  - {field: anchor_investor_004_pct, unit: percent, page: 1, value: "1.56"}
+  - {field: anchor_investor_004_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_004_amount, unit: INR, page: 1, value: "39719400.00"}
+  # row 5
+  - {field: anchor_investor_005_name, unit: text, page: 1, value: "HDFC MUTUAL FUND - HDFC INNOVATION FUND"}
+  - {field: anchor_investor_005_shares, unit: count, page: 1, value: "56742"}
+  - {field: anchor_investor_005_pct, unit: percent, page: 1, value: "1.56"}
+  - {field: anchor_investor_005_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_005_amount, unit: INR, page: 1, value: "39719400.00"}
+  # row 6
+  - {field: anchor_investor_006_name, unit: text, page: 1, value: "KOTAK MAHINDRA TRUSTEE CO LTD A/C KOTAK SERVICES FUND"}
+  - {field: anchor_investor_006_shares, unit: count, page: 1, value: "87402"}
+  - {field: anchor_investor_006_pct, unit: percent, page: 1, value: "2.40"}
+  - {field: anchor_investor_006_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_006_amount, unit: INR, page: 1, value: "61181400.00"}
+  # row 7
+  - {field: anchor_investor_007_name, unit: text, page: 1, value: "KOTAK INFRASTRUCTURE & ECONOMIC REFORM FUND"}
+  - {field: anchor_investor_007_shares, unit: count, page: 1, value: "81123"}
+  - {field: anchor_investor_007_pct, unit: percent, page: 1, value: "2.22"}
+  - {field: anchor_investor_007_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_007_amount, unit: INR, page: 1, value: "56786100.00"}
+  # row 8
+  - {field: anchor_investor_008_name, unit: text, page: 1, value: "KOTAK MAHINDRA TRUSTEE CO LTD A/C KOTAK MANUFACTURE IN INDIA FUND"}
+  - {field: anchor_investor_008_shares, unit: count, page: 1, value: "81123"}
+  - {field: anchor_investor_008_pct, unit: percent, page: 1, value: "2.22"}
+  - {field: anchor_investor_008_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_008_amount, unit: INR, page: 1, value: "56786100.00"}
+  # row 9
+  - {field: anchor_investor_009_name, unit: text, page: 1, value: "NIPPON LIFE INDIA TRUSTEE LTD- A/C NIPPON POWER & INFRA FUND"}
+  - {field: anchor_investor_009_shares, unit: count, page: 1, value: "124845"}
+  - {field: anchor_investor_009_pct, unit: percent, page: 1, value: "3.42"}
+  - {field: anchor_investor_009_price, unit: INR, page: 1, value: "700.00"}
+  - {field: anchor_investor_009_amount, unit: INR, page: 1, value: "87391500.00"}
+  # row 10
+  - {field: anchor_investor_010_name, unit: text, page: 2, value: "NIPPON LIFE INDIA TRUSTEE LTD- A/C NIPPON INDIA VALUE FUND"}
+  - {field: anchor_investor_010_shares, unit: count, page: 2, value: "124845"}
+  - {field: anchor_investor_010_pct, unit: percent, page: 2, value: "3.42"}
+  - {field: anchor_investor_010_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_010_amount, unit: INR, page: 2, value: "87391500.00"}
+  # row 11
+  - {field: anchor_investor_011_name, unit: text, page: 2, value: "ARANDA INVESTMENTS PTE. LTD."}
+  - {field: anchor_investor_011_shares, unit: count, page: 2, value: "249690"}
+  - {field: anchor_investor_011_pct, unit: percent, page: 2, value: "6.84"}
+  - {field: anchor_investor_011_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_011_amount, unit: INR, page: 2, value: "174783000.00"}
+  # row 12
+  - {field: anchor_investor_012_name, unit: text, page: 2, value: "GOLDMAN SACHS FUNDS - GOLDMAN SACHS INDIA EQUITY PORTFOLIO"}
+  - {field: anchor_investor_012_shares, unit: count, page: 2, value: "249690"}
+  - {field: anchor_investor_012_pct, unit: percent, page: 2, value: "6.84"}
+  - {field: anchor_investor_012_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_012_amount, unit: INR, page: 2, value: "174783000.00"}
+  # row 13
+  - {field: anchor_investor_013_name, unit: text, page: 2, value: "WHITEOAK CAPITAL EQUITY TRUST - WHITEOAK CAPITAL EQUITY FUND II"}
+  - {field: anchor_investor_013_shares, unit: count, page: 2, value: "157143"}
+  - {field: anchor_investor_013_pct, unit: percent, page: 2, value: "4.31"}
+  - {field: anchor_investor_013_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_013_amount, unit: INR, page: 2, value: "110000100.00"}
+  # row 14
+  - {field: anchor_investor_014_name, unit: text, page: 2, value: "ASHOKA INDIA EQUITY INVESTMENT TRUST PLC"}
+  - {field: anchor_investor_014_shares, unit: count, page: 2, value: "71442"}
+  - {field: anchor_investor_014_pct, unit: percent, page: 2, value: "1.96"}
+  - {field: anchor_investor_014_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_014_amount, unit: INR, page: 2, value: "50009400.00"}
+  # row 15
+  - {field: anchor_investor_015_name, unit: text, page: 2, value: "BLACKROCK GLOBAL FUNDS - INDIA FUND"}
+  - {field: anchor_investor_015_shares, unit: count, page: 2, value: "157143"}
+  - {field: anchor_investor_015_pct, unit: percent, page: 2, value: "4.31"}
+  - {field: anchor_investor_015_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_015_amount, unit: INR, page: 2, value: "110000100.00"}
+  # row 16
+  - {field: anchor_investor_016_name, unit: text, page: 2, value: "PUBLIC SECTOR PENSION INVESTMENT BOARD - IIFL ASSET MANAGEMENT LIMITED"}
+  - {field: anchor_investor_016_shares, unit: count, page: 2, value: "157143"}
+  - {field: anchor_investor_016_pct, unit: percent, page: 2, value: "4.31"}
+  - {field: anchor_investor_016_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_016_amount, unit: INR, page: 2, value: "110000100.00"}
+  # row 17
+  - {field: anchor_investor_017_name, unit: text, page: 2, value: "ADITYA BIRLA SUN LIFE MUTUAL FUND - ADITYA BIRLA SUN LIFE INFRASTRUCTURE FUND"}
+  - {field: anchor_investor_017_shares, unit: count, page: 2, value: "142863"}
+  - {field: anchor_investor_017_pct, unit: percent, page: 2, value: "3.92"}
+  - {field: anchor_investor_017_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_017_amount, unit: INR, page: 2, value: "100004100.00"}
+  # row 18
+  - {field: anchor_investor_018_name, unit: text, page: 2, value: "ADITYA BIRLA SUN LIFE MUTUAL FUND - APEX EQUITY LONG-SHORT FUND"}
+  - {field: anchor_investor_018_shares, unit: count, page: 2, value: "3570"}
+  - {field: anchor_investor_018_pct, unit: percent, page: 2, value: "0.10"}
+  - {field: anchor_investor_018_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_018_amount, unit: INR, page: 2, value: "2499000.00"}
+  # row 19
+  - {field: anchor_investor_019_name, unit: text, page: 2, value: "ADITYA BIRLA SUN LIFE MUTUAL FUND - APEX EQUITY EX-TOP 100 LONG-SHORT FUND"}
+  - {field: anchor_investor_019_shares, unit: count, page: 2, value: "3570"}
+  - {field: anchor_investor_019_pct, unit: percent, page: 2, value: "0.10"}
+  - {field: anchor_investor_019_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_019_amount, unit: INR, page: 2, value: "2499000.00"}
+  # row 20
+  - {field: anchor_investor_020_name, unit: text, page: 2, value: "ADITYA BIRLA SUN LIFE MUTUAL FUND - APEX HYBRID LONG-SHORT FUND"}
+  - {field: anchor_investor_020_shares, unit: count, page: 2, value: "7140"}
+  - {field: anchor_investor_020_pct, unit: percent, page: 2, value: "0.20"}
+  - {field: anchor_investor_020_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_020_amount, unit: INR, page: 2, value: "4998000.00"}
+  # row 21
+  - {field: anchor_investor_021_name, unit: text, page: 2, value: "AXIS MUTUAL FUND TRUSTEE LIMITED A/C AXIS MUTUAL FUND A/C AXIS INDIA MANUFACTURING FUND"}
+  - {field: anchor_investor_021_shares, unit: count, page: 2, value: "115248"}
+  - {field: anchor_investor_021_pct, unit: percent, page: 2, value: "3.16"}
+  - {field: anchor_investor_021_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_021_amount, unit: INR, page: 2, value: "80673600.00"}
+  # row 22
+  - {field: anchor_investor_022_name, unit: text, page: 2, value: "AXIS MUTUAL FUND TRUSTEE LIMITED A/C AXIS MUTUAL FUND A/C AXIS INNOVATION FUND"}
+  - {field: anchor_investor_022_shares, unit: count, page: 2, value: "26187"}
+  - {field: anchor_investor_022_pct, unit: percent, page: 2, value: "0.72"}
+  - {field: anchor_investor_022_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_022_amount, unit: INR, page: 2, value: "18330900.00"}
+  # row 23
+  - {field: anchor_investor_023_name, unit: text, page: 2, value: "AXIS MUTUAL FUND TRUSTEE LIMITED A/C AXIS MUTUAL FUND A/C AXIS EQUITY SAVINGS FUND"}
+  - {field: anchor_investor_023_shares, unit: count, page: 2, value: "15708"}
+  - {field: anchor_investor_023_pct, unit: percent, page: 2, value: "0.43"}
+  - {field: anchor_investor_023_price, unit: INR, page: 2, value: "700.00"}
+  - {field: anchor_investor_023_amount, unit: INR, page: 2, value: "10995600.00"}
+  # row 24
+  - {field: anchor_investor_024_name, unit: text, page: 3, value: "ALTIVA HYBRID LONG-SHORT FUND"}
+  - {field: anchor_investor_024_shares, unit: count, page: 3, value: "100002"}
+  - {field: anchor_investor_024_pct, unit: percent, page: 3, value: "2.74"}
+  - {field: anchor_investor_024_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_024_amount, unit: INR, page: 3, value: "70001400.00"}
+  # row 25
+  - {field: anchor_investor_025_name, unit: text, page: 3, value: "ALTIVA EQUITY EX-TOP 100 LONG- SHORT FUND"}
+  - {field: anchor_investor_025_shares, unit: count, page: 3, value: "57141"}
+  - {field: anchor_investor_025_pct, unit: percent, page: 3, value: "1.57"}
+  - {field: anchor_investor_025_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_025_amount, unit: INR, page: 3, value: "39998700.00"}
+  # row 26
+  - {field: anchor_investor_026_name, unit: text, page: 3, value: "MIRAE ASSET INFRASTRUCTURE FUND"}
+  - {field: anchor_investor_026_shares, unit: count, page: 3, value: "85722"}
+  - {field: anchor_investor_026_pct, unit: percent, page: 3, value: "2.35"}
+  - {field: anchor_investor_026_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_026_amount, unit: INR, page: 3, value: "60005400.00"}
+  # row 27
+  - {field: anchor_investor_027_name, unit: text, page: 3, value: "MIRAE ASSET MULTI ASSET ALLOCATION FUND"}
+  - {field: anchor_investor_027_shares, unit: count, page: 3, value: "71421"}
+  - {field: anchor_investor_027_pct, unit: percent, page: 3, value: "1.96"}
+  - {field: anchor_investor_027_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_027_amount, unit: INR, page: 3, value: "49994700.00"}
+  # row 28
+  - {field: anchor_investor_028_name, unit: text, page: 3, value: "HELIOS INDIA EMERGING STAR FUND"}
+  - {field: anchor_investor_028_shares, unit: count, page: 3, value: "71463"}
+  - {field: anchor_investor_028_pct, unit: percent, page: 3, value: "1.96"}
+  - {field: anchor_investor_028_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_028_amount, unit: INR, page: 3, value: "50024100.00"}
+  # row 29
+  - {field: anchor_investor_029_name, unit: text, page: 3, value: "HELIOS BALANCED ADVANTAGE FUND"}
+  - {field: anchor_investor_029_shares, unit: count, page: 3, value: "28560"}
+  - {field: anchor_investor_029_pct, unit: percent, page: 3, value: "0.78"}
+  - {field: anchor_investor_029_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_029_amount, unit: INR, page: 3, value: "19992000.00"}
+  # row 30
+  - {field: anchor_investor_030_name, unit: text, page: 3, value: "HELIOS SMALL CAP FUND"}
+  - {field: anchor_investor_030_shares, unit: count, page: 3, value: "57120"}
+  - {field: anchor_investor_030_pct, unit: percent, page: 3, value: "1.57"}
+  - {field: anchor_investor_030_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_030_amount, unit: INR, page: 3, value: "39984000.00"}
+  # row 31
+  - {field: anchor_investor_031_name, unit: text, page: 3, value: "TITANIUM HYBRID LONG-SHORT FUND"}
+  - {field: anchor_investor_031_shares, unit: count, page: 3, value: "71463"}
+  - {field: anchor_investor_031_pct, unit: percent, page: 3, value: "1.96"}
+  - {field: anchor_investor_031_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_031_amount, unit: INR, page: 3, value: "50024100.00"}
+  # row 32
+  - {field: anchor_investor_032_name, unit: text, page: 3, value: "CANARA ROBECO MUTUAL FUND A/C CANARA ROBECO VALUE FUND"}
+  - {field: anchor_investor_032_shares, unit: count, page: 3, value: "71442"}
+  - {field: anchor_investor_032_pct, unit: percent, page: 3, value: "1.96"}
+  - {field: anchor_investor_032_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_032_amount, unit: INR, page: 3, value: "50009400.00"}
+  # row 33
+  - {field: anchor_investor_033_name, unit: text, page: 3, value: "HDFC LIFE INSURANCE COMPANY LIMITED"}
+  - {field: anchor_investor_033_shares, unit: count, page: 3, value: "71484"}
+  - {field: anchor_investor_033_pct, unit: percent, page: 3, value: "1.96"}
+  - {field: anchor_investor_033_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_033_amount, unit: INR, page: 3, value: "50038800.00"}
+  # row 34
+  - {field: anchor_investor_034_name, unit: text, page: 3, value: "AXIS MAX LIFE INSURANCE LIMITED A/C - ULGF00217/04/06GRATBALANC104 - GROUP GRATUITY BALANCED FUND"}
+  - {field: anchor_investor_034_shares, unit: count, page: 3, value: "10102"}
+  - {field: anchor_investor_034_pct, unit: percent, page: 3, value: "0.28"}
+  - {field: anchor_investor_034_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_034_amount, unit: INR, page: 3, value: "7071400.00"}
+  # row 35
+  - {field: anchor_investor_035_name, unit: text, page: 3, value: "AXIS MAX LIFE INSURANCE LTD A/C UAIGF - RISING INDIA MANUFACTURING FUND"}
+  - {field: anchor_investor_035_shares, unit: count, page: 3, value: "18766"}
+  - {field: anchor_investor_035_pct, unit: percent, page: 3, value: "0.51"}
+  - {field: anchor_investor_035_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_035_amount, unit: INR, page: 3, value: "13136200.00"}
+  # row 36
+  - {field: anchor_investor_036_name, unit: text, page: 3, value: "AXIS MAX LIFE INSURANCE LIMITED A/C - ULIF00625/11/05PENSBALANC104 - PENSION BALANCED FUND"}
+  - {field: anchor_investor_036_shares, unit: count, page: 3, value: "3613"}
+  - {field: anchor_investor_036_pct, unit: percent, page: 3, value: "0.10"}
+  - {field: anchor_investor_036_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_036_amount, unit: INR, page: 3, value: "2529100.00"}
+  # row 37
+  - {field: anchor_investor_037_name, unit: text, page: 3, value: "AXIS MAX LIFE INSURANCE LIMITED A/C - ULIF00525/11/05PENSGROWTH104 - PENSION GROWTH FUND"}
+  - {field: anchor_investor_037_shares, unit: count, page: 3, value: "14429"}
+  - {field: anchor_investor_037_pct, unit: percent, page: 3, value: "0.40"}
+  - {field: anchor_investor_037_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_037_amount, unit: INR, page: 3, value: "10100300.00"}
+  # row 38
+  - {field: anchor_investor_038_name, unit: text, page: 3, value: "AXIS MAX LIFE INSURANCE LIMITED PENSION PRESERVER FUND(ULIF01815/02/13PENSPRESER10 4)"}
+  - {field: anchor_investor_038_shares, unit: count, page: 3, value: "1439"}
+  - {field: anchor_investor_038_pct, unit: percent, page: 3, value: "0.04"}
+  - {field: anchor_investor_038_price, unit: INR, page: 3, value: "700.00"}
+  - {field: anchor_investor_038_amount, unit: INR, page: 3, value: "1007300.00"}
+  # row 39
+  - {field: anchor_investor_039_name, unit: text, page: 4, value: "AXIS MAX LIFE INSURANCE LIMITED A/C - ULIF01425/03/08LIFEDYNOPP104 - DYNAMIC OPPORTUNITIES FUND"}
+  - {field: anchor_investor_039_shares, unit: count, page: 4, value: "23093"}
+  - {field: anchor_investor_039_pct, unit: percent, page: 4, value: "0.63"}
+  - {field: anchor_investor_039_price, unit: INR, page: 4, value: "700.00"}
+  - {field: anchor_investor_039_amount, unit: INR, page: 4, value: "16165100.00"}
+  # row 40
+  - {field: anchor_investor_040_name, unit: text, page: 4, value: "KOTAK MAHINDRA LIFE INSURANCE COMPANY LTD."}
+  - {field: anchor_investor_040_shares, unit: count, page: 4, value: "71442"}
+  - {field: anchor_investor_040_pct, unit: percent, page: 4, value: "1.96"}
+  - {field: anchor_investor_040_price, unit: INR, page: 4, value: "700.00"}
+  - {field: anchor_investor_040_amount, unit: INR, page: 4, value: "50009400.00"}
+  # row 41
+  - {field: anchor_investor_041_name, unit: text, page: 4, value: "TATA AIA LIFE INSURANCE COMPANY LIMITED A/C FLEXI GROWTH FD II (ULIF 074 02/05/24 FG2 110)"}
+  - {field: anchor_investor_041_shares, unit: count, page: 4, value: "71442"}
+  - {field: anchor_investor_041_pct, unit: percent, page: 4, value: "1.96"}
+  - {field: anchor_investor_041_price, unit: INR, page: 4, value: "700.00"}
+  - {field: anchor_investor_041_amount, unit: INR, page: 4, value: "50009400.00"}
+  # row 42
+  - {field: anchor_investor_042_name, unit: text, page: 4, value: "THE PRUDENTIAL ASSURANCE COMPANY LIMITED"}
+  - {field: anchor_investor_042_shares, unit: count, page: 4, value: "71463"}
+  - {field: anchor_investor_042_pct, unit: percent, page: 4, value: "1.96"}
+  - {field: anchor_investor_042_price, unit: INR, page: 4, value: "700.00"}
+  - {field: anchor_investor_042_amount, unit: INR, page: 4, value: "50024100.00"}
+  # row 43
+  - {field: anchor_investor_043_name, unit: text, page: 4, value: "ALLIANZ GLOBAL INVESTORS FUND - ALLIANZ INDIA EQUITY"}
+  - {field: anchor_investor_043_shares, unit: count, page: 4, value: "71461"}
+  - {field: anchor_investor_043_pct, unit: percent, page: 4, value: "1.96"}
+  - {field: anchor_investor_043_price, unit: INR, page: 4, value: "700.00"}
+  - {field: anchor_investor_043_amount, unit: INR, page: 4, value: "50022700.00"}
