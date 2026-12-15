@@ -597,6 +597,29 @@ before picking work.
   ends and any check whose result differs is named. Shown on the decision page
   (`GET /api/ipos/{id}/price-band`), in a "Price band" Excel sheet with live formulas, and in
   an IC note section.
+- **Done (15 Dec):** source ranking for conflicts (`domain/sources.py`). Stock exchange (NSE
+  files) ranks first, then offer documents (RHP, price band ad, abridged prospectus, anchor
+  letter), then the DRHP, then market data sites. A conflict keeps every source's reading
+  (`ExtractedField.readings`, migration 0003), best ranked first, and marks a suggestion when one
+  source outranks all that disagree with it; equal ranks get none. A third document joins an open
+  conflict instead of replacing it. Nothing is applied automatically: on the review page a maker
+  picks a source ("Use this value") with a reason (review action `resolve`), the readings set
+  aside stay on record, and the Excel conflict register shows the suggestion, or the value
+  chosen, by whom and why.
+- **Done (15 Dec): one-step flow, "Upload and results" tab.** The maker drops every file at
+  once (PDFs and the limits-book JSON) and pastes links; CapCheck works out each PDF's type from
+  its opening pages (`pipeline/classify.py`, rules, offline: all six Tonbo public files are
+  typed correctly) and asks only when unsure, before storing. Links to public PDFs (SEBI, BSE,
+  issuer) are downloaded once on the click (`pipeline/links.py`: https only, public addresses
+  only, each redirect re-checked, size cap, must be a PDF); NSE links are refused by design and
+  shown as "open in your browser, then upload the saved file", which records the link and the
+  time (`documents.source_url`, `retrieved_at`). New types `nse_pre_anchor` and `nse_ratios`
+  are kept as evidence. "Read everything" (`POST /api/ipos/{id}/run`) reads each document in
+  order (RHP, DRHP, price band ad, anchor letter, NSE), one after another so each is
+  cross-checked against the earlier ones; `GET /api/ipos/{id}/results` returns the policy
+  answer, what is still to do (values to confirm, conflicts, missing inputs and documents) and
+  the downloads. On the real Tonbo files: 352 values verified by the checks, 39 to confirm, no
+  conflicts. The AI still never supplies a number; maker review and checker approval are unchanged.
 
 **Which source wins a conflict**
 - The stock exchanges (NSE/BSE) and the offer documents are the primary sources; the

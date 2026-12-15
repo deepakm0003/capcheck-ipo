@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from capcheck.db import models as m
-from capcheck.domain.records import ExtractedField, SourceRef
+from capcheck.domain.records import ExtractedField, SourceReading, SourceRef
 from capcheck.store.repo import (
     AlreadyDecided,
     AnalystInputsRecord,
@@ -41,6 +41,7 @@ def _field_row(f: ExtractedField) -> m.ExtractedField:
         extractors=list(f.extractors), confidence=f.confidence.value, status=f.status.value,
         criticality=f.criticality.value, checks_failed=list(f.checks_failed), checks_passed=list(f.checks_passed),
         note=f.note, created_by=f.created_by, reason=f.reason, created_at=f.created_at,
+        readings=[x.model_dump(mode="json") for x in f.readings] or None,
     )
 
 
@@ -61,6 +62,7 @@ def _field(row: m.ExtractedField, file_names: dict[UUID, str]) -> ExtractedField
         extractors=tuple(row.extractors or ()), confidence=row.confidence, status=row.status,
         criticality=row.criticality, checks_passed=tuple(row.checks_passed or ()),
         checks_failed=tuple(row.checks_failed or ()), note=row.note, reason=row.reason, created_by=row.created_by,
+        readings=tuple(SourceReading.model_validate(x) for x in row.readings or ()),
     )
 
 
@@ -74,7 +76,8 @@ def _doc(row: m.Document) -> DocumentRecord:
         ipo_id=row.ipo_id, file_name=row.file_name, doc_type=row.doc_type, confidentiality=row.confidentiality,
         sha256=row.sha256, size_bytes=row.size_bytes, page_count=row.page_count, original_key=row.original_key,
         sanitised_key=row.sanitised_key, uploaded_by=row.uploaded_by, source_owner=row.source_owner,
-        version_date=row.version_date, id=row.id, created_at=row.created_at,
+        version_date=row.version_date, source_url=row.source_url, retrieved_at=row.retrieved_at, id=row.id,
+        created_at=row.created_at,
     )
 
 
@@ -199,6 +202,12 @@ class SqlRepository:
             if row is None:
                 raise NotFound(f"job {job_id} not found")
             return _job(row)
+
+    def list_jobs(self, ipo_id: UUID) -> list[JobRecord]:
+        with Session(self.engine) as s:
+            rows = s.scalars(select(m.ExtractionJob).where(m.ExtractionJob.ipo_id == ipo_id)
+                             .order_by(m.ExtractionJob.created_at))
+            return [_job(r) for r in rows]
 
     def add_inputs(self, rec: AnalystInputsRecord) -> AnalystInputsRecord:
         with Session(self.engine) as s, s.begin():

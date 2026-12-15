@@ -80,6 +80,66 @@ function StatusDot({ f }: { f: Field }) {
 type View = { doc: string; name: string; n: number };
 type Notice = { text: string; tone: "ok" | "bad" };
 
+/** Each source's reading of a conflicting field, best ranked first. CapCheck marks a
+ * suggestion (the stock exchange outranks the offer documents, which outrank market data
+ * sites); a maker chooses one, with a reason, and the others stay on record. */
+function Readings({ f, canChoose, busy, onView, onChoose }: {
+  f: Field; canChoose: boolean; busy: boolean; onView: (v: View) => void;
+  onChoose: (reading: number, reason: string) => void;
+}) {
+  const [choice, setChoice] = useState<number | null>(null);
+  useEffect(() => setChoice(null), [f.id]);
+  const open = f.status === "conflict";
+  return (
+    <div className="rd-box">
+      <div className="rd-head small">
+        <strong>{open ? "Sources disagree" : "Sources that disagreed"}</strong>
+        <span className="muted">Ranked: stock exchange, then offer documents, then market data sites</span>
+      </div>
+      <ol className="rd-list">
+        {f.readings.map((r, i) => {
+          const chosen = !open && f.source?.document_id === r.source.document_id && f.source?.page === r.source.page;
+          return (
+            <li key={`${r.source.document_id}-${r.source.page}`} className={r.suggested && open ? "rd-suggested" : ""}>
+              <span className="rd-value num">{display(r.value, r.unit)} <span className="muted">{unitLabel(r.unit)}</span></span>
+              <span className="rd-where small">
+                <button type="button" className="rd-link" title="Show this page"
+                  onClick={() => onView({ doc: r.source.document_id, name: r.source.file_name, n: r.source.page })}>
+                  {r.source.file_name}, page {r.source.page}
+                </button>
+                <span className="rd-auth">{r.authority}</span>
+                {r.suggested && open && <span className="rd-tag">Suggested</span>}
+                {chosen && <span className="rd-tag rd-chosen">Chosen</span>}
+              </span>
+              {open && canChoose && choice !== i && (
+                <button type="button" className="btn small" disabled={busy} onClick={() => setChoice(i)}>Use this value</button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {open && canChoose && choice !== null && (
+        <form className="rd-form" onSubmit={(e) => {
+          e.preventDefault();
+          onChoose(choice, String(new FormData(e.currentTarget).get("reason")).trim());
+        }}>
+          <label className="small">Why this source (kept with the value)
+            <input name="reason" required minLength={10} autoFocus key={choice}
+              defaultValue={f.readings[choice].suggested
+                ? `${f.readings[choice].authority[0].toUpperCase()}${f.readings[choice].authority.slice(1)} data takes precedence over the other sources`
+                : ""}
+              placeholder="The final figure is the one on this page" />
+          </label>
+          <div className="rowflex">
+            <button className="btn small primary" disabled={busy}>Use {display(f.readings[choice].value, f.readings[choice].unit)}</button>
+            <button type="button" className="btn small" onClick={() => setChoice(null)}>Cancel</button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
 function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotice }: {
   f: Field; onDone: () => void; correcting: boolean; setCorrecting: (v: boolean) => void;
   viewing: View | null; onView: (v: View) => void; onNotice: (n: Notice | null) => void;
@@ -153,6 +213,10 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
             </div>
           )
           : <div className="d-source empty small">No location in the document: the value is printed as [●] or was not found.</div>}
+        {f.readings?.length > 0 && (
+          <Readings f={f} canChoose={me.role === "maker"} busy={review.isPending} onView={onView}
+            onChoose={(reading, reason) => review.mutate({ action: "resolve", reading, reason })} />
+        )}
         <ul className="d-checks small">
           {f.checks_failed.map((c, i) => <li key={`f${i}`} className="bad"><span className="ci">!</span>{plainCheck(c)}</li>)}
           {f.checks_passed.map((c, i) => <li key={`p${i}`} className="ok"><span className="ci">✓</span>{plainCheck(c)}</li>)}

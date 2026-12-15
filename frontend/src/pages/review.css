@@ -158,3 +158,22 @@
 @media (prefers-reduced-motion: reduce) {
   .detail, .hl-box { animation: none; }
 }
+
+/* Conflicting sources, ranked: stock exchange, offer documents, market data sites. */
+.rd-box { grid-column: 1 / -1; border: 1px solid var(--rule); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.rd-head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.rd-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rd-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "value act" "where where";
+  gap: 4px 10px; align-items: center; padding: 7px 9px; border-radius: 8px; background: var(--card2); }
+.rd-list li > .btn { grid-area: act; }
+.rd-list li.rd-suggested { background: var(--faxbg); box-shadow: inset 3px 0 0 var(--fax); }
+.rd-value { grid-area: value; font-weight: 700; }
+.rd-where { grid-area: where; display: flex; gap: 4px 8px; flex-wrap: wrap; align-items: center; min-width: 0; }
+.rd-link { background: none; border: 0; padding: 0; font: inherit; color: var(--ink2); text-decoration: underline;
+  cursor: pointer; text-align: left; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-auth { color: var(--ink2); }
+.rd-tag { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--faxbg); color: var(--fax); }
+.rd-tag.rd-chosen { background: var(--chip); color: var(--blue); }
+.rd-form { display: grid; gap: 8px; }
+.rd-form label { display: grid; gap: 4px; }
+.rd-suggested .rd-tag { background: var(--card); box-shadow: inset 0 0 0 1px var(--fax); }

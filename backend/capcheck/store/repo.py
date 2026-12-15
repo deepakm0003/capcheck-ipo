@@ -53,6 +53,8 @@ class DocumentRecord:
     uploaded_by: str
     source_owner: str = "issuer"
     version_date: str | None = None
+    source_url: str | None = None  # where the file was downloaded from, when known
+    retrieved_at: datetime | None = None  # when it was downloaded (exchange pages change during the issue)
     id: UUID = field(default_factory=uuid4)
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
@@ -126,6 +128,7 @@ class Repository(Protocol):
     def create_job(self, job: JobRecord) -> JobRecord: ...
     def update_job(self, job_id: UUID, **changes: Any) -> JobRecord: ...
     def get_job(self, job_id: UUID) -> JobRecord: ...
+    def list_jobs(self, ipo_id: UUID) -> list[JobRecord]: ...
     def add_inputs(self, rec: AnalystInputsRecord) -> AnalystInputsRecord: ...
     def latest_inputs(self, ipo_id: UUID) -> AnalystInputsRecord | None: ...
     def add_submission(self, sub: SubmissionRecord) -> SubmissionRecord: ...
@@ -230,6 +233,9 @@ class InMemoryRepository:
             return self.jobs[job_id]
         except KeyError:
             raise NotFound(f"job {job_id} not found") from None
+
+    def list_jobs(self, ipo_id: UUID) -> list[JobRecord]:
+        return sorted((j for j in self.jobs.values() if j.ipo_id == ipo_id), key=lambda j: j.created_at)
 
     def add_inputs(self, rec: AnalystInputsRecord) -> AnalystInputsRecord:
         with self._lock:

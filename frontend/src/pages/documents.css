@@ -19,3 +19,28 @@
 .needed .btn { justify-self: start; }
 .docs-title { padding: 14px 16px 4px; font-size: 15px; }
 @media (max-width: 900px) { .docs-top, .upload-opts { grid-template-columns: 1fr; } }
+
+/* One-step upload: several files and links at once, then the results. */
+.up-links { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
+.up-links label, .up-conf { display: grid; gap: 4px; }
+.up-links textarea { resize: vertical; font: inherit; font-size: 13px; }
+.up-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 260px; overflow-y: auto; }
+.up-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center;
+  padding: 7px 10px; border-radius: 8px; background: var(--card2); }
+.up-item.choose, .up-item.manual { grid-template-columns: 1fr; }
+.up-name { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up-ok { color: var(--fax); font-weight: 600; }
+.up-choose { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.up-choose select { max-width: 280px; }
+.up-run { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.up-run .btn.big { padding: 12px 22px; font-size: 15px; }
+.up-results { display: grid; gap: 14px; }
+.up-res-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+.up-res-head h3 { margin: 2px 0; }
+.up-tests { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
+.up-test { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 10px;
+  border: 1px solid var(--rule); border-radius: 8px; }
+.up-test.binding { box-shadow: inset 3px 0 0 var(--blue); }
+.up-todo ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.up-counts { display: flex; gap: 8px; flex-wrap: wrap; }
+.up-src a { color: var(--ink2); }

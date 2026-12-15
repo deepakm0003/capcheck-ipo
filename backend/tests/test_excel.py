@@ -105,6 +105,37 @@ def test_conflict_is_registered_and_withheld(tmp_path):
     assert exceptions[0][1] == "High" and exceptions[0][2] == "Sources disagree"
 
 
+def test_register_shows_the_suggestion_and_the_resolution(tmp_path):
+    from uuid import uuid4
+
+    from capcheck.domain.records import SourceReading, SourceRef
+
+    def reading(name, page, value, rank, authority):
+        src = SourceRef(document_id=uuid4(), file_name=name, page=page, quote=f"lot {value}")
+        return SourceReading(value=Decimal(value), unit="count", source=src, doc_type="x", rank=rank,
+                             authority=authority)
+
+    readings = (reading("NSE.pdf", 1, "20", 1, "stock exchange"), reading("RHP.pdf", 94, "21", 2, "offer document"))
+    failed = ("agreement: sources disagree (NSE.pdf p1: 20 count; RHP.pdf p94: 21 count)",)
+    open_one = fld("min_bid_lot", None, None, "count", confidence=Confidence.RED,
+                   status=ValidationStatus.CONFLICT).model_copy(update={
+                       "checks_failed": failed, "readings": readings,
+                       "note": "Suggested: 20 count from NSE.pdf page 1 (stock exchange, which ranks above offer "
+                               "document). A person must confirm it."})
+    settled = fld("face_value", Decimal(2), None, "INR").model_copy(update={
+        "checks_failed": ("agreement: sources disagree (NSE.pdf p1: 2 INR; RHP.pdf p94: 1 INR)",),
+        "readings": readings, "created_by": "maker.1", "reason": "Exchange data takes precedence",
+        "source": readings[0].source})
+    data, _ = workbook(tonbo_like(open_one, settled))
+    wb, xl = compile_book(data, tmp_path)
+    rows = {r[1]: r for r in wb["Conflicts"].iter_rows(min_row=5, values_only=True) if r[1]}
+    assert rows["min_bid_lot"][5] == "open" and "Suggested: 20 count from NSE.pdf page 1" in rows["min_bid_lot"][3]
+    face = rows["face_value"]
+    assert face[4] == "2 INR (NSE.pdf p1)" and face[5] == "resolved"
+    assert face[6] == "Exchange data takes precedence" and face[7] == "maker.1"
+    assert xl.evaluate("Cover!B" + str(find_row(wb["Cover"], "Open conflicts"))) == 1
+
+
 def test_no_conflicts_says_what_was_checked(tmp_path):
     data, _ = workbook(tonbo_like())
     wb, _ = compile_book(data, tmp_path)

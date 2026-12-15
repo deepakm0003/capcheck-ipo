@@ -77,6 +77,21 @@ class SourceRef(BaseModel):
     quote: str = Field(min_length=1, max_length=2000)
 
 
+class SourceReading(BaseModel):
+    """One source's reading of a field that sources disagree on. `rank` orders the source's
+    authority (1 is the stock exchange); it informs a suggestion, never an automatic choice."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    value: Decimal | str
+    unit: str | None = None
+    source: SourceRef
+    doc_type: str
+    rank: int = Field(ge=1)
+    authority: str
+    suggested: bool = False  # the one reading that outranks every reading disagreeing with it
+
+
 class ExtractedField(_Record):
     """Extracted Field Record: field name, value, unit, period, source, confidence, status."""
 
@@ -95,6 +110,7 @@ class ExtractedField(_Record):
     note: str | None = None
     reason: str | None = None  # required when a person corrects a value (version > 1)
     created_by: str = "system"
+    readings: tuple[SourceReading, ...] = ()  # every source's reading when sources disagree, best ranked first
 
 
 class CalculatedMetric(_Record):

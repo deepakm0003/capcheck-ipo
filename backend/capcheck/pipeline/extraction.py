@@ -16,7 +16,9 @@ from uuid import UUID
 
 from capcheck.config import AIMode, get_settings
 from capcheck.domain.numbers import Unit
-from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus
+from capcheck.domain.records import Confidence, ExtractedField, SourceReading, ValidationStatus
+from capcheck.domain.sources import ordered, suggestion_text
+from capcheck.domain.sources import rank as source_rank
 from capcheck.extract.anchor import (
     AnchorTable,
     apply_row_checks,
@@ -138,21 +140,44 @@ def _same_value(a: ExtractedField, b: ExtractedField) -> bool:
 def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:
     """A field another document already states is a second source. The same value confirms the
     new reading (a single-location AMBER becomes GREEN); a different value is a conflict: the
-    field is left blank and sent to the conflict register until a person resolves it."""
+    field is left blank and sent to the conflict register until a person resolves it. A conflict
+    keeps every source's reading, ranked (exchange first, aggregators last), so the register can
+    suggest one; a third document joins the conflict rather than replacing it."""
     latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
-    digests: dict[UUID, str | None] = {}
+    docs: dict[UUID, object | None] = {}
+
+    def doc(document_id: UUID):
+        if document_id not in docs:
+            try:
+                docs[document_id] = repo.get_document(document_id)
+            except Exception:  # noqa: BLE001 - an unknown document is simply not a second source
+                docs[document_id] = None
+        return docs[document_id]
 
     def digest(document_id: UUID) -> str | None:
-        if document_id not in digests:
-            try:
-                digests[document_id] = repo.get_document(document_id).sha256
-            except Exception:  # noqa: BLE001 - an unknown document is simply not a second source
-                digests[document_id] = None
-        return digests[document_id]
+        d = doc(document_id)
+        return d.sha256 if d else None
+
+    def reading(f: ExtractedField) -> SourceReading:
+        d = doc(f.source.document_id)
+        r, authority = source_rank(d.doc_type if d else "")
+        return SourceReading(value=f.value, unit=f.unit, source=f.source, doc_type=d.doc_type if d else "unknown",
+                             rank=r, authority=authority)
 
     out = []
     for r in records:
         prev = latest.get((r.field, r.period))
+        open_conflict = (prev is not None and prev.status is ValidationStatus.CONFLICT and prev.readings
+                         and not reviewed_by_person(prev))
+        if open_conflict and r.value is not None and r.source is not None:
+            same_file = {digest(x.source.document_id) for x in prev.readings}
+            if digest(r.source.document_id) in same_file:
+                kept = [x for x in prev.readings if digest(x.source.document_id) != digest(r.source.document_id)]
+            else:
+                kept = list(prev.readings)
+            readings = ordered([*kept, reading(r)])
+            out.append(_conflict(r, readings))
+            continue
         if (r.value is None or r.source is None or prev is None or prev.value is None or prev.source is None
                 or reviewed_by_person(prev) or prev.source.document_id == r.source.document_id
                 or digest(prev.source.document_id) == digest(r.source.document_id)):
@@ -166,12 +191,18 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
                 changes.update(checks_failed=(), confidence=Confidence.GREEN, status=ValidationStatus.VERIFIED)
             out.append(r.model_copy(update=changes))
         else:
-            detail = (f"{where}: {prev.value} {prev.unit or ''}; "
-                      f"{r.source.file_name} p{r.source.page}: {r.value} {r.unit or ''}")
-            out.append(r.model_copy(update={
-                "value": None, "confidence": Confidence.RED, "status": ValidationStatus.CONFLICT,
-                "checks_failed": (*r.checks_failed, f"agreement: sources disagree ({detail})")}))
+            out.append(_conflict(r, ordered([reading(prev), reading(r)])))
     return out
+
+
+def _conflict(r: ExtractedField, readings: tuple[SourceReading, ...]) -> ExtractedField:
+    detail = "; ".join(f"{x.source.file_name} p{x.source.page}: {x.value} {x.unit or ''}".rstrip()
+                       for x in readings)
+    failed = tuple(c for c in r.checks_failed if not c.startswith("agreement: sources disagree"))
+    return r.model_copy(update={
+        "value": None, "confidence": Confidence.RED, "status": ValidationStatus.CONFLICT, "readings": readings,
+        "checks_failed": (*failed, f"agreement: sources disagree ({detail})"),
+        "note": suggestion_text(readings)})
 
 
 def respect_reviews(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:

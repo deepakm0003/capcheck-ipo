@@ -31,7 +31,8 @@ class ReviewError(ValueError):
 
 
 def reviewed_by_person(f: ExtractedField) -> bool:
-    return f.created_by != SYSTEM
+    """Machine readings ("system") and model drafts ("ai:<model>") are not a person's review."""
+    return f.created_by != SYSTEM and not f.created_by.startswith("ai:")
 
 
 def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
@@ -40,7 +41,7 @@ def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
 
 
 def review_field(latest: ExtractedField, *, user: str, action: str, expected_version: int,
-                 value: Decimal | None, reason: str | None) -> ExtractedField:
+                 value: Decimal | None, reason: str | None, reading: int | None = None) -> ExtractedField:
     """A new version of the field recording the person's decision. Never edits the old one."""
     if latest.version != expected_version:
         raise ReviewError(f"this field changed (now version {latest.version}); reload and review again")
@@ -67,6 +68,25 @@ def review_field(latest: ExtractedField, *, user: str, action: str, expected_ver
             "id": uuid4(), "created_at": utcnow(), "created_by": user, "value": value,
             "status": ValidationStatus.CORRECTED, "reason": reason,
             "note": f"corrected by {user}; was {latest.value if latest.value is not None else '[blank]'}",
+        })
+    if action == "resolve":
+        # A conflict settled by choosing one source's reading. The suggestion (exchange first) is
+        # only a suggestion: the person picks, gives the reason, and the other readings stay on record.
+        if latest.status is not ValidationStatus.CONFLICT or not latest.readings:
+            raise ReviewError("only a conflict between sources is resolved by choosing a source", 422)
+        if reading is None or not 0 <= reading < len(latest.readings):
+            raise ReviewError("choose one of the sources", 422)
+        if not reason or len(reason) < 10:
+            raise ReviewError("resolving a conflict needs a reason of at least 10 characters", 422)
+        chosen = latest.readings[reading]
+        others = "; ".join(f"{x.source.file_name} p{x.source.page}: {x.value}" for i, x in enumerate(latest.readings)
+                           if i != reading)
+        return latest.model_copy(update={
+            "id": uuid4(), "created_at": utcnow(), "created_by": user, "value": chosen.value, "unit": chosen.unit,
+            "source": chosen.source, "status": ValidationStatus.VERIFIED, "reason": reason,
+            "checks_passed": (*latest.checks_passed, f"conflict resolved by {user}: chose {chosen.source.file_name} "
+                                                     f"p{chosen.source.page} ({chosen.authority})"),
+            "note": f"resolved by {user}; set aside {others}",
         })
     raise ReviewError(f"unknown review action {action!r}", 422)
 
