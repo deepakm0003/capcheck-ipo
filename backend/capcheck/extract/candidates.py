@@ -48,6 +48,7 @@ class FieldSpec:
     cell: int | None = None  # kind "row": which value in the row (0 = first, -1 = last)
     cover: bool = False
     front_pages: int = 0  # search the first N physical pages (cover pages continue past page 1)
+    whole_line: bool = False  # match each printed line on its own (a value that runs to the end of its line)
     primary_source: str | None = None
     note: str | None = None
 
@@ -105,6 +106,7 @@ def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
             patterns=tuple(re.compile(_flexible_spaces(p), re.I | re.S) for p in patterns),
             unit_from=re.compile(f["unit_from"], re.I) if f.get("unit_from") else None,
             cover=bool(f.get("cover")), front_pages=int(f.get("front_pages", 0)),
+            whole_line=bool(f.get("whole_line")),
             primary_source=f.get("primary_source"), note=f.get("note"), cell=f.get("cell"),
         ))
     version = raw["version"]
@@ -189,10 +191,23 @@ def text_key(printed: str) -> str:
     return re.sub(r"(?<=\S)-\s+(?=\S)", "-", " ".join(printed.split()))
 
 
+def loose_key(printed: str) -> str:
+    """Two printings of one name or sentence compare whatever their case and punctuation: the
+    cover prints "ANKIT KUMAR, ARVIND ..." where the chapter prints "Ankit Kumar, Arvind ...",
+    and an address printed on one line carries commas the five-line version does not."""
+    return re.sub(r"[^a-z0-9]+", " ", text_key(printed).casefold()).strip()
+
+
 def _is_token(word: Word, token: str) -> bool:
     """The printed word is the value itself, allowing a currency sign or trailing punctuation
     ("₹700.00/-" prints the Indian rupee suffix)."""
     return word.text.strip(",.;*#%\"“”").removesuffix("/-").removeprefix("₹") == token
+
+
+def bare(text: str) -> str:
+    """A printed word without the quote marks and punctuation that wrap it, so the words of a
+    name or a sentence compare with the words on the page ('"Sarnoff' with 'Sarnoff')."""
+    return text.strip("\"“”'‘’()[]").rstrip(",.;:")
 
 
 def _locate(page: Page, token: str, start: int) -> tuple[Word | None, BBox | None]:
@@ -206,7 +221,7 @@ def _locate(page: Page, token: str, start: int) -> tuple[Word | None, BBox | Non
     words = page.words
     for first in (start, 0):
         for i in range(first, len(words) - len(pieces) + 1):
-            if all(words[i + k].text.rstrip(",.;:") == p.rstrip(",.;:") for k, p in enumerate(pieces)):
+            if all(bare(words[i + k].text) == bare(p) for k, p in enumerate(pieces)):
                 run = words[i: i + len(pieces)]
                 return run[0], (min(w.bbox[0] for w in run), min(w.bbox[1] for w in run),
                                 max(w.bbox[2] for w in run), max(w.bbox[3] for w in run))
@@ -248,7 +263,7 @@ def _row_candidates(spec: FieldSpec, table: Table, section: str, page: Page) -> 
 
 def _text_unit(spec: FieldSpec, joined: str) -> Unit | None:
     fixed = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE, "percent": Unit.PERCENT,
-             "date": Unit.DATE}
+             "date": Unit.DATE, "text": Unit.TEXT}
     if spec.unit in fixed:
         return fixed[spec.unit]
     if spec.unit_from is not None and (m := spec.unit_from.search(joined)):
@@ -258,7 +273,17 @@ def _text_unit(spec: FieldSpec, joined: str) -> Unit | None:
 
 def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidate]:
     out = []
-    joined = " ".join(page.lines)
+    if spec.whole_line:  # each line on its own: a value that runs to the end of the printed line
+        offset = 0
+        for line in page.lines:
+            out += _matches(spec, page, section, line, offset)
+            offset += line.count(" ") + 1
+        return out
+    return _matches(spec, page, section, " ".join(page.lines), 0)
+
+
+def _matches(spec: FieldSpec, page: Page, section: str, joined: str, offset: int) -> list[Candidate]:
+    out = []
     for pattern in spec.patterns:
         for m in pattern.finditer(joined):
             token = m.group("value")
@@ -268,12 +293,14 @@ def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidat
                     value = None
                 elif spec.unit == "date":
                     value = parse_date(token)
+                elif spec.unit == "text":
+                    value = text_key(token)
                 else:
                     value = parse_number(token)
             except (NumberParseError, DateParseError):
                 continue
             # Locate the printed token on the page for the citation box (first match after the label).
-            value_start = joined[: m.start("value")].count(" ")
+            value_start = offset + joined[: m.start("value")].count(" ")
             word, bbox = _locate(page, token, value_start)
             if word is None or bbox is None:
                 continue  # cannot point to it on the page: not a usable candidate

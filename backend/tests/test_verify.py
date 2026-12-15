@@ -198,3 +198,41 @@ def test_coarser_printing_that_does_not_round_is_conflict():
     d.add("cap_price_times_face_value", "78.9", 5, period=None, unit=Unit.MULTIPLE)
     result = d.run(["cap_price_times_face_value"])[("cap_price_times_face_value", None)]
     assert result.status is ValidationStatus.CONFLICT
+
+
+def _line(page_number: int, texts: list[str], span: tuple[int, int], field: str) -> tuple[Page, Candidate]:
+    """A page with one printed line and a text candidate whose box covers words span[0]..span[1]."""
+    words, x = [], 72.0
+    for t in texts:
+        words.append(Word(t, (x, 100.0, x + 6 * len(t), 110.0), 0))
+        x += 6 * len(t) + 4
+    page = Page(index=page_number - 1, width=595, height=842, words=words)
+    printed = " ".join(texts[span[0]: span[1] + 1])
+    box = (words[span[0]].bbox[0], 100.0, words[span[1]].bbox[2], 110.0)
+    cand = Candidate(id=f"{field}{page_number}", field=field, period=None, value=printed, placeholder=False,
+                     unit=Unit.TEXT, printed=printed, page=page_number, bbox=box, quote=printed, section="S",
+                     label=field)
+    return page, cand
+
+
+def test_multi_word_text_anchors_whatever_the_wrapping_punctuation():
+    """A name or address is anchored when its words run together inside the cited box, even
+    where the page wraps them in quotes or commas the value does not carry."""
+    from capcheck.extract.verify import anchor_ok
+
+    texts = ["Registered", "Office:", "No.", "12,", "Industrial", "Area,", "Bengaluru,", "India", "Telephone"]
+    page, good = _line(1, texts, (2, 7), "registered_office")
+    assert anchor_ok(good, {1: page})
+    bad = Candidate(**{**good.__dict__, "value": "No. 12, Bengaluru, India", "printed": "No. 12, Bengaluru, India"})
+    assert not anchor_ok(bad, {1: page})  # the words are in the box, but not as one run
+
+
+def test_text_printings_agree_across_case_and_punctuation():
+    p1, c1 = _line(1, ["OUR", "PROMOTERS:", "ANKIT", "KUMAR,", "ARVIND", "LAKSHMIKUMAR"], (2, 5), "promoters")
+    p2, c2 = _line(323, ["Our", "Promoters", "are", "Ankit", "Kumar,", "Arvind", "Lakshmikumar"], (3, 6), "promoters")
+    r = verify([SPEC["promoters"]], {"promoters": [c1, c2]}, [p1, p2], None)[0]
+    assert r.confidence is Confidence.GREEN and r.value == "ANKIT KUMAR, ARVIND LAKSHMIKUMAR"
+    assert any(c.startswith("agreement: 2 locations") for c in r.checks_passed)
+    p3, c3 = _line(400, ["Ankit", "Kumar", "and", "Cecilia"], (0, 3), "promoters")
+    r = verify([SPEC["promoters"]], {"promoters": [c1, c2, c3]}, [p1, p2, p3], None)[0]
+    assert r.confidence is Confidence.RED and r.status is ValidationStatus.CONFLICT and r.value is None

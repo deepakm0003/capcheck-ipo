@@ -7,14 +7,15 @@ import { shortTime } from "../format";
 import type { ICNote, NoteRef, NoteTable, Para, Part, RefKind } from "../types";
 import "./note.css";
 
-const KIND_WORD: Record<RefKind, string> = { FACT: "Fact", CALC: "Calculation", INPUT: "Analyst input" };
+const KIND_WORD: Record<RefKind, string> = { FACT: "Fact", CALC: "Calculation", INPUT: "Analyst input", "AI TEXT": "AI text" };
+const KIND_CLASS: Record<RefKind, string> = { FACT: "fact", CALC: "calc", INPUT: "input", "AI TEXT": "ai" };
 
 function Labels({ labels, tone }: { labels: RefKind[]; tone?: string }) {
   return (
     <span className={`labels ${tone ?? ""}`}>
       {tone === "flag" && <span className="lab flag">! Point</span>}
       {tone === "ok" && <span className="lab okp">✓ Met</span>}
-      {labels.length ? labels.map((l) => <span key={l} className={`lab ${l.toLowerCase()}`}>{l}</span>)
+      {labels.length ? labels.map((l) => <span key={l} className={`lab ${KIND_CLASS[l]}`}>{l}</span>)
         : !tone || tone === "plain" ? <span className="lab text">TEXT</span> : null}
     </span>
   );
@@ -23,9 +24,10 @@ function Labels({ labels, tone }: { labels: RefKind[]; tone?: string }) {
 function RefButton({ r, table, selected, onPick }: {
   r: NoteRef; table?: boolean; selected: boolean; onPick: (id: string) => void;
 }) {
+  const words = r.unit === "text" || r.unit === "date" || r.kind === "AI TEXT";
   return (
-    <button className={`ref ${r.kind.toLowerCase()}${selected ? " selected" : ""} num`} onClick={() => onPick(r.id)}
-      title={`${KIND_WORD[r.kind]}: ${r.label}. Click to see where it came from.`}>
+    <button className={`ref ${KIND_CLASS[r.kind]}${selected ? " selected" : ""} ${words ? "icn-words" : "num"}`}
+      onClick={() => onPick(r.id)} title={`${KIND_WORD[r.kind]}: ${r.label}. Click to see where it came from.`}>
       {table ? r.display : r.text}
     </button>
   );
@@ -48,14 +50,18 @@ function Block({ block, note, sel, onPick, signoff }: {
 }) {
   if (block.kind === "para") {
     return (
-      <div className={`para ${block.tone}`}>
-        <Labels labels={block.labels} tone={block.tone} />
-        <p><Parts parts={block.parts} note={note} sel={sel} onPick={onPick} /></p>
-      </div>
+      <>
+        {block.heading && <h3 className="icn-heading">{block.heading}</h3>}
+        <div className={`para ${block.tone}`}>
+          <Labels labels={block.labels} tone={block.tone} />
+          <p><Parts parts={block.parts} note={note} sel={sel} onPick={onPick} /></p>
+        </div>
+      </>
     );
   }
   return (
-    <div className={`note-table${signoff ? " signoff" : ""}${block.columns.length > 5 ? " wide" : ""}`}>
+    <div className={`note-table${signoff ? " signoff" : ""}${block.columns.length > 5 ? " wide" : ""}${
+      block.columns.every((c) => c === "") ? " icn-plain" : ""}`}>
       <table className="data">
         <thead><tr>{block.columns.map((c, i) => <th key={i} className={i > 0 ? "r" : ""}>{c}</th>)}</tr></thead>
         <tbody>
@@ -63,7 +69,9 @@ function Block({ block, note, sel, onPick, signoff }: {
             <tr key={row.label}>
               <td>{row.label}</td>
               {row.cells.map((c, i) => (
-                <td key={i} className={c?.ref ? "r" : "r muted small"}>
+                <td key={i} className={c?.ref
+                  ? (note.refs[c.ref].unit === "text" || note.refs[c.ref].unit === "date" ? "icn-left" : "r")
+                  : "icn-left small"}>
                   {c ? <Parts parts={[c]} note={note} table sel={sel} onPick={onPick} /> : ""}
                 </td>
               ))}
@@ -97,6 +105,9 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
             <span>done in code with exact decimals. Shows the formula and every input.</span></li>
           <li><span className="lg-n num">{note.stats.inputs}</span><span className="ref input">Analyst inputs</span>
             <span>not in the documents. Shows who entered them and when.</span></li>
+          <li><span className="lg-n num">{note.stats.ai_texts}</span><span className="ref ai">AI text</span>
+            <span>prose a model wrote over cited RHP passages, with no figures. Shows the passages and pages it
+              summarises; marked for review until a person confirms it.</span></li>
         </ul>
         <p className="small muted insp-foot">The wording of the note contains no figures of its own; a test checks this
           on every build. Facts come from {note.stats.pages_cited} cited pages.</p>
@@ -115,9 +126,9 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
           <button className="crumb close" onClick={() => setTrail([])} aria-label="Close">✕</button>
         </div>
         <div className="rowflex" style={{ alignItems: "baseline", flexWrap: "wrap" }}>
-          <span className={`kind ${r.kind.toLowerCase()}`}>{KIND_WORD[r.kind]}</span>
+          <span className={`kind ${KIND_CLASS[r.kind]}`}>{KIND_WORD[r.kind]}</span>
           <h3>{r.label}</h3>
-          <span className="insp-value num">{r.text}</span>
+          <span className={`insp-value ${r.unit === "text" || r.kind === "AI TEXT" ? "icn-words" : "num"}`}>{r.text}</span>
         </div>
         {r.kind === "FACT" && r.source && (
           <p className="small">
@@ -138,7 +149,7 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
                 {r.inputs.map((i, k) => (
                   <li key={k}>
                     {i.ref
-                      ? <button className={`ref ${note.refs[i.ref].kind.toLowerCase()} num`} onClick={() => go(i.ref!)}>
+                      ? <button className={`ref ${KIND_CLASS[note.refs[i.ref].kind]} num`} onClick={() => go(i.ref!)}>
                           {i.text}</button>
                       : <span className="num">{i.text}</span>}
                     <span className="muted"> {i.name}</span>
@@ -152,8 +163,29 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
         {r.kind === "INPUT" && (
           <p className="small muted">Entered by {r.entered_by} (inputs version {r.version}). {r.formula}.</p>
         )}
+        {r.kind === "AI TEXT" && (
+          <div className="calc-box small icn-ai">
+            <div><span className="muted">{r.formula}</span></div>
+            <div className="muted">
+              {r.confirmed_by ? `Confirmed by ${r.confirmed_by}` : "Awaiting a person's review"} · version {r.version}.
+              A guard refused any reply carrying a figure or a word of advice.
+            </div>
+            {r.inputs.length > 0 && (
+              <ul className="inputs">
+                {r.inputs.map((i, k) => (
+                  <li key={k}>
+                    <span className="muted">{i.name}</span>{" "}
+                    {i.ref
+                      ? <button className="ref fact icn-words" onClick={() => go(i.ref!)}>{i.text}</button>
+                      : <span>{i.text}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
-      {r.kind === "FACT" && r.source && page !== null && (
+      {(r.kind === "FACT" || r.kind === "AI TEXT") && r.source && page !== null && (
         <PdfViewer documentId={r.source.document_id} fileName={r.source.file_name} page={page}
           bbox={page === r.source.page ? r.source.bbox : null} onPage={setPage} />
       )}

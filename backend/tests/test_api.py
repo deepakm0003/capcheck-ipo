@@ -180,13 +180,13 @@ def test_end_to_end_tonbo(env):
     assert job["summary"]["sections_found"] == 43 and job["summary"]["standalone_periods"] == ["FY24"]
 
     fields = client.get(f"/api/ipos/{ipo_id}/fields").json()
-    # RED: the [●] cap price, and the four peers whose RoNW the Basis for Offer Price table prints as NA
-    assert fields["counts"]["GREEN"] >= 130 and fields["counts"]["RED"] == 5
+    # RED: the [●] cap price, the [●] underwriters, and the four peers whose RoNW the Basis table prints as NA
+    assert fields["counts"]["GREEN"] >= 130 and fields["counts"]["RED"] == 6
     pat = next(f for f in fields["fields"] if f["field"] == "pat" and f["period"] == "FY26")
     assert pat["value"] == "508.80" and pat["source"]["file_name"] == "Tonbo_RHP.pdf"
     red = client.get(f"/api/ipos/{ipo_id}/fields", params={"confidence": "RED"}).json()["fields"]
     assert sorted(f["field"] for f in red) == ["cap_price_times_face_value", "peer_01_ronw", "peer_03_ronw",
-                                                "peer_04_ronw", "peer_05_ronw"]
+                                                "peer_04_ronw", "peer_05_ronw", "underwriters"]
     assert all(f["value"] is None for f in red)
     assert all("printed as NA" in f["note"] for f in red if f["field"].startswith("peer_"))
 

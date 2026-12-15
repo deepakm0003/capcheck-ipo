@@ -46,7 +46,7 @@ export interface Approval {
 }
 
 // --- IC note -------------------------------------------------------------------------
-export type RefKind = "FACT" | "CALC" | "INPUT";
+export type RefKind = "FACT" | "CALC" | "INPUT" | "AI TEXT";
 
 export interface NoteRef {
   id: string; kind: RefKind; label: string; display: string; text: string; unit: string; period: string | null;
@@ -57,7 +57,7 @@ export interface NoteRef {
 }
 
 export interface Part { text?: string | null; ref?: string | null }
-export interface Para { kind: "para"; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[] }
+export interface Para { kind: "para"; heading?: string | null; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[] }
 export interface NoteTable {
   kind: "table"; columns: string[]; caption: string | null;
   rows: { label: string; labels: RefKind[]; cells: (Part | null)[] }[];
@@ -69,7 +69,7 @@ export interface ICNote {
   policy_version: string; policy_conclusion: string; max_allotment_crore: string | null; binding_rule: string | null;
   sections: { id: string; title: string; blocks: (Para | NoteTable)[] }[];
   refs: Record<string, NoteRef>;
-  stats: { facts: number; calcs: number; inputs: number; pages_cited: number };
+  stats: { facts: number; calcs: number; inputs: number; ai_texts: number; pages_cited: number };
   open_items: string[];
   documents: { id: string; file_name: string; doc_type: string; sha256: string; page_count: number }[];
 }
@@ -154,6 +154,8 @@ export interface AnalystInputs {
   group_existing_exposure_crore?: string | null; acquisition_price?: string | null; current_price?: string | null;
   application_crore?: string | null; oversubscription_times?: string[] | null; limits_book?: LimitsBook | null;
   cost_of_funds_pct?: string | null; days_blocked?: string | null;
+  sector_industry?: string | null; expected_listing_premium?: string | null; tentative_listing_date?: string | null;
+  rbi_defaulter_check?: "not on the list" | "on the list" | null; rbi_defaulter_checked_on?: string | null;
 }
 
 export interface InputsOut {

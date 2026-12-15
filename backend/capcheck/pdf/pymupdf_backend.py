@@ -14,6 +14,7 @@ from capcheck.pdf.text import clean
 _PAGE_NUMBER = re.compile(r"^\d{1,4}$")
 _BAND = 0.08  # top/bottom share of the page where printed page numbers sit
 _INVISIBLE_TYPE = 3  # text-trace type for render mode 3 (neither filled nor stroked)
+_BOLD_FLAG = 16  # PyMuPDF span flag bit for a bold face
 
 
 def _overlap(a: BBox, b: BBox) -> float:
@@ -26,6 +27,17 @@ def _overlap(a: BBox, b: BBox) -> float:
 
 def _is_white(color: tuple[float, ...] | None) -> bool:
     return bool(color) and all(c >= 0.97 for c in color)
+
+
+def _style_of(bbox: BBox, styles: list[tuple[BBox, float, bool]]) -> tuple[float, bool]:
+    """Size and weight of a word from the spans under it. A small-caps heading sets its first
+    letter and the rest in separate spans, so the weight is the larger share of the word."""
+    cover = [(o, size, bold) for box, size, bold in styles if (o := _overlap(bbox, box)) > 0.1]
+    if not cover:
+        return 0.0, False
+    heavy = sum(o for o, _, bold in cover if bold)
+    light = sum(o for o, _, bold in cover if not bold)
+    return max(cover)[1], heavy > light
 
 
 class PyMuPDFBackend:
@@ -83,6 +95,18 @@ class PyMuPDFBackend:
                 hidden.append(HiddenSpan(text, bbox, reason))
         return hidden, ocr_layer
 
+    def _styles(self, page: pymupdf.Page) -> list[tuple[BBox, float, bool]]:
+        """Font size and weight of every text span, so a heading can be told from body text
+        (chapter sub-headings in an RHP are bold; the body is regular)."""
+        out: list[tuple[BBox, float, bool]] = []
+        for block in page.get_text("dict").get("blocks", []):
+            for line in block.get("lines", []):
+                for span in line.get("spans", []):
+                    if span.get("text", "").strip():
+                        bold = bool(span.get("flags", 0) & _BOLD_FLAG) or "bold" in span.get("font", "").lower()
+                        out.append((tuple(span["bbox"]), float(span.get("size", 0.0)), bold))  # type: ignore[arg-type]
+        return out
+
     def _printed_number(self, words: list[Word], height: float) -> int | None:
         for w in words:
             mid_y = (w.bbox[1] + w.bbox[3]) / 2
@@ -99,13 +123,14 @@ class PyMuPDFBackend:
 
         line_ids: dict[tuple[int, int], int] = {}
         words: list[Word] = []
+        styles = self._styles(page)
         for x0, y0, x1, y1, text, block, line, _ in raw_words:
             text = clean(text)
             bbox = (x0, y0, x1, y1)
             if not text or any(_overlap(bbox, h.bbox) > 0.5 for h in hidden):
                 continue  # hidden text never reaches extraction or the LLM
             line_no = line_ids.setdefault((block, line), len(line_ids))
-            words.append(Word(text, bbox, line_no))
+            words.append(Word(text, bbox, line_no, *_style_of(bbox, styles)))
 
         return Page(
             index=index,

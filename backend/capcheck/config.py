@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     llm_max_tokens_per_ipo: int = 200_000
     llm_timeout_s: float = 60.0
     ai_label_check: bool = True  # second reader: AI checks that each matched row label means the field
+    ai_background: bool = True  # AI writes the note's background prose over cited RHP passages, guarded
 
     # Signs session cookies. Outside dev and test it must be set to a long random value.
     session_secret: SecretStr = SecretStr("dev-only-session-secret")  # see DEFAULT_SESSION_SECRET

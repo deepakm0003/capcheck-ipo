@@ -23,13 +23,20 @@ const STATUS: Record<RuleStatus, [string, string]> = {
   manual_review: ["chip", "? Input needed"],
 };
 
-const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: string }[] = [
+const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: string; options?: string[] }[] = [
   { key: "rating", label: "Credit rating", hint: "e.g. CRISIL A", type: "text" },
   { key: "rating_outlook", label: "Rating outlook", hint: "Stable / Positive / Negative", type: "text" },
   { key: "free_float_pct", label: "Free float after the offer (%)", hint: "from the shareholding pattern" },
   { key: "bank_existing_shares", label: "Shares AU already holds", hint: "from the exposure book" },
   { key: "group_existing_exposure_crore", label: "Existing group / industry exposure (₹ cr)", hint: "from the exposure book" },
   { key: "acquisition_price", label: "Acquisition price (₹)", hint: "for the stop-loss trigger" },
+  // lines of the IC note the documents do not state
+  { key: "sector_industry", label: "Sector / industry (for the note)", hint: "e.g. Defence electronics", type: "text" },
+  { key: "expected_listing_premium", label: "Expected listing premium per share (₹)", hint: "your figure; never computed" },
+  { key: "tentative_listing_date", label: "Tentative listing date (analyst)", hint: "YYYY-MM-DD", type: "text" },
+  { key: "rbi_defaulter_check", label: "RBI defaulter list check", hint: "a person checks and records it",
+    type: "select", options: ["not on the list", "on the list"] },
+  { key: "rbi_defaulter_checked_on", label: "RBI defaulter list checked on", hint: "YYYY-MM-DD", type: "text" },
 ];
 
 function crore(v: string | null | undefined): string {
@@ -823,8 +830,16 @@ export function Decision({ ipoId }: { ipoId: string }) {
             (market cap, profits, shares, price) comes from verified values and cannot be typed here.</p>
           {FIELDS.map((f) => (
             <label key={f.key}>{f.label}
-              <input value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
-                placeholder={f.hint} disabled={!editable} inputMode={f.type === "text" ? "text" : "decimal"} />
+              {f.type === "select" ? (
+                <select value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
+                  disabled={!editable} title={f.hint}>
+                  <option value="">{f.hint}</option>
+                  {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              ) : (
+                <input value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
+                  placeholder={f.hint} disabled={!editable} inputMode={f.type === "text" ? "text" : "decimal"} />
+              )}
             </label>
           ))}
           <p className="small muted">

@@ -131,13 +131,13 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Allotment and limits | `engine/allotment.py` | Full book (offer less anchor and employee portions, from cited QIB/anchor % in the RHP); expected allotment per QIB-subscription scenario rounded to whole lots; stop-loss per share; limits table from the bank's limits book (an analyst input, loaded as JSON). Shown on the decision page, in the Excel "Allotment" sheet (live formulas) and in the IC note |
 | Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit |
 | Excel | `exports/excel.py` | IPO Working with live formulas reconciled to the engine, exception report and conflict register |
-| IC note | `note/` | Note model, builder and DOCX export. Each line is labelled FACT, CALC, INPUT or AI TEXT |
+| IC note | `note/`, `extract/passages.py`, `llm/background.py` | Note model, builder and DOCX export in the bank's order: header, executive summary, background, points, limits, proposal, policy guidelines, deviation and regulatory limits, committee decision with sign-off, annexure (directors, share capital, shareholding, P/E, financials, peers). Each line is labelled FACT, CALC, INPUT or AI TEXT. Background prose is written by a model over verbatim, cited RHP passages only, refused if it carries a figure or a word of advice, stored AMBER until a person reviews it |
 | LLM | `llm/gateway.py`, `llm/label_check.py`, `llm/safety.py` | One gateway for every model call: routing by data class, JSON schema output, token and USD caps, number guard, audit |
 | Auth | `auth.py` | Sessions; maker, checker and admin roles; lock-out after failed sign-ins; demo sign-in |
 | Review | `review.py`, `api/review.py` | Field review (accept, correct, reject), versioned analyst inputs, hashed submission, independent approval, stale detection |
 | Audit | `audit/chain.py`, `db/audit_store.py` | Hash-chained events with signed checkpoints; `/api/audit/verify` checks the chain |
 | Storage | `store/repo.py` (memory), `store/sql.py` + `db/` (Postgres + Alembic) | Append-only evidence; the database role cannot update or delete audit rows |
-| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 186 of 186 right (RHP 172: 138 GREEN, 29 correct and sent to review, 5 [●] recognised; price band ad 14), 0 silent errors |
+| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 249 of 249 right (RHP 235: 194 GREEN, 35 correct and sent to review, 6 [●] recognised; price band ad 14), 0 silent errors |
 
 ### API (all under `/api`; POSTs need the header `X-Requested-With: capcheck`)
 
@@ -452,9 +452,11 @@ The pack itself contains real conflicts we can use, for example:
 ### Gaps against the bank's field dictionary and expected output
 
 **Extraction** (Data Document 4.1–4.4):
-- issuer and issue facts: sector, issue type, open and close dates, listing exchange, lead
-  managers, registrar, objects of issue;
-- promoters, and promoter and public holding before and after the issue;
+- **Done (15 Dec):** issuer and issue facts (incorporation date, offices, CIN, open and
+  close dates, listing exchanges, lead managers, registrar, underwriters, objects of the
+  issue as printed), promoters, and promoter / promoter group / public / employee trust
+  holding before the issue. Sector and issue type are analyst inputs. Post-issue holdings
+  are not printed in the RHP (placeholders), so they stay blank;
 - operating cash flow and contingent liabilities;
 - **Done (14 Dec):** NAV per share, RoNW, weighted averages and the peer comparison table,
   from Basis for Offer Price (peer RoNW is printed NA for four of five peers: blank, flagged);
@@ -481,13 +483,16 @@ The pack itself contains real conflicts we can use, for example:
   19(2), at paid-up value) and the cost of funds while the bid money is blocked.
 
 **Policy checks:**
-- an "RBI defaulter list" check, which needs a person to confirm it;
+- **Done (15 Dec):** an "RBI defaulter list" check, recorded by a person as an analyst input
+  and shown in the policy guidelines table;
 - profitability for 3 years, or 2 for tech-led companies;
 - every check needs its exact clause from the OCR'd policy, and the policy version must be
   set. The bank says an uncertain policy version blocks any automated conclusion; we already
   do that.
 
-**IC note sections in the bank's format:**
+**IC note sections in the bank's format:** **Done (15 Dec)**, all of the below; the
+regulatory limits are a paragraph from the statutory limit and the limits table rather than
+a separate table.
 - the memo header (Date, To, From, Subject);
 - an executive summary table;
 - promoter background;

@@ -321,7 +321,7 @@ def test_note_valuation_section_cites_every_number():
     assert all(s.id != "valuation" for s in note_for(fields).sections)  # only when a valuation is passed
     note = _note_with(analyse_valuation(IPO, fields), fields)
     sec = next(s for s in note.sections if s.id == "valuation")
-    assert sec.title == "Valuation against peers"
+    assert sec.title == "Annexure 1: Valuation against peers"
     paras = [b for b in sec.blocks if isinstance(b, Para)]
     text = " ".join("".join(p.text if p.text else note.refs[p.ref].text for p in b.parts) for b in paras)
     assert "78.83x at the cap price and 74.89x at the floor" in text

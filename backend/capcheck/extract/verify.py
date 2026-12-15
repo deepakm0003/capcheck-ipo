@@ -35,7 +35,7 @@ from capcheck.domain.records import (
     ValidationStatus,
 )
 from capcheck.extract.basis import BasisStatement
-from capcheck.extract.candidates import Candidate, FieldSpec, text_key
+from capcheck.extract.candidates import Candidate, FieldSpec, bare, loose_key
 from capcheck.pdf.model import Page
 
 _MONEY = {Unit.RUPEE, Unit.THOUSAND, Unit.LAKH, Unit.MILLION, Unit.CRORE, Unit.BILLION}
@@ -54,11 +54,13 @@ def anchor_ok(c: Candidate, pages: dict[int, Page]) -> bool:
     if page is None:
         return False
     pieces = c.printed.split()
-    if len(pieces) > 1:  # a date or a name spans several words: each must sit inside the cited box
+    if len(pieces) > 1:  # a date, a name or a sentence spans several words: all sit inside the cited box
         inside = sorted((w for w in page.words if _overlap(w.bbox, c.bbox) > 0.8),
                         key=lambda w: (round((w.bbox[1] + w.bbox[3]) / 2), w.bbox[0]))
-        joined = " ".join(w.text for w in inside)
-        return c.printed in {joined, joined.rstrip(",.;:")}
+        # The box of a passage that wraps over lines also holds the rest of its first and last
+        # lines, so the printed words must appear in it as one run, not fill it.
+        joined = f" {' '.join(bare(w.text) for w in inside)} "
+        return f" {' '.join(bare(p) for p in pieces)} " in joined
     return any(w.text == c.printed and _overlap(w.bbox, c.bbox) > 0.8 for w in page.words)
 
 
@@ -78,7 +80,7 @@ def round_trip_ok(c: Candidate) -> bool:
         except DateParseError:
             return False
     if c.unit is Unit.TEXT:
-        return isinstance(c.value, str) and text_key(c.printed) == text_key(c.value)
+        return isinstance(c.value, str) and loose_key(c.printed) == loose_key(c.value)
     try:
         return parse_number(text.removesuffix("/-")) == c.value
     except NumberParseError:
@@ -139,6 +141,10 @@ IDENTITIES = [
              ((1, "nii_big_shares"), (1, "nii_small_shares")), applies_to_periods=False),
     Identity("offer for sale = issue size after anchor + anchor allocation", "offer_for_sale_shares",
              ((1, "total_issue_shares_ex_anchor"), (1, "anchor_shares_allocated")), applies_to_periods=False),
+    # The pre-offer shareholding pattern must add up to the issued capital.
+    Identity("issued shares = promoter and promoter group + public + employee trust shares", "issued_capital_shares",
+             ((1, "promoter_group_shares_pre"), (1, "public_shares_pre"), (1, "employee_trust_shares_pre")),
+             applies_to_periods=False),
 ]
 
 
@@ -163,6 +169,19 @@ CHECKS = [
     Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
           ("issued_capital_shares",), lambda v: v["issued_capital_shares"], "post_offer_shares", places=0,
           applies_to_periods=False),
+    Check("paid-up capital before the offer = issued shares x face value", ("issued_capital_shares", "face_value"),
+          lambda v: v["issued_capital_shares"] * v["face_value"], "paid_up_capital_pre_offer", places=2,
+          applies_to_periods=False),
+    Check("paid-up capital after the offer = post-offer shares x face value", ("post_offer_shares", "face_value"),
+          lambda v: v["post_offer_shares"] * v["face_value"], "paid_up_capital_post_offer", places=2,
+          applies_to_periods=False),
+    Check("promoter and promoter group % = their shares / issued shares x 100",
+          ("promoter_group_shares_pre", "issued_capital_shares"),
+          lambda v: v["promoter_group_shares_pre"] / v["issued_capital_shares"] * 100, "promoter_group_pct_pre"),
+    Check("public % = public shares / issued shares x 100", ("public_shares_pre", "issued_capital_shares"),
+          lambda v: v["public_shares_pre"] / v["issued_capital_shares"] * 100, "public_pct_pre"),
+    Check("promoters' % = promoters' shares / issued shares x 100", ("promoters_shares_pre", "issued_capital_shares"),
+          lambda v: v["promoters_shares_pre"] / v["issued_capital_shares"] * 100, "promoters_pct_pre"),
 ]
 
 
@@ -173,8 +192,8 @@ def _agree(cands: list[Candidate]) -> tuple[bool, str]:
     if any(v is None for v in values):
         return all(v is None for v in values), ""
     units = {c.unit for c in cands}
-    if any(isinstance(v, str) for v in values):
-        return len({text_key(str(v)) for v in values}) == 1, ""
+    if any(isinstance(v, str) for v in values):  # a name printed in capitals on the cover, in title case inside
+        return len({loose_key(str(v)) for v in values}) == 1, ""
     exponents = {v.as_tuple().exponent for v in values}
     if len(exponents) > 1 and len(units) == 1:
         coarse = Decimal(1).scaleb(max(exponents))
