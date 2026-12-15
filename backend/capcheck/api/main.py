@@ -16,7 +16,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -61,6 +61,7 @@ from capcheck.domain.records import (
 from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
 from capcheck.engine.anchor import AnchorAnalysis, analyse_anchor
 from capcheck.engine.band import PriceBand, build_band
+from capcheck.engine.valuation import Valuation, analyse_valuation
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
@@ -750,6 +751,13 @@ def get_working(ipo_id: UUID, repo: RepoDep, _user: UserDep, price_point: PriceP
                       policy_facts=vars(w.facts), gaps=w.gaps)
 
 
+@app.get("/api/ipos/{ipo_id}/valuation", response_model=Valuation)
+def get_valuation(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> Valuation:
+    """Multiples at both ends of the band, the RHP's peer table, CAGR and the printed figures recomputed."""
+    repo.get_ipo(ipo_id)
+    return analyse_valuation(ipo_id, repo.latest_fields(ipo_id))
+
+
 class AnalystInputs(BaseModel):
     """Facts that are not in the offer documents. Everything the documents state (market cap,
     PAT history, shares, price) comes from verified fields and cannot be typed in here."""
@@ -771,10 +779,20 @@ class AnalystInputs(BaseModel):
     # Cost of funds while the bid money is blocked: annual rate, and days from issue close to refund.
     cost_of_funds_pct: Decimal | None = Field(default=None, gt=0, le=30)
     days_blocked: Decimal | None = Field(default=None, gt=0, le=60)
+    # IC note lines the documents do not state. The listing premium is an analyst's figure,
+    # never computed or guessed; the RBI defaulter list is a check a person makes and records.
+    sector_industry: str | None = Field(default=None, max_length=120)
+    expected_listing_premium: Decimal | None = Field(default=None, ge=0)  # INR per share
+    tentative_listing_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    rbi_defaulter_check: Literal["not on the list", "on the list"] | None = None
+    rbi_defaulter_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 # Analyst inputs that feed the allotment plan and limits table, not the policy facts directly.
 PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "cost_of_funds_pct", "days_blocked"}
+# Analyst inputs that appear only in the IC note.
+NOTE_INPUTS = {"sector_industry", "expected_listing_premium", "tentative_listing_date", "rbi_defaulter_check",
+               "rbi_defaulter_checked_on"}
 
 
 class PolicyResultOut(BaseModel):
@@ -862,7 +880,7 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_
                           bank_capital_and_reserves_crore=(inputs.limits_book.capital_and_reserves_crore
                                                            if inputs.limits_book else None),
                           days_blocked=inputs.days_blocked, cost_of_funds_pct=inputs.cost_of_funds_pct)
-    values = inputs.model_dump(exclude=PLAN_INPUTS)
+    values = inputs.model_dump(exclude=PLAN_INPUTS | NOTE_INPUTS)
     source = "typed" if values.get("proposed_allotment_crore") is not None else None
     if source is None and plan.largest_expected_allotment_crore is not None:
         values["proposed_allotment_crore"] = plan.largest_expected_allotment_crore
@@ -914,7 +932,8 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
                                   limits=ev.limits, limits_book=_stored_inputs(repo, ipo_id).limits_book,
                                   oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times,
                                   anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)),
-                                  band=build_band(ipo_id, repo.latest_fields(ipo_id)))
+                                  band=build_band(ipo_id, repo.latest_fields(ipo_id)),
+                                  valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
     store.put(key, data)
@@ -945,7 +964,8 @@ def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
         inputs_version=rec.version if rec else 0, documents=repo.list_documents(ipo_id),
         approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC),
         allotment=ev.allotment, limits=ev.limits, anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)),
-        band=build_band(ipo_id, repo.latest_fields(ipo_id)))
+        band=build_band(ipo_id, repo.latest_fields(ipo_id)),
+        valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
 
 
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)

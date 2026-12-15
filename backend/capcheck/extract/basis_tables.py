@@ -1,0 +1,565 @@
+"""Tables in "Basis for Offer Price" that the statement reader cannot parse.
+
+Three shapes:
+  * the peer comparison table: one row per listed peer, the name wrapped over several lines,
+    columns headed by words rather than periods (revenue, face value, closing price, P/E,
+    EPS basic and diluted, RoNW, NAV per share);
+  * date-row tables (EPS, RoNW, NAV): the date in the first column names the period, and a
+    "Weighted Average" row closes the table;
+  * the issuer's own row in the peer table, which re-prints figures found elsewhere in the
+    RHP (revenue, face value, EPS, RoNW, NAV), so it is a second location for them.
+
+Every number becomes a Candidate with its page and box and goes through the usual
+verification. Peer names become fields of their own (unit "text"), confirmed when the same
+name is printed again elsewhere in the chapter. Peer arithmetic the RHP states (P/E = closing
+price / diluted EPS; the peer average, highest and lowest P/E) is a check that confirms
+single-location values or flags them. Nothing is inferred: a cell printed "NA" stays blank.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+
+from capcheck.domain.numbers import NumberParseError, Unit, detect_unit
+from capcheck.domain.records import Confidence, ValidationStatus
+from capcheck.extract.candidates import Candidate, FieldSpec, _candidate_id
+from capcheck.extract.verify import FieldResult, _record, comparable
+from capcheck.pdf.model import BBox, Page, Word
+from capcheck.pdf.sections import SectionMap
+from capcheck.pdf.tables import _numeric, group_rows
+
+SECTION = "BASIS FOR OFFER PRICE"
+# Peer table columns: key, header words that name the column, unit kind of the values.
+PEER_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("revenue", r"revenue|turnover|total income", "money"),
+    ("face_value", r"face", "rupee"),
+    ("price", r"closing|price|cmp", "rupee"),
+    ("pe", r"p\s*/\s*e", "multiple"),
+    ("eps_basic", r"basic", "rupee"),
+    ("eps_diluted", r"diluted", "rupee"),
+    ("ronw", r"ronw|return on net worth|roe", "percent"),
+    ("nav", r"nav|net asset", "rupee"),
+)
+PEER_UNITS = {key: kind for key, _, kind in PEER_COLUMNS}
+# The issuer's row re-prints these fields; the period is the financial year the table cites.
+ISSUER_FIELDS = {"revenue": "revenue_from_operations", "face_value": "face_value", "eps_basic": "eps_basic",
+                 "eps_diluted": "eps_diluted", "ronw": "roe_reported", "nav": "nav_per_share"}
+# Date-row tables: header words -> field written per period (and under "Weighted Average").
+DATE_COLUMNS: tuple[tuple[str, str, Unit], ...] = (
+    ("eps_basic", r"basic", Unit.RUPEE),
+    ("eps_diluted", r"diluted", Unit.RUPEE),
+    ("ronw_reported", r"ronw|return on net worth", Unit.PERCENT),
+    ("nav_per_share", r"amount|nav|net asset", Unit.RUPEE),
+)
+WEIGHTED = {"eps_basic": "weighted_average_eps_basic", "eps_diluted": "weighted_average_eps_diluted",
+            "ronw_reported": "weighted_average_ronw"}
+
+_HEADER_KEYS = ("revenue", "face", "closing", "p/e", "eps", "ronw", "nav")
+_NA = {"na", "n.a.", "n.a", "nil", "-", "–", "—", "n/a"}
+_GAP = 8.0  # points between header words that belong to different columns
+_REACH = 6.0  # a token may sit this far outside its column's header span
+_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+           "november", "december"]
+_DATE_ROW = re.compile(r"^(?:as (?:on|at) )?(?P<month>[A-Za-z]+) (?P<day>\d{1,2}),? (?P<year>\d{4})\b", re.I)
+_WEIGHTED_ROW = re.compile(r"^weighted average\b", re.I)
+_END_OF_TABLE = re.compile(r"^(?:source|notes?\b|\(\w{1,4}\)|\d{1,2}\.|[#*%^])", re.I)
+_ISSUER = re.compile(r"\bour company\b|\bthe company\b|\bissuer\b", re.I)
+_ISSUER_YEAR = re.compile(r"source for our company.{0,160}?(?:financial year|fiscal(?: year)?)\s+(?:ended\s+)?"
+                          r"(?:march 31,?\s+)?(?P<year>\d{4})", re.I | re.S)
+
+
+@dataclass
+class _Group:
+    x0: float
+    x1: float
+    words: list[Word] = field(default_factory=list)
+
+    @property
+    def centre(self) -> float:
+        return (self.x0 + self.x1) / 2
+
+    @property
+    def text(self) -> str:
+        return " ".join(w.text for w in self.words)
+
+    def holds(self, w: Word, reach: float = _REACH) -> bool:
+        c = (w.bbox[0] + w.bbox[2]) / 2
+        return self.x0 - reach <= c <= self.x1 + reach
+
+    def take(self, w: Word) -> None:
+        self.words.append(w)
+        self.x0, self.x1 = min(self.x0, w.bbox[0]), max(self.x1, w.bbox[2])
+
+
+@dataclass(frozen=True)
+class PeerRow:
+    index: int  # 0 = the issuer's own row; peers are numbered from 1 in table order
+    name: str
+    basis: str | None
+    name_bbox: BBox
+    cells: dict[str, tuple[Word, Decimal | None]]  # column key -> printed token and value (None = NA)
+    page: int
+    quote: str
+    is_issuer: bool
+
+
+@dataclass(frozen=True)
+class PeerTable:
+    page: int
+    rows: list[PeerRow]
+    headings: dict[str, str]  # column key -> heading text as printed (carries the money unit)
+
+
+@dataclass
+class BasisTables:
+    candidates: dict[str, list[Candidate]] = field(default_factory=dict)
+    specs: list[FieldSpec] = field(default_factory=list)  # one per peer value field, for verification
+    text_specs: list[FieldSpec] = field(default_factory=list)  # peer names and bases, filled by text_results
+    text_results: list[FieldResult] = field(default_factory=list)  # peer names and bases
+    weights: dict[tuple[str, str], Decimal] = field(default_factory=dict)  # (field, period) -> printed weight
+    peers: list[PeerRow] = field(default_factory=list)
+    peer_table: PeerTable | None = None
+
+    def add(self, c: Candidate) -> None:
+        self.candidates.setdefault(c.field, []).append(c)
+
+
+def _cluster(words: Sequence[Word]) -> list[_Group]:
+    groups: list[_Group] = []
+    for w in sorted(words, key=lambda w: w.bbox[0]):
+        if groups and w.bbox[0] - groups[-1].x1 <= _GAP:
+            groups[-1].take(w)
+        else:
+            groups.append(_Group(w.bbox[0], w.bbox[2], [w]))
+    return groups
+
+
+def _nearest(groups: Sequence[_Group], w: Word, reach: float = 40.0) -> _Group | None:
+    """The column whose heading span is nearest the token's centre (numbers are right-aligned
+    under headings that are not, so a token may sit a little outside the span)."""
+    c = (w.bbox[0] + w.bbox[2]) / 2
+    best = min(groups, key=lambda g: max(g.x0 - c, c - g.x1, 0.0))
+    return best if max(best.x0 - c, c - best.x1, 0.0) <= reach else None
+
+
+def _cell(text: str) -> tuple[bool, Decimal | None]:
+    """(is a table value, Decimal or None for NA). Text that is neither returns (False, None)."""
+    t = text.strip().rstrip("#*^")
+    if t.lower() in _NA:
+        return True, None
+    try:
+        value = _numeric(t)
+    except NumberParseError:
+        return False, None
+    return (False, None) if not isinstance(value, Decimal) else (True, value)
+
+
+def _union(words: Sequence[Word]) -> BBox:
+    return (min(w.bbox[0] for w in words), min(w.bbox[1] for w in words),
+            max(w.bbox[2] for w in words), max(w.bbox[3] for w in words))
+
+
+def _key(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+# --- the peer comparison table ------------------------------------------------------------
+
+
+def _peer_header_line(lines: Sequence[list[Word]]) -> int | None:
+    for i, line in enumerate(lines):
+        text = " ".join(w.text for w in line).lower()
+        if "name" in text and sum(k in text for k in _HEADER_KEYS) >= 4:
+            return i
+    return None
+
+
+def _column_kinds(groups: Sequence[_Group]) -> dict[int, str]:
+    """Group index -> column key. The first group is the name; a group naming the basis is
+    the basis; the rest are matched to PEER_COLUMNS in order, each key used once."""
+    kinds: dict[int, str] = {0: "name"}
+    used: set[str] = set()
+    for i, g in enumerate(groups[1:], start=1):
+        text = g.text.lower()
+        if re.search(r"standalone|consolidated", text):
+            kinds[i] = "basis"
+            continue
+        for key, pattern, _ in PEER_COLUMNS:
+            if key not in used and re.search(pattern, text):
+                kinds[i], used = key, used | {key}
+                break
+    return kinds
+
+
+def read_peer_table(page: Page) -> PeerTable | None:
+    lines = group_rows(page.words)
+    start = _peer_header_line(lines)
+    if start is None:
+        return None
+    groups = _cluster(lines[start])
+    if len(groups) < 4:
+        return None
+    name_group = groups[0]
+
+    def is_data_row(line: list[Word]) -> bool:
+        if not any(name_group.holds(w) for w in line):
+            return False
+        values = [w for w in line if not name_group.holds(w) and _cell(w.text)[0]]
+        return len(values) >= 3
+
+    # Header words on the lines below the header line, up to the first data row.
+    i = start + 1
+    while i < len(lines) and not is_data_row(lines[i]):
+        for w in lines[i]:
+            g = _nearest(groups, w)
+            if g is not None:
+                g.take(w)
+        i += 1
+    kinds = _column_kinds(groups)
+    if "pe" not in kinds.values() or "eps_diluted" not in kinds.values():
+        return None
+
+    rows: list[PeerRow] = []
+    current: dict | None = None
+
+    def close() -> None:
+        if current is None:
+            return
+        name = " ".join(w.text for w in current["name"])
+        cells: dict[str, tuple[Word, Decimal | None]] = {}
+        for w in current["values"]:
+            g = _nearest(groups, w)
+            if g is None:
+                continue
+            kind = kinds.get(groups.index(g))
+            if kind in (None, "name", "basis") or kind in cells:
+                continue
+            is_value, value = _cell(w.text)
+            if is_value:
+                cells[kind] = (w, value)
+        basis = " ".join(w.text for w in current["basis"]) or None
+        quote = " ".join(w.text for w in current["all"])[:500]
+        rows.append(PeerRow(0, name, basis, _union(current["name"]), cells, page.number, quote,
+                            bool(_ISSUER.search(name))))
+
+    while i < len(lines):
+        line = lines[i]
+        text = " ".join(w.text for w in line)
+        if line[0].bbox[0] < name_group.x0 - 3 or _END_OF_TABLE.match(text):
+            break
+        if is_data_row(line):
+            close()
+            current = {"name": [], "basis": [], "values": [], "all": list(line)}
+            for w in line:
+                g = _nearest(groups, w)
+                kind = kinds.get(groups.index(g)) if g is not None else None
+                if kind == "name":
+                    current["name"].append(w)
+                elif kind == "basis":
+                    current["basis"].append(w)
+                elif kind is not None:
+                    current["values"].append(w)
+        elif current is not None and all(name_group.holds(w) or (groups[1].holds(w) if len(groups) > 1 else False)
+                                         for w in line):
+            for w in line:  # the name (rarely the basis) wrapped onto another line
+                (current["name"] if name_group.holds(w) else current["basis"]).append(w)
+            current["all"] += line
+        else:
+            break
+        i += 1
+    close()
+    if not rows:
+        return None
+    n = 0
+    out = []
+    for r in rows:
+        if r.is_issuer:
+            out.append(r)
+        else:
+            n += 1
+            out.append(PeerRow(n, r.name, r.basis, r.name_bbox, r.cells, r.page, r.quote, False))
+    headings = {kind: groups[gi].text for gi, kind in kinds.items()}
+    return PeerTable(page.number, out, headings)
+
+
+def _peer_unit(kind: str, groups_text: str) -> Unit | None:
+    unit_kind = PEER_UNITS[kind]
+    if unit_kind == "money":
+        return detect_unit(groups_text)  # from the column heading, e.g. "(₹ in million)"; never assumed
+    return {"rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE, "percent": Unit.PERCENT}[unit_kind]
+
+
+def peer_specs(n: int) -> list[FieldSpec]:
+    specs = []
+    for i in range(1, n + 1):
+        for key, _, kind in PEER_COLUMNS:
+            specs.append(FieldSpec(id=f"peer_{i:02d}_{key}", kind="basis", unit=kind, criticality="non_critical",
+                                   sections=(SECTION,)))
+    return specs
+
+
+# --- date-row tables (EPS, RoNW, NAV) --------------------------------------------------------
+
+
+def _period(month: str, year: str) -> str | None:
+    name = month.lower()
+    idx = next((i for i, m in enumerate(_MONTHS, start=1) if m.startswith(name[:3]) and len(name) >= 3), None)
+    if idx is None:
+        return None
+    return f"FY{int(year) % 100:02d}" if idx == 3 else f"{_MONTHS[idx - 1][:3].title()}-{year}"
+
+
+def _date_rows(page: Page) -> list[tuple[int, str | None, bool, list[Word]]]:
+    """(line index, period or None for a weighted-average row, is_weighted, value words)."""
+    out = []
+    for i, line in enumerate(group_rows(page.words)):
+        text = " ".join(w.text for w in line)
+        m = _DATE_ROW.match(text)
+        if m:
+            period = _period(m.group("month"), m.group("year"))
+            if period is None or _DATE_ROW.search(text[m.end():].strip()):
+                continue  # a header made of dates (one per column), not a date-labelled row
+            n_label = len(m.group(0).split())
+            out.append((i, period, False, line[n_label:]))
+        elif _WEIGHTED_ROW.match(text):
+            out.append((i, None, True, line[2:]))
+    return out
+
+
+def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str], Decimal]]:
+    """Candidates from the date-row tables, and the weight printed against each period (used to
+    recompute the weighted averages)."""
+    lines = group_rows(page.words)
+    rows = _date_rows(page)
+    if not rows:
+        return [], {}
+    cands: list[Candidate] = []
+    weights: dict[tuple[str, str], Decimal] = {}
+    # Split into tables: consecutive rows; a weighted-average row closes a table.
+    tables: list[list[tuple[int, str | None, bool, list[Word]]]] = []
+    for row in rows:
+        if tables and row[0] <= tables[-1][-1][0] + 2 and not tables[-1][-1][2]:
+            tables[-1].append(row)
+        else:
+            tables.append([row])
+    for table in tables:
+        first = table[0][0]
+        header: list[_Group] | None = None
+        for j in range(first - 1, max(-1, first - 5), -1):
+            text = " ".join(w.text for w in lines[j]).lower()
+            if any(re.search(p, text) for _, p, _ in DATE_COLUMNS) or "weight" in text:
+                header = _cluster(lines[j])
+                break
+        if header is None:
+            continue
+        kinds: dict[int, tuple[str, Unit]] = {}
+        weight_group = next((gi for gi, g in enumerate(header) if "weight" in g.text.lower()), None)
+        for gi, g in enumerate(header):
+            text = g.text.lower()
+            if gi == weight_group:
+                continue
+            for key, pattern, unit in DATE_COLUMNS:
+                if re.search(pattern, text) and key not in {k for k, _ in kinds.values()}:
+                    kinds[gi] = (key, unit)
+                    break
+        if not kinds:
+            continue
+        for li, period, weighted, words in table:
+            quote = " ".join(w.text for w in lines[li])[:500]
+            for w in words:
+                is_value, value = _cell(w.text)
+                if not is_value or value is None:
+                    continue
+                g = _nearest(header, w)
+                if g is not None and header.index(g) == weight_group and period and not weighted:
+                    for key, _ in kinds.values():
+                        weights[(key, period)] = value
+                    continue
+                if g is None or header.index(g) not in kinds:
+                    continue
+                key, unit = kinds[header.index(g)]
+                fld = WEIGHTED.get(key) if weighted else key
+                if fld is None:
+                    continue
+                cands.append(Candidate(
+                    id=_candidate_id(fld, page.number, w.bbox, None if weighted else period), field=fld,
+                    period=None if weighted else period, value=value, placeholder=False, unit=unit,
+                    printed=w.text, page=page.number, bbox=w.bbox, quote=quote, section=SECTION,
+                    label=quote[:120]))
+    return cands, weights
+
+
+# --- putting it together ---------------------------------------------------------------------
+
+
+def _issuer_year(page: Page) -> str | None:
+    m = _ISSUER_YEAR.search(" ".join(page.lines))
+    return f"FY{int(m.group('year')) % 100:02d}" if m else None
+
+
+def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTables:
+    out = BasisTables()
+    sec = sections.find(SECTION)
+    if sec is None:
+        return out
+    chapter = [p for p in pages if sec.contains(p.number)]
+    for page in chapter:
+        cands, weights = read_date_tables(page)
+        for c in cands:
+            out.add(c)
+        out.weights.update(weights)
+        if out.peers:
+            continue
+        table = read_peer_table(page)
+        if table is None:
+            continue
+        out.peers, out.peer_table = table.rows, table
+        issuer_year = _issuer_year(page)
+        for r in table.rows:
+            for key, (w, value) in r.cells.items():
+                if r.is_issuer:
+                    if key not in ISSUER_FIELDS or value is None:
+                        continue
+                    period = None if key == "face_value" else issuer_year
+                    if period is None and key != "face_value":
+                        continue  # the table does not say which year the issuer's figures are for
+                    fld = ISSUER_FIELDS[key]
+                elif value is None:
+                    continue  # printed NA: recorded as not stated once the field is verified (finish_basis)
+                else:
+                    fld, period = f"peer_{r.index:02d}_{key}", None
+                unit = _peer_unit(key, table.headings.get(key, ""))
+                out.add(Candidate(
+                    id=_candidate_id(fld, page.number, w.bbox, period), field=fld, period=period, value=value,
+                    placeholder=False, unit=unit, printed=w.text, page=page.number, bbox=w.bbox, quote=r.quote,
+                    section=SECTION, label=r.name))
+            if r.is_issuer:
+                continue
+            for suffix, text in (("name", r.name), ("basis", r.basis)):
+                if not text:
+                    continue
+                out.text_results.append(_text_result(f"peer_{r.index:02d}_{suffix}", text, r, chapter))
+    n = max((r.index for r in out.peers), default=0)
+    out.specs = peer_specs(n)
+    out.text_specs = [FieldSpec(id=f"peer_{i:02d}_{s}", kind="basis", unit="rupee", criticality="non_critical",
+                                sections=(SECTION,)) for i in range(1, n + 1) for s in ("name", "basis")]
+    return out
+
+
+def _text_result(fld: str, text: str, row: PeerRow, chapter: Sequence[Page]) -> FieldResult:
+    """A name or basis as printed. Confirmed when the same words appear again on another page
+    of the chapter (the KPI comparison and its notes repeat every peer's name)."""
+    key = _key(text)
+    elsewhere = sorted({p.number for p in chapter if p.number != row.page and key in _key(" ".join(p.lines))})
+    src = Candidate(id=_candidate_id(fld, row.page, row.name_bbox, None), field=fld, period=None, value=None,
+                    placeholder=False, unit=Unit.TEXT, printed=text, page=row.page, bbox=row.name_bbox,
+                    quote=row.quote, section=SECTION, label=text)
+    if elsewhere:
+        return FieldResult(fld, None, text, Unit.TEXT, Confidence.GREEN, ValidationStatus.VERIFIED, [src],  # type: ignore[arg-type]
+                           ["anchor", f"agreement: also printed on page{'s' if len(elsewhere) > 1 else ''} "
+                                      f"{', '.join(map(str, elsewhere))}"], [])
+    return FieldResult(fld, None, text, Unit.TEXT, Confidence.AMBER, ValidationStatus.NEEDS_REVIEW, [src],  # type: ignore[arg-type]
+                       ["anchor"], ["agreement: single location only"])
+
+
+# --- checks over the verified values -------------------------------------------------------------
+
+
+def _value(results: dict, fld: str, period: str | None = None) -> tuple[Decimal, Unit | None] | None:
+    r = results.get((fld, period))
+    if r is None or r.value is None or r.confidence is Confidence.RED or isinstance(r.value, str):
+        return None
+    return r.value, r.unit
+
+
+def _places(value: Decimal) -> int:
+    exp = value.as_tuple().exponent
+    return max(0, -exp) if isinstance(exp, int) else 2
+
+
+def finish_basis(results: list[FieldResult], tables: BasisTables) -> None:
+    """Arithmetic the RHP states, recomputed: P/E = closing price / diluted EPS for each peer;
+    the peer average, highest and lowest P/E; the issuer's NAV = total equity / shares; and
+    RoNW in the Basis chapter against ROE in the KPI table (the same ratio, printed twice)."""
+    by = {r.key: r for r in results}
+    peers = tables.peers
+    for p in peers:  # cells printed NA: the field exists, is blank, and says why
+        if p.is_issuer:
+            continue
+        for key, (w, value) in p.cells.items():
+            r = by.get((f"peer_{p.index:02d}_{key}", None))
+            if value is None and r is not None and r.value is None:
+                r.status, r.checks_failed = ValidationStatus.MISSING, []
+                r.checks_passed = ["anchor", "round_trip"]
+                r.note = f"printed as {w.text}: not stated for this peer"
+                r.sources = [Candidate(id=_candidate_id(r.field, p.page, w.bbox, None), field=r.field, period=None,
+                                       value=None, placeholder=True, unit=None, printed=w.text, page=p.page,
+                                       bbox=w.bbox, quote=p.quote, section=SECTION, label=p.name)]
+    pe_fields = []
+    for p in peers:
+        if p.is_issuer:
+            continue
+        pe, price, eps = (f"peer_{p.index:02d}_{k}" for k in ("pe", "price", "eps_diluted"))
+        pe_fields.append(pe)
+        stated, pr, ep = _value(by, pe), _value(by, price), _value(by, eps)
+        if stated is None or pr is None or ep is None or ep[0] <= 0:
+            continue
+        q = Decimal(1).scaleb(-_places(stated[0]))
+        computed = (pr[0] / ep[0]).quantize(q)
+        _record(by, [pe, price, eps], None, f"peer P/E = closing price / diluted EPS ({p.name})",
+                abs(computed - stated[0]) <= q, f"computed {computed} vs stated {stated[0]}")
+    pes = [_value(by, f) for f in pe_fields]
+    if pes and all(v is not None for v in pes):
+        values = [v[0] for v in pes if v is not None]
+        for fld, name, fn in (("peer_average_pe", "peer average P/E = arithmetic mean of the peers' P/E",
+                               lambda xs: sum(xs) / len(xs)),
+                              ("peer_pe_highest", "highest peer P/E = the largest P/E in the peer table", max),
+                              ("peer_pe_lowest", "lowest peer P/E = the smallest P/E in the peer table", min)):
+            stated = _value(by, fld)
+            if stated is None:
+                continue
+            q = Decimal(1).scaleb(-_places(stated[0]))
+            computed = Decimal(fn(values)).quantize(q)
+            _record(by, [fld, *pe_fields], None, name, abs(computed - stated[0]) <= q,
+                    f"computed {computed} vs stated {stated[0]}")
+    for key, target in WEIGHTED.items():  # weighted average = sum(value x weight) / sum(weights)
+        stated = _value(by, target)
+        periods = [p for (f, p) in tables.weights if f == key]
+        if stated is None or not periods:
+            continue
+        terms = [(_value(by, key, p), tables.weights[(key, p)]) for p in periods]
+        if any(v is None for v, _ in terms):
+            continue
+        total = sum(w for _, w in terms)
+        if total <= 0:
+            continue
+        q = Decimal(1).scaleb(-_places(stated[0]))
+        computed = (sum(v[0] * w for v, w in terms if v is not None) / total).quantize(q, rounding=ROUND_HALF_UP)
+        _record(by, [target, *(key for _ in periods)], None,
+                f"{target.replace('_', ' ')} = sum of each year's value x its weight / sum of the weights",
+                abs(computed - stated[0]) <= q, f"computed {computed} vs stated {stated[0]}")
+    shares = _value(by, "issued_capital_shares")
+    for fld, period in list(by):
+        if fld != "nav_per_share" or period is None or shares is None:
+            continue
+        nav, equity = _value(by, fld, period), _value(by, "total_equity", period)
+        if nav is None or equity is None or equity[1] is None or shares[0] <= 0:
+            continue
+        q = Decimal(1).scaleb(-_places(nav[0]))
+        computed = (comparable(equity[0], equity[1]) / shares[0]).quantize(q)
+        _record(by, [fld, "total_equity", "issued_capital_shares"], period,
+                "NAV per share = total equity / shares outstanding", abs(computed - nav[0]) <= q,
+                f"computed {computed} vs stated {nav[0]}")
+    for fld, period in list(by):
+        if fld != "ronw_reported" or period is None:
+            continue
+        a, b = _value(by, fld, period), _value(by, "roe_reported", period)
+        if a is None or b is None:
+            continue
+        _record(by, [fld, "roe_reported"], period,
+                "RoNW (Basis for Offer Price) = ROE (KPI table): PAT / average net worth, printed twice",
+                a[0] == b[0], f"{a[0]} vs {b[0]}")
+

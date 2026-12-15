@@ -271,3 +271,283 @@ fields:
     cover: true
     primary_source: "price band advertisement"
     note: "The RHP is filed before pricing; the band is announced separately."
+
+  # --- Equity breakdown (balance sheet): other equity confirms total equity by identity ------
+  - id: other_equity
+    kind: table
+    label: '-?other equity(?: ?- ?attributable to (?:the )?owners of the (?:company|parent))?'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  - id: instruments_entirely_equity
+    kind: table
+    label: '-?instruments? entirely (?:in the nature of equity|equity in nature)'
+    unit: money
+    criticality: non_critical
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
+  # --- More company-reported KPIs (Basis for Offer Price) ------------------------------------
+  - id: ebitda_margin_reported
+    kind: table
+    label: 'ebitda margin ?%?'
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "The RHP defines EBITDA margin on revenue from operations (KPI note)."
+
+  - id: roce_reported
+    kind: table
+    label: 'roce ?%?|return on capital employed ?%?'
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "Capital employed is the RHP's own definition; CapCheck cannot recompute it from the statements."
+
+  # --- Basis for Offer Price: EPS, RoNW and NAV tables (rows labelled by date), read by
+  # capcheck.extract.basis_tables. kind "basis" marks fields that module fills. ---------------
+  - id: ronw_reported
+    kind: basis
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+    note: "RoNW as the RHP states it: PAT / average net worth."
+
+  - id: nav_per_share
+    kind: basis
+    unit: rupee
+    criticality: critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: weighted_average_eps_basic
+    kind: basis
+    unit: rupee
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: weighted_average_eps_diluted
+    kind: basis
+    unit: rupee
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: weighted_average_ronw
+    kind: basis
+    unit: percent
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  # Peer group P/E as the RHP states it: in a sentence and again in a small table, so the two
+  # printings confirm each other; the peer table (peer_NN_pe) must reproduce them.
+  - id: peer_average_pe
+    kind: text
+    patterns:
+      - 'the average P/E ratio is (?P<value>\d+\.\d+)'
+      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s*$'
+      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s+(?:#|Notes?|\(|[A-Z])'
+    unit: multiple
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: peer_pe_highest
+    kind: text
+    patterns:
+      - 'the highest P/E ratio is (?P<value>\d+\.\d+)'
+      - 'Highest\s+(?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  - id: peer_pe_lowest
+    kind: text
+    patterns:
+      - 'the lowest P/E ratio is (?P<value>\d+\.\d+)'
+      - 'Lowest\s+(?P<value>\d+\.\d+)'
+    unit: multiple
+    criticality: non_critical
+    sections: [BASIS FOR OFFER PRICE]
+
+  # --- Issuer and offer facts for the IC note's executive summary ---------------------------
+  # Names and addresses are text values: two printings agree whatever their case and
+  # punctuation (the cover prints names in capitals, the chapters in title case).
+  - id: incorporation_date
+    kind: text
+    pattern: 'originally incorporated as ["“][^"”]+["”][^.]*?certificate of incorporation dated (?P<value>[A-Z][a-z]+ \d{1,2}, \d{4})'
+    unit: date
+    criticality: non_critical
+    sections: [HISTORY AND CERTAIN CORPORATE MATTERS]
+    front_pages: 4
+
+  - id: original_name
+    kind: text
+    pattern: 'originally incorporated as ["“](?P<value>[^"”]+)["”]'
+    unit: text
+    criticality: non_critical
+    sections: [HISTORY AND CERTAIN CORPORATE MATTERS]
+    front_pages: 4
+
+  - id: registered_office
+    kind: text
+    pattern: 'Registered Office:? (?P<value>(?-i:No\.?\s?\d|#\s?\d|\d|Plot|Unit|Flat|Survey|Door)[^|]*?India)\b'
+    unit: text
+    criticality: non_critical
+    sections: [GENERAL INFORMATION]
+    front_pages: 4
+
+  - id: corporate_office
+    kind: text
+    pattern: 'Corporate Office:? (?P<value>(?-i:No\.?\s?\d|#\s?\d|\d|Plot|Unit|Flat|Survey|Door)[^|]*?India)\b'
+    unit: text
+    criticality: non_critical
+    sections: [GENERAL INFORMATION]
+    front_pages: 4
+
+  - id: promoters
+    kind: text
+    pattern: '^OUR PROMOTERS?: (?P<value>.+)$'
+    unit: text
+    criticality: non_critical
+    front_pages: 4
+    whole_line: true
+
+  - id: cin
+    kind: text
+    pattern: 'Corporate Identity Number:? (?P<value>[UL]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6})'
+    unit: text
+    criticality: non_critical
+    sections: [GENERAL INFORMATION]
+    front_pages: 4
+
+  - id: company_secretary
+    kind: text
+    patterns:
+      - 'Contact Person:? (?P<value>(?-i:[A-Z][a-z]+(?: [A-Z][a-z]+){1,3})), Company Secretary'
+      - '(?:^|(?<=[.:]\s))(?P<value>(?-i:[A-Z][a-z]+(?: [A-Z][a-z]+){1,3})) is the Company Secretary and Compliance Officer'
+    unit: text
+    criticality: non_critical
+    sections: [OUR MANAGEMENT]
+    front_pages: 4
+
+  - id: registrar
+    kind: text
+    pattern: '(?-i:Registrar to the Offer)(?: ?/ ?Registrar| or Registrar| /)? (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+    unit: text
+    criticality: non_critical
+    sections: [GENERAL INFORMATION, DEFINITIONS AND ABBREVIATIONS]
+
+  - id: underwriters
+    kind: text
+    pattern: 'Underwriters (?P<value>\[●\]|(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)(?:(?:,| and) [A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP))*)) Underwriting Agreement'
+    unit: text
+    criticality: non_critical
+    sections: [DEFINITIONS AND ABBREVIATIONS]
+    note: 'The RHP prints [●] here: the underwriting agreement is signed after pricing, before the Prospectus.'
+
+  - id: listing_exchanges
+    kind: text
+    pattern: 'proposed to be listed on the Stock Exchanges, being (?P<value>(?:BSE Limited|National Stock Exchange of India Limited)(?: \(["“][A-Z]+["”]\))? and (?:BSE Limited|National Stock Exchange of India Limited))'
+    unit: text
+    criticality: non_critical
+    front_pages: 4
+
+  - id: designated_stock_exchange
+    kind: text
+    pattern: '(?P<value>NSE|BSE) (?:is|shall be|will be) the Designated Stock Exchange'
+    unit: text
+    criticality: non_critical
+    sections: [OTHER REGULATORY AND STATUTORY DISCLOSURES, TERMS OF THE OFFER]
+    front_pages: 4
+
+  - id: tentative_listing_date
+    kind: text
+    pattern: 'Commencement of trading of the Equity Shares on the Stock Exchanges On or about (?:[A-Z][a-z]+day,? )?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    unit: date
+    criticality: non_critical
+    sections: [TERMS OF THE OFFER]
+    note: 'Indicative: the RHP says the timetable other than the closing date is not an obligation.'
+
+  # --- Share capital and shareholding (Capital Structure), for the note's annexure ----------
+  - id: paid_up_capital_pre_offer
+    kind: text
+    pattern: 'PAID-UP SHARE CAPITAL \(?BEFORE THE OFFER\)?\*? 1\. \d[\d,]* Equity Shares of face value of (?:₹|Rs\.?|INR)\s?\d+(?:\.\d+)? each (?P<value>\d[\d,]*(?:\.\d+)?)'
+    unit: rupee
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: paid_up_capital_post_offer
+    kind: text
+    pattern: 'PAID-UP SHARE CAPITAL \(?AFTER THE OFFER\)?\*? 1\. (?:\[●\]|\d[\d,]*) Equity Shares of face value of (?:₹|Rs\.?|INR)\s?\d+(?:\.\d+)? each (?P<value>\[●\]|\d[\d,]*(?:\.\d+)?)'
+    unit: rupee
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: promoter_group_shares_pre
+    kind: text
+    pattern: '\(A\) Promoters?(?: and Promoter Group)? \d+ (?P<value>\d[\d,]*)'
+    unit: count
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: promoter_group_pct_pre
+    kind: text
+    pattern: '\(A\) Promoters?(?: and Promoter Group)? \d+ \d[\d,]* - - \d[\d,]* (?P<value>\d+\.\d+)'
+    unit: percent
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: public_shares_pre
+    kind: text
+    pattern: '\(B\) Public \d+ (?P<value>\d[\d,]*)'
+    unit: count
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: public_pct_pre
+    kind: text
+    pattern: '\(B\) Public \d+ \d[\d,]* - - \d[\d,]* (?P<value>\d+\.\d+)'
+    unit: percent
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: employee_trust_shares_pre
+    kind: text
+    pattern: '\(C2\) Shares held(?: by Employee Trusts?)? \d+ (?P<value>\d[\d,]*)'
+    unit: count
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE]
+
+  - id: promoters_shares_pre
+    kind: text
+    patterns:
+      - 'Promoters hold in aggregate (?P<value>\d[\d,]*) Equity Shares'
+      - 'Total \(A\) (?P<value>\d[\d,]*) \d+\.\d{2}'
+    unit: count
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE, OUR PROMOTERS AND PROMOTER GROUP]
+
+  - id: promoters_pct_pre
+    kind: text
+    patterns:
+      - 'Promoters hold in aggregate \d[\d,]* Equity Shares.{0,80}?constitutes (?P<value>\d+\.\d+)%'
+      - 'Total \(A\) \d[\d,]* (?P<value>\d+\.\d{2})'
+    unit: percent
+    criticality: non_critical
+    sections: [CAPITAL STRUCTURE, OUR PROMOTERS AND PROMOTER GROUP]
+
+  # Lead managers: General Information prints the names in two columns, so the second name
+  # follows the first in the text; the definitions chapter repeats the first.
+  - id: brlm_1
+    kind: text
+    patterns:
+      - '(?-i:Book Running Lead Managers?) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+      - 'lead managers? to the Offer, (?:being|namely) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+    unit: text
+    criticality: non_critical
+    sections: [GENERAL INFORMATION, DEFINITIONS AND ABBREVIATIONS]
+
+  - id: brlm_2
+    kind: text
+    pattern: '(?-i:Book Running Lead Managers) (?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+    unit: text
+    criticality: non_critical
+    sections: [GENERAL INFORMATION]

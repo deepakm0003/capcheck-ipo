@@ -1,6 +1,7 @@
-"""Word copy of the IC note. Every number carries a tag (F3, C7, I2) that the appendices
+"""Word copy of the IC note. Every number carries a tag (F3, C7, I2, A1) that the appendices
 resolve: facts to document, page and quote; calculations to formula and inputs; analyst
-inputs to who entered them. The paper copy can be checked as fully as the screen."""
+inputs to who entered them; AI-written text to the passages and pages it summarises. The
+paper copy can be checked as fully as the screen, and follows the same section order."""
 
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ INK = RGBColor(0x1C, 0x1B, 0x22)
 GREY = RGBColor(0x6B, 0x68, 0x75)
 RED = RGBColor(0xB3, 0x30, 0x2A)
 GREEN = RGBColor(0x1E, 0x6A, 0x56)
-PREFIX = {"FACT": "F", "CALC": "C", "INPUT": "I"}
+PREFIX = {"FACT": "F", "CALC": "C", "INPUT": "I", "AI TEXT": "A"}
 # Characters XML 1.0 does not allow; PDF text can contain them and Word would refuse the file.
 _NOT_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
@@ -34,7 +35,7 @@ class _Tags:
     def __init__(self, note: ICNote):
         self.note = note
         self.tags: dict[str, str] = {}
-        self.counts = {"F": 0, "C": 0, "I": 0}
+        self.counts = {"F": 0, "C": 0, "I": 0, "A": 0}
 
     def tag(self, ref_id: str) -> str:
         if ref_id not in self.tags:
@@ -69,7 +70,7 @@ def _parts(paragraph, parts: list[Part], note: ICNote, tags: _Tags, *, table: bo
     for part in parts:
         if part.ref:
             ref = note.refs[part.ref]
-            _run(paragraph, ref.display if table else ref.text, bold=not table)
+            _run(paragraph, ref.display if table else ref.text, bold=not table and ref.unit not in ("text", "date"))
             _run(paragraph, tags.tag(part.ref), size=7, color=GREY, superscript=True)
         elif part.text:
             _run(paragraph, part.text)
@@ -127,16 +128,21 @@ def build_note_docx(note: ICNote) -> bytes:
     _run(legend, "How to read this note: ", bold=True, size=8)
     _run(legend, "every number carries a tag. F = fact read from a document (Appendix A gives the page and the "
                  "printed text); C = calculated by the CapCheck engine (Appendix B gives the formula and inputs); "
-                 "I = entered by an analyst, not in the documents (Appendix C). No number in this note was typed "
-                 "into the text.", size=8)
+                 "I = entered by an analyst, not in the documents (Appendix C); A = prose a model wrote over "
+                 "passages of the RHP, carrying no figure, awaiting a person's review (Appendix D lists the "
+                 "passages and pages it summarises). No number in this note was typed into the text.", size=8)
     stats = doc.add_paragraph()
     _run(stats, f"{note.stats.facts} facts from {note.stats.pages_cited} cited pages · {note.stats.calcs} "
-                f"calculations · {note.stats.inputs} analyst inputs", size=8, color=GREY)
+                f"calculations · {note.stats.inputs} analyst inputs · {note.stats.ai_texts} AI-written paragraphs",
+         size=8, color=GREY)
 
     for sec in note.sections:
         doc.add_heading(_safe(sec.title), level=1)
         for block in sec.blocks:
             if isinstance(block, Para):
+                if block.heading:
+                    h = doc.add_paragraph()
+                    _run(h, block.heading, bold=True, size=10)
                 p = doc.add_paragraph()
                 _label(p, list(block.labels), block.tone)
                 _parts(p, block.parts, note, tags)
@@ -201,6 +207,20 @@ def build_note_docx(note: ICNote) -> bytes:
         _table(doc, ["Tag", "Item", "Value", "Entered by", "Version"], [
             [tag, (r := note.refs[ref_id]).label, r.text, r.entered_by or "", str(r.version or "")]
             for ref_id, tag in inputs])
+
+    ai_texts = [(ref_id, tag) for ref_id, tag in ordered if note.refs[ref_id].kind == "AI TEXT"]
+    if ai_texts:
+        doc.add_heading("Appendix D: AI-written text and the passages it summarises", level=1)
+        _table(doc, ["Tag", "Item", "Written by", "Passages cited (tags)", "Pages"], [
+            [tag, (r := note.refs[ref_id]).label, r.entered_by or "", 
+             ", ".join(f"{tags.tags.get(i.ref, '')} {i.name}" for i in r.inputs if i.ref),
+             ", ".join(sorted({str(note.refs[i.ref].source.page) for i in r.inputs
+                               if i.ref and note.refs[i.ref].source}, key=int))]
+            for ref_id, tag in ai_texts])
+        why = doc.add_paragraph()
+        _run(why, "AI-written text is a summary of the cited passages only. A guard refuses any reply that carries a "
+                  "figure or a word of advice; the text stays marked for review until a person confirms it.",
+             size=8, color=GREY)
 
     doc.add_heading("Source documents", level=1)
     _table(doc, ["Document", "Type", "Pages", "SHA-256"],

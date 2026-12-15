@@ -129,9 +129,14 @@ def test_note_endpoint_and_word_export_are_audited(env):
 def test_decision_lines_are_left_for_the_committee():
     note = note_for(tonbo_like())
     section = next(s for s in note.sections if s.id == "decision")
-    rows = {r.label: r.cells[0].text for r in section.blocks[0].rows}
-    assert rows["Prepared by (maker)"] == "not yet submitted"
-    assert rows["Committee decision"] == "" and rows["Amount approved (₹ crore)"] == ""
+    rows = {r.label: r.cells[0].text for r in section.blocks[-1].rows}
+    assert list(rows) == ["Proposed by", "Checked by", "Submitted for approval", "Approved by",
+                          "Amount approved (₹ crore)", "Conditions"]
+    assert rows["Proposed by"] == "not yet submitted" and rows["Checked by"] == "awaiting a checker"
+    assert rows["Approved by"] == "" and rows["Amount approved (₹ crore)"] == ""
+    words = " ".join(text_of(note, p) for p in section.blocks if isinstance(p, Para))
+    assert "makes no recommendation" in words
+    assert not re.search(r"\b(?:recommended?|invest|buy|sell|attractive|RBI-compliant)\b", words, re.I)
 
 
 def _point_texts(note):
@@ -170,10 +175,10 @@ def test_proposal_and_limits_sections():
                       documents=[], approval=DRAFT, generated_by="maker.1", generated_at=datetime.now(UTC),
                       allotment=plan, limits=limits)
     ids = [s.id for s in note.sections]
-    assert ids.index("proposal") < ids.index("limits") < ids.index("policy")
+    assert ids.index("limits") < ids.index("proposal") < ids.index("policy")
     proposal = next(s for s in note.sections if s.id == "proposal")
     tables = [b for b in proposal.blocks if not isinstance(b, Para)]
-    assert [r.label for r in tables[1].rows] == ["25 times", "50 times", "75 times", "100 times"]
+    assert [r.label for r in tables[2].rows] == ["25 times", "50 times", "75 times", "100 times"]
     assert note.refs["C-full_book-all"].text == "₹595.84 crore"
     assert note.refs["C-allot-25"].text == "₹20.00 crore"
     assert note.refs["C-sl-share"].text == "₹35.00"
@@ -191,6 +196,256 @@ def test_proposal_and_limits_sections():
     data = build_note_docx(note)
     text = "\n".join(c.text for t in Document(io.BytesIO(data)).tables for r in t.rows for c in r.cells)
     assert "Room after (₹ cr)" in text
+
+
+# --- the bank's format ---------------------------------------------------------------------
+
+from uuid import uuid4  # noqa: E402
+
+from capcheck.domain.records import ExtractedField, SourceRef  # noqa: E402
+from capcheck.llm.background import material_digest, material_for  # noqa: E402
+from capcheck.note.model import Table  # noqa: E402
+
+DOC = uuid4()
+
+
+def txt(name, value, page, *, unit="text", confidence=Confidence.GREEN, created_by="system", checks=()):
+    status = ValidationStatus.VERIFIED if confidence is Confidence.GREEN else ValidationStatus.NEEDS_REVIEW
+    return ExtractedField(ipo_id=IPO, field=name, value=value, unit=unit, confidence=confidence, status=status,
+                          created_by=created_by, checks_passed=tuple(checks),
+                          source=SourceRef(document_id=DOC, file_name="rhp.pdf", page=page, quote=value[:200]))
+
+
+def bank_fields(*extra):
+    """Issuer facts, passages, people and share capital, as the extractor reads them."""
+    overview = ("We design and build thermal imaging systems for defence and industrial customers. Our products "
+                "are sold in India and abroad, and we operate from two facilities in Bengaluru. We believe our "
+                "engineering depth sets us apart from other suppliers.")
+    rows = [
+        txt("incorporation_date", "2003-12-18", 295, unit="date"), txt("promoters", "ANIL KUMAR AND BINA SHAH", 1),
+        txt("registered_office", "No. 12, Industrial Area, Bengaluru 560 100, Karnataka, India", 101),
+        txt("corporate_office", "Unit 4, Tech Park, Bengaluru 560 100, Karnataka, India", 101),
+        txt("offer_open_date", "2026-10-15", 1, unit="date"), txt("offer_close_date", "2026-10-17", 1, unit="date"),
+        txt("brlm_1", "Alpha Capital Limited", 102), txt("brlm_2", "Beta Securities Limited", 102,
+                                                         confidence=Confidence.AMBER),
+        txt("registrar", "KFin Technologies Limited", 105),
+        txt("listing_exchanges", "BSE Limited and National Stock Exchange of India Limited", 1),
+        txt("designated_stock_exchange", "NSE", 1), txt("tentative_listing_date", "2026-10-23", 478, unit="date"),
+        txt("passage_overview", overview, 251), txt("passage_objects", "The objects of the Offer are to achieve "
+                                                    "the benefits of listing. The company receives no proceeds.", 139),
+        txt("passage_history", "Our Company was originally incorporated as a private limited company.", 295),
+        txt("passage_strengths", "We believe the following strengths set us apart.", 258),
+        txt("strength_01", "Leading position in a growing market", 258),
+        txt("strength_02", "Experienced management team", 259),
+        txt("promoter_01_name", "Anil Kumar", 323),
+        txt("promoter_01_profile", "Anil Kumar, aged 50 years, is the Managing Director of our Company.", 323),
+        txt("director_01_name", "Anil Kumar", 307), txt("director_01_designation", "Managing Director", 307),
+        txt("director_01_din", "01234567", 305),
+        txt("director_01_profile", "Anil Kumar is the Managing Director of our Company. He holds a degree.", 307),
+        fld("issued_capital_shares", "57282100", unit="count"),
+        fld("paid_up_capital_pre_offer", "114564200.00", unit="INR"),
+        fld("paid_up_capital_post_offer", "114564200.00", unit="INR"),
+        fld("promoters_shares_pre", "9982600", unit="count"), fld("promoters_pct_pre", "17.43", unit="percent"),
+        fld("promoter_group_shares_pre", "10642300", unit="count"),
+        fld("promoter_group_pct_pre", "18.57", unit="percent"),
+        fld("public_shares_pre", "44735100", unit="count"), fld("public_pct_pre", "78.10", unit="percent"),
+        fld("employee_trust_shares_pre", "1904700", unit="count"),
+        fld("qib_portion_pct", "50", unit="percent"), fld("anchor_portion_pct_of_qib", "60", unit="percent"),
+        fld("min_bid_lot", "21", unit="count"),
+    ]
+    return tonbo_like(*rows, *extra)
+
+
+def ai_text(fields, topic, text, *, stale=False):
+    material = material_for(fields, topic)
+    digest = "stale" if stale else material_digest(material)
+    return txt(f"ai_text_{topic}", text, material[0].source.page, confidence=Confidence.AMBER, created_by="ai:m",
+               checks=("number guard: no figure", f"material: {digest}"))
+
+
+BANK_INPUTS = {**INPUTS, "sector_industry": "Defence electronics", "expected_listing_premium": "40",
+               "tentative_listing_date": "2026-10-23", "rbi_defaulter_check": "not on the list",
+               "rbi_defaulter_checked_on": "2026-12-10", "application_crore": "500", "days_blocked": "3",
+               "cost_of_funds_pct": "6.75"}
+
+
+def bank_note(fields=None, inputs=BANK_INPUTS):
+    from capcheck.engine.allotment import plan_allotment
+
+    fields = bank_fields() if fields is None else fields
+    w = build_working(IPO, fields)
+    policy = load_policy()
+    plan = plan_allotment(IPO, w, policy.rules, application_crore=Decimal(500), times=None, existing_shares=Decimal(0),
+                          days_blocked=Decimal(3), cost_of_funds_pct=Decimal("6.75"))
+    facts = replace(w.facts, **{k: (v if k in ("rating", "rating_outlook") else Decimal(v))
+                                for k, v in INPUTS.items() if k != "proposed_allotment_crore"},
+                    proposed_allotment_crore=plan.largest_expected_allotment_crore)
+    return build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
+                      policy_result=evaluate(IPO, facts, policy), policy=policy,
+                      capacity=capacity(IPO, facts, policy), inputs=inputs, inputs_by="maker.1", inputs_version=1,
+                      documents=[], approval=DRAFT, generated_by="maker.1", generated_at=datetime(2026, 12, 14, 9, 0,
+                                                                                                tzinfo=UTC),
+                      allotment=plan)
+
+
+def cells_of(note, section_id, block=0):
+    sec = next(s for s in note.sections if s.id == section_id)
+    table = [b for b in sec.blocks if isinstance(b, Table)][block]
+    out = {}
+    for r in table.rows:
+        out[r.label] = [None if c is None else (note.refs[c.ref].display if c.ref else c.text) for c in r.cells]
+    return out
+
+
+def test_sections_follow_the_banks_order():
+    note = bank_note()
+    assert [s.id for s in note.sections] == [
+        "header", "summary", "background", "points", "limits", "proposal", "policy", "deviation", "decision",
+        "annex_directors", "annex_capital", "annex_holding", "annex_pe", "offer", "financials"]
+    header = cells_of(note, "header")
+    assert header["Date"] == ["14 December 2026"] and header["To"] == ["Investment committee"]
+    assert header["From"] == ["maker.1"] and "Example Imaging Limited" in header["Subject"][0]
+
+
+def test_executive_summary_rows_are_facts_inputs_or_blank():
+    note = bank_note()
+    rows = cells_of(note, "summary")
+    assert rows["Issuer"] == ["Example Imaging Limited"]
+    assert rows["Sector / industry"] == ["Defence electronics"]
+    assert rows["Date of incorporation"] == ["18 December 2003"]
+    assert rows["Business"] == ["We design and build thermal imaging systems for defence and industrial customers. …"]
+    assert rows["Promoters"] == ["ANIL KUMAR AND BINA SHAH"] and rows["Registered office"][0].startswith("No. 12")
+    assert rows["Present issue: shares offered for sale"] == ["1,21,74,046"]
+    assert rows["Present issue: cap price (₹)"] == ["700.00"] and rows["EPS, diluted, FY26 (₹)"] == ["8.88"]
+    assert rows["P/E ratio at the cap price (x)"] == ["78.83"]
+    assert rows["Date of issue opening"] == ["15 October 2026"] and rows["Date of issue closing"] == ["17 October 2026"]
+    assert rows["Lead managers / book runners"] == ["Alpha Capital Limited"]
+    assert rows["Lead managers / book runners (second)"] == ["Beta Securities Limited"]  # cited, marked AMBER
+    assert rows["Underwritten by"] == [None]  # [●] in the RHP: blank, never guessed
+    assert rows["Listing proposed"] == ["BSE Limited and National Stock Exchange of India Limited"]
+    assert rows["Objects of the issue"][0].startswith("The objects of the Offer")
+    second = next(r for r in note.refs.values() if r.field == "brlm_2")
+    assert second.confidence == "AMBER" and second.source.page == 102
+    assert "Underwriters" not in [r.label for r in note.refs.values()]
+
+
+def test_background_uses_the_passages_as_printed_when_there_is_no_ai_text():
+    note = bank_note()
+    bg = next(s for s in note.sections if s.id == "background")
+    headings = [b.heading for b in bg.blocks if b.heading]
+    assert headings == ["Promoter background", "Business background", "Business overview", "Competitive strengths"]
+    assert all(b.labels == ["FACT"] for b in bg.blocks)
+    strengths = [b for b in bg.blocks if b.parts[0].text == "As the RHP names them: "][0]
+    assert [note.refs[p.ref].text for p in strengths.parts if p.ref] == ["Leading position in a growing market",
+                                                                        "Experienced management team"]
+    assert note.stats.ai_texts == 0
+
+
+def test_background_shows_ai_text_labelled_and_citing_its_passages():
+    fields = bank_fields()
+    prose = "The company designs thermal imaging systems and says its engineering depth sets it apart."
+    fields = [*fields, ai_text(fields, "overview", prose),
+              ai_text(fields, "strengths", "The RHP names a leading position and an experienced team.", stale=True)]
+    note = bank_note(fields)
+    bg = next(s for s in note.sections if s.id == "background")
+    overview = next(b for b in bg.blocks if b.heading == "Business overview")
+    assert overview.labels == ["AI TEXT"] and note.refs[overview.parts[0].ref].text == prose
+    ref = note.refs[overview.parts[0].ref]
+    assert ref.kind == "AI TEXT" and ref.source.page == 251 and ref.entered_by == "ai:m"
+    assert [i.name for i in ref.inputs] == ["Business overview, as printed"]
+    assert note.refs[ref.inputs[0].ref].kind == "FACT"
+    # stale AI text is flagged and the passages shown instead
+    strengths = [b for b in bg.blocks if b.heading == "Competitive strengths"][0]
+    assert strengths.tone == "flag" and "out of date" in strengths.parts[0].text
+    assert any(b.labels == ["FACT"] and note.refs[b.parts[0].ref].field == "passage_strengths" for b in bg.blocks)
+    assert note.stats.ai_texts == 1
+    assert "AI text: business overview: written by a model, awaiting a person's review" in note.open_items
+    for para in paragraphs(note):  # AI text is a reference, never typed wording
+        for part in para.parts:
+            if part.text:
+                assert not re.search(r"\d", PERIOD_NAMES.sub("", part.text)), part.text
+
+
+def test_proposal_rows_in_the_banks_order_with_the_analysts_premium():
+    note = bank_note()
+    rows = cells_of(note, "proposal")
+    assert list(rows) == [
+        "Amount reserved under QIB (₹ crore, at the cap price)", "Present investment proposal (₹ crore)",
+        "Amount to be blocked (₹ crore)", "Number of days blocked (issue close to refund)",
+        "Tentative listing date (RHP indicative timetable)", "Tentative listing date (analyst)",
+        "Expected oversubscription under QIB (lowest scenario)", "Expected allotment at that multiple (₹ crore)",
+        "Expected listing premium per share (₹, analyst's figure)", "Stop-loss limit per share (₹, at the cap price)"]
+    assert rows["Amount reserved under QIB (₹ crore, at the cap price)"] == ["425.60"]  # 6,080,023 × 700 / 1e7
+    assert note.refs["C-qib-amount"].formula == "QIB portion (shares) × cap price ÷ 1 crore"
+    assert rows["Present investment proposal (₹ crore)"] == ["500"]
+    assert rows["Number of days blocked (issue close to refund)"] == ["3"]
+    assert rows["Tentative listing date (RHP indicative timetable)"] == ["23 October 2026"]
+    assert rows["Expected oversubscription under QIB (lowest scenario)"] == ["25"]
+    assert rows["Expected allotment at that multiple (₹ crore)"] == ["20.00"]
+    assert rows["Expected listing premium per share (₹, analyst's figure)"] == ["40"]
+    assert rows["Stop-loss limit per share (₹, at the cap price)"] == ["35.00"]
+    premium = note.refs["I-expected_listing_premium"]
+    assert premium.kind == "INPUT" and premium.entered_by == "maker.1"
+
+
+def test_policy_guidelines_table_maps_the_rules_and_the_manual_rbi_check():
+    note = bank_note()
+    rows = cells_of(note, "policy")
+    assert list(rows) == ["Issuer long-term rating", "Post-issue market cap", "Profitability",
+                          "Maximum allotment (amount)", "Maximum holding", "Free float", "Stop-loss",
+                          "RBI defaulter list (manual check)"]
+    assert rows["Issuer long-term rating"][:3] == ["BBB- / Stable", "CRISIL A", "✓ Pass"]
+    assert rows["Post-issue market cap"][1:3] == ["4,009.75", "✓ Pass"]
+    assert rows["Free float"][1:3] == ["35", "✓ Pass"]
+    assert rows["RBI defaulter list (manual check)"][1:3] == ["not on the list", "✓ Pass"]
+    unchecked = bank_note(inputs={k: v for k, v in BANK_INPUTS.items() if not k.startswith("rbi_")})
+    assert cells_of(unchecked, "policy")["RBI defaulter list (manual check)"][1:3] == ["not yet checked",
+                                                                                      "? Input needed"]
+
+
+def test_deviation_and_decision_paragraphs_are_written_from_the_checks():
+    note = bank_note()
+    dev = next(s for s in note.sections if s.id == "deviation")
+    words = [text_of(note, p) for p in dev.blocks]
+    assert words[0].startswith("No deviation from the investment policy guidelines")
+    assert any("Banking Regulation Act" in t for t in words)
+    dec = next(s for s in note.sections if s.id == "decision")
+    first = text_of(note, dec.blocks[0])
+    assert first.startswith("For the committee's decision.") and "makes no recommendation" in first
+    assert any(text_of(note, p).startswith("Credit rating: ✓ Pass") for p in dec.blocks if isinstance(p, Para))
+
+
+def test_annexure_directors_capital_holding_and_pe():
+    note = bank_note()
+    directors = next(s for s in note.sections if s.id == "annex_directors")
+    assert text_of(note, directors.blocks[0]).startswith("Anil Kumar, Managing Director (DIN 01234567). Anil Kumar is")
+    capital = cells_of(note, "annex_capital")
+    assert capital["Equity shares"] == ["5,72,82,100", "5,72,82,100"]
+    assert capital["Paid-up share capital (₹ crore)"] == ["11.4564", "11.4564"]
+    assert capital["Paid-up share capital as printed (₹)"] == ["11,45,64,200.00", "11,45,64,200.00"]
+    holding = cells_of(note, "annex_holding")
+    assert holding["Promoters"] == ["99,82,600", "17.43", None, None]
+    assert holding["Public"] == ["4,47,35,100", "78.10", None, None]
+    assert holding["Employee trust"][0] == "19,04,700"
+    pe = cells_of(note, "annex_pe")
+    assert pe["Post-issue P/E at the cap price (x)"] == ["78.83"] and pe["Cap price (₹)"] == ["700.00"]
+    assert pe["P/E at the cap price as printed (x)"] == ["78.83"]
+
+
+def test_word_copy_follows_the_order_and_lists_ai_text_sources():
+    fields = bank_fields()
+    fields = [*fields, ai_text(fields, "overview", "The company designs thermal imaging systems, the RHP says.")]
+    note = bank_note(fields)
+    doc = Document(io.BytesIO(build_note_docx(note)))
+    headings = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
+    order = [s.title for s in note.sections]
+    assert [h for h in headings if h in order] == order
+    assert "Appendix D: AI-written text and the passages it summarises" in headings
+    body = "\n".join(p.text for p in doc.paragraphs)
+    assert "A1" in body and "Business overview" in body
+    appendix_d = next(t for t in doc.tables if t.rows[0].cells[0].text == "Tag" and "Pages" in t.rows[0].cells[4].text)
+    assert [c.text for c in appendix_d.rows[1].cells][:3] == ["A1", "AI text: business overview", "ai:m"]
+    assert appendix_d.rows[1].cells[4].text == "251"
 
 
 def test_price_band_section_shows_both_ends():

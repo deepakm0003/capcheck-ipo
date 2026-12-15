@@ -127,16 +127,17 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Learning | `extract/learning.py`, `api/learning.py` | When a maker corrects a value, CapCheck proposes the row name as a new label. A different checker approves it; no model training is involved |
 | Pipeline | `pipeline/` | Extraction jobs and the job runner |
 | Metrics | `engine/metrics.py`, `engine/working.py` | Decimal metrics with lineage; document figures are recomputed and matched |
+| Valuation | `extract/basis_tables.py`, `engine/valuation.py` | Reads the Basis for Offer Price chapter cell by cell (peer table, EPS / RoNW / NAV by date with weights, stated P/E statistics); P/E, annualised stub EPS, price-to-book, EV, EV/EBITDA, same-basis CAGR, peer median and premium/discount at the floor and the cap. Decision-page card, Excel "Valuation" sheet (live formulas) and IC note section |
 | Allotment and limits | `engine/allotment.py` | Full book (offer less anchor and employee portions, from cited QIB/anchor % in the RHP); expected allotment per QIB-subscription scenario rounded to whole lots; stop-loss per share; limits table from the bank's limits book (an analyst input, loaded as JSON). Shown on the decision page, in the Excel "Allotment" sheet (live formulas) and in the IC note |
 | Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit |
 | Excel | `exports/excel.py` | IPO Working with live formulas reconciled to the engine, exception report and conflict register |
-| IC note | `note/` | Note model, builder and DOCX export. Each line is labelled FACT, CALC, INPUT or AI TEXT |
+| IC note | `note/`, `extract/passages.py`, `llm/background.py` | Note model, builder and DOCX export in the bank's order: header, executive summary, background, points, limits, proposal, policy guidelines, deviation and regulatory limits, committee decision with sign-off, annexure (directors, share capital, shareholding, P/E, financials, peers). Each line is labelled FACT, CALC, INPUT or AI TEXT. Background prose is written by a model over verbatim, cited RHP passages only, refused if it carries a figure or a word of advice, stored AMBER until a person reviews it |
 | LLM | `llm/gateway.py`, `llm/label_check.py`, `llm/safety.py` | One gateway for every model call: routing by data class, JSON schema output, token and USD caps, number guard, audit |
 | Auth | `auth.py` | Sessions; maker, checker and admin roles; lock-out after failed sign-ins; demo sign-in |
 | Review | `review.py`, `api/review.py` | Field review (accept, correct, reject), versioned analyst inputs, hashed submission, independent approval, stale detection |
 | Audit | `audit/chain.py`, `db/audit_store.py` | Hash-chained events with signed checkpoints; `/api/audit/verify` checks the chain |
 | Storage | `store/repo.py` (memory), `store/sql.py` + `db/` (Postgres + Alembic) | Append-only evidence; the database role cannot update or delete audit rows |
-| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 108 of 108 right, 0 silent errors |
+| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 249 of 249 right (RHP 235: 194 GREEN, 35 correct and sent to review, 6 [●] recognised; price band ad 14), 0 silent errors |
 
 ### API (all under `/api`; POSTs need the header `X-Requested-With: capcheck`)
 
@@ -359,8 +360,9 @@ come before polish.
    - Record tokens and cost per IPO from the audit log.
 8. **Conflict register in the UI.**
    - Show the conflicting sources side by side and let the maker pick one, recording the reason.
-9. **Peer comparison** on the decision page: P/E and other multiples against listed peers, as
-   printed in the RHP's Basis for Offer Price section, with citations.
+9. **Done (14 Dec): peer comparison** on the decision page, in the Excel working and in the IC
+   note, from the RHP's Basis for Offer Price section, with citations. Still open: the peer
+   figures printed once (revenue, face value, basic EPS, NAV) stay AMBER until a person confirms them.
 10. **Exposure book upload.**
     - Upload the bank's current exposure book (CSV/Excel) instead of typing inputs.
     - Headroom and the group cap then come from real data.
@@ -450,11 +452,14 @@ The pack itself contains real conflicts we can use, for example:
 ### Gaps against the bank's field dictionary and expected output
 
 **Extraction** (Data Document 4.1–4.4):
-- issuer and issue facts: sector, issue type, open and close dates, listing exchange, lead
-  managers, registrar, objects of issue;
-- promoters, and promoter and public holding before and after the issue;
+- **Done (15 Dec):** issuer and issue facts (incorporation date, offices, CIN, open and
+  close dates, listing exchanges, lead managers, registrar, underwriters, objects of the
+  issue as printed), promoters, and promoter / promoter group / public / employee trust
+  holding before the issue. Sector and issue type are analyst inputs. Post-issue holdings
+  are not printed in the RHP (placeholders), so they stay blank;
 - operating cash flow and contingent liabilities;
-- NAV per share and the peer comparison table, from Basis for Offer Price;
+- **Done (14 Dec):** NAV per share, RoNW, weighted averages and the peer comparison table,
+  from Basis for Offer Price (peer RoNW is printed NA for four of five peers: blank, flagged);
 - the anchor book, from the anchor letter;
 - the credit rating, from the rating rationale;
 - the issue split by category (QIB / NII / retail / employee) and the anchor portion, from
@@ -466,23 +471,28 @@ The pack itself contains real conflicts we can use, for example:
   share; and the limits table, loaded from a limits-book JSON. They reproduce the bank's
   Tonbo working to the share. The demo limits book lives outside the repo in
   `data_pack/internal/`.
-- **Annualised EPS and P/E** at both ends of the band, plus price-to-book on post-issue net
-  worth.
+- **Done (14 Dec):** annualised stub EPS and P/E at both ends of the band (the stub is a
+  loss, so the stub P/E is shown as not meaningful), plus price-to-book on the stated NAV.
 - **Free float:** offered shares over total shares.
-- **Valuation:** EV, EV/EBITDA and CAGR. Peer median, and our premium or discount to it.
+- **Done (14 Dec):** EV, EV/EBITDA and CAGR (FY25-FY26 only: FY24 is standalone), peer
+  median P/E and the premium or discount to it; the stated average, highest and lowest P/E
+  are recomputed and compared.
 - **Anchor analysis:** allocation value, share of the anchor book, domestic institutional
   share, top-5 and top-10 concentration, and the count of mutual fund schemes.
 - **Done (13 Dec):** the statutory 30% shareholding limit (Banking Regulation Act section
   19(2), at paid-up value) and the cost of funds while the bid money is blocked.
 
 **Policy checks:**
-- an "RBI defaulter list" check, which needs a person to confirm it;
+- **Done (15 Dec):** an "RBI defaulter list" check, recorded by a person as an analyst input
+  and shown in the policy guidelines table;
 - profitability for 3 years, or 2 for tech-led companies;
 - every check needs its exact clause from the OCR'd policy, and the policy version must be
   set. The bank says an uncertain policy version blocks any automated conclusion; we already
   do that.
 
-**IC note sections in the bank's format:**
+**IC note sections in the bank's format:** **Done (15 Dec)**, all of the below; the
+regulatory limits are a paragraph from the statutory limit and the limits table rather than
+a separate table.
 - the memo header (Date, To, From, Subject);
 - an executive summary table;
 - promoter background;

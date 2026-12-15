@@ -82,3 +82,147 @@ fields:
   - {field: issued_capital_shares, unit: count, page: 111, value: "57282100"}
   - {field: face_value, unit: INR, page: 89, value: "2"}
   - {field: cap_price_times_face_value, unit: x, page: 143, value: "[●]"}
+
+  # Equity breakdown, Summary Statement of Assets and Liabilities (printed page 87)
+  - {field: other_equity, unit: INR million, page: 92,
+     values: {Jun-2026: "5270.81", FY26: "5417.03", FY25: "4894.05", FY24: "1689.87"}}
+  - {field: instruments_entirely_equity, unit: INR million, page: 92,
+     values: {Jun-2026: "0", FY26: "0", FY25: "0", FY24: "608.44"}}
+
+  # More KPIs, Basis for Offer Price (printed page 144)
+  - {field: ebitda_margin_reported, unit: percent, page: 149,
+     values: {Jun-2026: "-36.21", FY26: "28.85", FY25: "29.65", FY24: "26.23"}}
+  - {field: roce_reported, unit: percent, page: 149,
+     values: {Jun-2026: "-4.31", FY26: "14.54", FY25: "27.41", FY24: "67.76"}}
+
+  # Basis for Offer Price: EPS, RoNW and NAV tables (printed pages 139 and 140)
+  - {field: weighted_average_eps_basic, unit: INR, page: 144, value: "19.49"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 144, value: "10.95"}
+  - {field: ronw_reported, unit: percent, page: 145,
+     values: {Jun-2026: "-3.25", FY26: "9.75", FY25: "20.20", FY24: "52.72"}}
+  - {field: weighted_average_ronw, unit: percent, page: 145, value: "20.40"}
+  - {field: nav_per_share, unit: INR, page: 145, values: {Jun-2026: "94.01", FY26: "96.57"}}
+  - {field: peer_pe_highest, unit: x, page: 144, value: "117.74"}
+  - {field: peer_pe_lowest, unit: x, page: 145, value: "45.70"}
+  - {field: peer_average_pe, unit: x, page: 145, value: "81.62"}
+
+  # Comparison of accounting ratios with listed industry peers (printed page 141). Revenue in
+  # INR million for FY26; closing price on BSE as on October 7, 2026; "NA" is printed as [●].
+  - {field: peer_01_name, unit: text, page: 146, value: "Paras Defence and Space Technologies Limited"}
+  - {field: peer_01_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_01_revenue, unit: INR million, page: 146, value: "4765.70"}
+  - {field: peer_01_face_value, unit: INR, page: 146, value: "5.00"}
+  - {field: peer_01_price, unit: INR, page: 146, value: "1286.95"}
+  - {field: peer_01_pe, unit: x, page: 146, value: "117.74"}
+  - {field: peer_01_eps_basic, unit: INR, page: 146, value: "10.93"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 146, value: "10.93"}
+  - {field: peer_01_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_01_nav, unit: INR, page: 146, value: "90.02"}
+  - {field: peer_02_name, unit: text, page: 146, value: "Data Patterns (India) Limited"}
+  - {field: peer_02_basis, unit: text, page: 146, value: "Standalone"}
+  - {field: peer_02_revenue, unit: INR million, page: 146, value: "9247.70"}
+  - {field: peer_02_face_value, unit: INR, page: 146, value: "2.00"}
+  - {field: peer_02_price, unit: INR, page: 146, value: "4231.00"}
+  - {field: peer_02_pe, unit: x, page: 146, value: "87.29"}
+  - {field: peer_02_eps_basic, unit: INR, page: 146, value: "48.47"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 146, value: "48.47"}
+  - {field: peer_02_ronw, unit: percent, page: 146, value: "17.00"}
+  - {field: peer_02_nav, unit: INR, page: 146, value: "310.08"}
+  - {field: peer_03_name, unit: text, page: 146, value: "Astra Microwave Products Limited"}
+  - {field: peer_03_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_03_revenue, unit: INR million, page: 146, value: "11628.02"}
+  - {field: peer_03_face_value, unit: INR, page: 146, value: "2.00"}
+  - {field: peer_03_price, unit: INR, page: 146, value: "1701.15"}
+  - {field: peer_03_pe, unit: x, page: 146, value: "83.92"}
+  - {field: peer_03_eps_basic, unit: INR, page: 146, value: "20.32"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 146, value: "20.27"}
+  - {field: peer_03_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_03_nav, unit: INR, page: 146, value: "138.46"}
+  - {field: peer_04_name, unit: text, page: 146, value: "Zen Technologies Limited"}
+  - {field: peer_04_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_04_revenue, unit: INR million, page: 146, value: "6876.90"}
+  - {field: peer_04_face_value, unit: INR, page: 146, value: "1.00"}
+  - {field: peer_04_price, unit: INR, page: 146, value: "1580.35"}
+  - {field: peer_04_pe, unit: x, page: 146, value: "73.44"}
+  - {field: peer_04_eps_basic, unit: INR, page: 146, value: "21.52"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 146, value: "21.52"}
+  - {field: peer_04_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_04_nav, unit: INR, page: 146, value: "209.22"}
+  - {field: peer_05_name, unit: text, page: 146, value: "Bharat Electronics Limited"}
+  - {field: peer_05_basis, unit: text, page: 146, value: "Consolidated"}
+  - {field: peer_05_revenue, unit: INR million, page: 146, value: "276101.10"}
+  - {field: peer_05_face_value, unit: INR, page: 146, value: "1.00"}
+  - {field: peer_05_price, unit: INR, page: 146, value: "378.85"}
+  - {field: peer_05_pe, unit: x, page: 146, value: "45.70"}
+  - {field: peer_05_eps_basic, unit: INR, page: 146, value: "8.29"}
+  - {field: peer_05_eps_diluted, unit: INR, page: 146, value: "8.29"}
+  - {field: peer_05_ronw, unit: percent, page: 146, value: "[●]"}
+  - {field: peer_05_nav, unit: INR, page: 146, value: "32.82"}
+
+  # Issuer, offer parties and listing (cover pages 1-3; General Information; Terms of the Offer)
+  - {field: incorporation_date, unit: date, page: 3, value: "2003-12-18"}
+  - {field: original_name, unit: text, page: 3, value: "Sarnoff Innovative Technologies Private Limited"}
+  - {field: registered_office, unit: text, page: 3, value: "No.3 Chikkayellappa Tower-II, 1st C Main, Sarjapur Main Road, Jakkasandra Extension, Chikkayellappa Industrial Layout, Bengaluru 560 034, Karnataka, India"}
+  - {field: corporate_office, unit: text, page: 3, value: "No. 235, 18th Main, 6th Block, Koramangala, Bengaluru Urban, Bengaluru 560 095, Karnataka, India"}
+  - {field: promoters, unit: text, page: 1, value: "ANKIT KUMAR, ARVIND KONDANGI LAKSHMIKUMAR AND CECILIA D'SOUZA"}
+  - {field: cin, unit: text, page: 1, value: "U26700KA2003PLC033043"}
+  - {field: company_secretary, unit: text, page: 3, value: "Ankita Agarwalla"}
+  - {field: registrar, unit: text, page: 105, value: "KFin Technologies Limited"}
+  - {field: underwriters, unit: text, page: 15, value: "[●]"}
+  - {field: listing_exchanges, unit: text, page: 2, value: "BSE Limited (\"BSE\") and National Stock Exchange of India Limited"}
+  - {field: designated_stock_exchange, unit: text, page: 2, value: "NSE"}
+  - {field: tentative_listing_date, unit: date, page: 478, value: "2026-10-23"}
+  - {field: brlm_1, unit: text, page: 102, value: "JM Financial Limited"}
+  - {field: brlm_2, unit: text, page: 102, value: "IIFL Capital Services Limited"}
+  # Share capital and shareholding pattern (Capital Structure)
+  - {field: paid_up_capital_pre_offer, unit: INR, page: 111, value: "114564200.00"}
+  - {field: paid_up_capital_post_offer, unit: INR, page: 111, value: "114564200.00"}
+  - {field: promoter_group_shares_pre, unit: count, page: 129, value: "10642300"}
+  - {field: promoter_group_pct_pre, unit: percent, page: 129, value: "18.57"}
+  - {field: public_shares_pre, unit: count, page: 129, value: "44735100"}
+  - {field: public_pct_pre, unit: percent, page: 129, value: "78.10"}
+  - {field: employee_trust_shares_pre, unit: count, page: 129, value: "1904700"}
+  - {field: promoters_shares_pre, unit: count, page: 120, value: "9982600"}
+  - {field: promoters_pct_pre, unit: percent, page: 120, value: "17.43"}
+  # Strengths and strategies, as the bold sub-headings of Our Business name them
+  - {field: strength_01, unit: text, page: 258, value: "Leading defence technology solutions provider with pioneering proprietary technologies"}
+  - {field: strength_02, unit: text, page: 258, value: "Driving innovation in defence electronics through in-house R&D with an asset light business model"}
+  - {field: strength_03, unit: text, page: 259, value: "Among the few defence electronics OEMs with a wide acceptability across the globe"}
+  - {field: strength_04, unit: text, page: 260, value: "Diversified defence product portfolio with deployability across all domains"}
+  - {field: strength_05, unit: text, page: 262, value: "Sound financials with healthy performance"}
+  - {field: strength_06, unit: text, page: 263, value: "Experienced and dedicated promoters and key managerial personnel with extensive domain knowledge."}
+  - {field: strategy_01, unit: text, page: 263, value: "Continued investment in R&D to achieve defence modernization through development of new products"}
+  - {field: strategy_02, unit: text, page: 264, value: "Continued diversification of product portfolio"}
+  - {field: strategy_03, unit: text, page: 264, value: "Pursue strategic partnerships with OEMs"}
+  - {field: strategy_04, unit: text, page: 265, value: "Increasing our customer base through expansion into new geographies"}
+  # Board of directors (Our Management, pages 305-309) and promoters (page 323-324)
+  - {field: director_01_name, unit: text, page: 307, value: "Sonal Shrivastava"}
+  - {field: director_01_designation, unit: text, page: 307, value: "Chairperson and Independent Director"}
+  - {field: director_01_din, unit: text, page: 305, value: "06497446"}
+  - {field: director_02_name, unit: text, page: 308, value: "Arvind Kondangi Lakshmikumar"}
+  - {field: director_02_designation, unit: text, page: 308, value: "Managing Director and Chief Executive Officer"}
+  - {field: director_02_din, unit: text, page: 305, value: "02261469"}
+  - {field: director_03_name, unit: text, page: 308, value: "Ankit Kumar"}
+  - {field: director_03_designation, unit: text, page: 308, value: "Executive Director and Chief Business and Revenue Officer"}
+  - {field: director_03_din, unit: text, page: 306, value: "02953852"}
+  - {field: director_04_name, unit: text, page: 308, value: "Cecilia D'Souza"}
+  - {field: director_04_designation, unit: text, page: 308, value: "Executive Director and Chief Commercial Officer"}
+  - {field: director_04_din, unit: text, page: 306, value: "06380429"}
+  - {field: director_05_name, unit: text, page: 308, value: "Amit Dilip Shah"}
+  - {field: director_05_designation, unit: text, page: 308, value: "Nominee Director"}
+  - {field: director_05_din, unit: text, page: 306, value: "00994870"}
+  - {field: director_06_name, unit: text, page: 308, value: "Sai Ram Edara"}
+  - {field: director_06_designation, unit: text, page: 308, value: "Nominee Director"}
+  - {field: director_06_din, unit: text, page: 306, value: "00538026"}
+  - {field: director_07_name, unit: text, page: 308, value: "Mathew Cyriac"}
+  - {field: director_07_designation, unit: text, page: 308, value: "Nominee Director"}
+  - {field: director_07_din, unit: text, page: 307, value: "01903606"}
+  - {field: director_08_name, unit: text, page: 308, value: "Rishikesha Thiruvenkata Krishnan"}
+  - {field: director_08_designation, unit: text, page: 308, value: "Independent Director"}
+  - {field: director_08_din, unit: text, page: 307, value: "00064067"}
+  - {field: director_09_name, unit: text, page: 309, value: "Lakshminarayana R Kollengode"}
+  - {field: director_09_designation, unit: text, page: 309, value: "Independent Director"}
+  - {field: director_09_din, unit: text, page: 307, value: "06365409"}
+  - {field: promoter_01_name, unit: text, page: 323, value: "Ankit Kumar"}
+  - {field: promoter_02_name, unit: text, page: 323, value: "Arvind Kondangi Lakshmikumar"}
+  - {field: promoter_03_name, unit: text, page: 324, value: "Cecilia D'Souza"}

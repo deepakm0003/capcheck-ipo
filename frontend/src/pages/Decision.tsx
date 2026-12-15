@@ -7,6 +7,7 @@ import type {
   AnalystInputs, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, InputsOut, LimitResult, LimitsBook,
   PolicyResult, PriceBand, RuleStatus,
 } from "../types";
+import type { ValMetric, Valuation } from "../types";
 import "./decision.css";
 
 const RULE_NAMES: Record<string, string> = {
@@ -22,13 +23,20 @@ const STATUS: Record<RuleStatus, [string, string]> = {
   manual_review: ["chip", "? Input needed"],
 };
 
-const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: string }[] = [
+const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: string; options?: string[] }[] = [
   { key: "rating", label: "Credit rating", hint: "e.g. CRISIL A", type: "text" },
   { key: "rating_outlook", label: "Rating outlook", hint: "Stable / Positive / Negative", type: "text" },
   { key: "free_float_pct", label: "Free float after the offer (%)", hint: "from the shareholding pattern" },
   { key: "bank_existing_shares", label: "Shares AU already holds", hint: "from the exposure book" },
   { key: "group_existing_exposure_crore", label: "Existing group / industry exposure (₹ cr)", hint: "from the exposure book" },
   { key: "acquisition_price", label: "Acquisition price (₹)", hint: "for the stop-loss trigger" },
+  // lines of the IC note the documents do not state
+  { key: "sector_industry", label: "Sector / industry (for the note)", hint: "e.g. Defence electronics", type: "text" },
+  { key: "expected_listing_premium", label: "Expected listing premium per share (₹)", hint: "your figure; never computed" },
+  { key: "tentative_listing_date", label: "Tentative listing date (analyst)", hint: "YYYY-MM-DD", type: "text" },
+  { key: "rbi_defaulter_check", label: "RBI defaulter list check", hint: "a person checks and records it",
+    type: "select", options: ["not on the list", "on the list"] },
+  { key: "rbi_defaulter_checked_on", label: "RBI defaulter list checked on", hint: "YYYY-MM-DD", type: "text" },
 ];
 
 function crore(v: string | null | undefined): string {
@@ -276,6 +284,125 @@ function KeyFacts({ r }: { r: PolicyResult }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** A valuation figure as the card shows it: the engine's exact decimal, or why there is none. */
+function valText(m: ValMetric | null | undefined, suffix = ""): string {
+  if (!m) return "—";
+  if (m.result === null) return m.exception?.startsWith("P/E not meaningful") ? "n/m (loss)" : "—";
+  const digits = m.unit === "INR crore" ? 1 : 2;
+  const n = Number(m.result);
+  const text = Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${n < 0 ? "−" : ""}${text}${suffix}`;
+}
+
+/** Peer P/E strip: one bar per peer with the median marked, and the issuer's own P/E at the cap for scale. */
+function PeerStrip({ v }: { v: Valuation }) {
+  const peers = v.peers.filter((p) => p.pe?.usable);
+  const median = v.metrics.find((m) => m.metric === "peer_median_pe");
+  const own = v.points.find((p) => p.point === "cap")?.metrics.find((m) => m.metric === "pe");
+  const values = [...peers.map((p) => Number(p.pe!.value)), own?.result ? Number(own.result) : 0];
+  const top = Math.max(1, ...values) * 1.08;
+  const x = (n: number) => `${Math.min(100, (100 * n) / top)}%`;
+  if (peers.length === 0) return <p className="small muted">No peer P/E is verified yet.</p>;
+  return (
+    <div className="vl-strip">
+      {peers.map((p) => (
+        <div key={p.index} className="vl-peer" title={`${p.name?.value ?? `Peer ${p.index}`}: P/E ${p.pe!.value}x, as the RHP prints it`}>
+          <span className="vl-peer-name">{p.name?.value ?? `Peer ${p.index}`}<i>{p.basis?.value ?? ""}</i></span>
+          <span className="vl-peer-bar"><i style={{ width: x(Number(p.pe!.value)) }} /></span>
+          <span className="vl-peer-v num">{Number(p.pe!.value).toLocaleString("en-IN", { minimumFractionDigits: 2 })}x</span>
+        </div>
+      ))}
+      {own?.result && (
+        <div className="vl-peer vl-own" title={`The issuer at the cap price: P/E ${valText(own)}x on ${own.period} diluted EPS`}>
+          <span className="vl-peer-name">This IPO at the cap<i>{own.period} EPS</i></span>
+          <span className="vl-peer-bar"><i style={{ width: x(Number(own.result)) }} /></span>
+          <span className="vl-peer-v num">{valText(own)}x</span>
+        </div>
+      )}
+      {median?.result && (
+        <span className="vl-median" style={{ left: `calc(178px + (100% - 250px) * ${Math.min(1, Number(median.result) / top)})` }}>
+          <i>median {valText(median)}x</i>
+        </span>
+      )}
+    </div>
+  );
+}
+
+const VL_ROWS: [string, string][] = [
+  ["pe", "P/E on {fy} diluted EPS"], ["pe_annualised", "P/E on annualised {stub} EPS"], ["pb", "Price to book"],
+  ["ev", "Enterprise value (₹ cr)"], ["ev_ebitda", "EV / EBITDA {fy}"], ["pe_vs_peer_median", "P/E vs the peer median"],
+];
+
+/** Compact valuation card: multiples at both ends of the band against the RHP's peer table. */
+function ValuationCard({ ipoId }: { ipoId: string }) {
+  const q = useQuery({ queryKey: ["valuation", ipoId], queryFn: () => api.get<Valuation>(`/api/ipos/${ipoId}/valuation`) });
+  const v = q.data;
+  if (!v || !v.available) return null;
+  const at = (point: string, name: string) => v.points.find((p) => p.point === point)?.metrics.find((m) => m.metric === name);
+  const label = (t: string) => t.replace("{fy}", v.latest_fy ?? "latest year").replace("{stub}", v.stub ?? "stub");
+  const suffix = (name: string) => (name === "ev" ? "" : name === "pe_vs_peer_median" ? "%" : "x");
+  const ok = v.checks.filter((c) => c.ok === true).length;
+  const off = v.checks.filter((c) => c.ok === false);
+  const ann = v.metrics.find((m) => m.metric === "eps_annualised");
+  const cagr = ["revenue_cagr", "ebitda_cagr", "pat_cagr"].map((k) => v.metrics.find((m) => m.metric === k));
+  const premium = at("cap", "pe_vs_peer_median");
+  return (
+    <section className="card vl-card">
+      <div className="al-head">
+        <div>
+          <div className="dk-label">Valuation against peers</div>
+          <h3>Multiples at the floor and the cap, against the RHP's own peer table</h3>
+        </div>
+        <div className="rowflex small" style={{ flexWrap: "wrap", gap: 6 }}>
+          {v.checks.length > 0 && (off.length === 0
+            ? <span className="chip ok">✓ {ok} printed figure{ok === 1 ? "" : "s"} match the recalculation</span>
+            : <span className="chip bad" title={off.map((c) => c.name).join(", ")}>✕ {off.length} printed figure{off.length === 1 ? "" : "s"} differ</span>)}
+          {premium?.result !== null && premium?.result !== undefined && (
+            <span className={`chip ${Number(premium.result) > 0 ? "warn" : ""}`}>
+              {Number(premium.result) > 0 ? "premium" : "discount"} to the peer median at the cap: {valText(premium, "%")}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="vl-split">
+        <table className="vl-table">
+          <thead><tr><th /><th className="num">Floor</th><th className="num">Cap</th></tr></thead>
+          <tbody>
+            {VL_ROWS.map(([name, text]) => (
+              <tr key={name}>
+                <td>{label(text)}</td>
+                <td className="num">{valText(at("floor", name), suffix(name))}</td>
+                <td className="num">{valText(at("cap", name), suffix(name))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="vl-peers">
+          <div className="dk-label">Peer P/E, as the RHP prints it</div>
+          <PeerStrip v={v} />
+        </div>
+      </div>
+      <div className="vl-foot small">
+        {ann && (
+          <span className={ann.result !== null && Number(ann.result) <= 0 ? "cap-over" : ""}>
+            Annualised {v.stub} EPS: <strong className="num">{ann.result === null ? "—" : `₹${valText(ann)}`}</strong>
+            <span className="muted"> = stub EPS × 12 ÷ {v.stub_months} months{ann.result !== null && Number(ann.result) <= 0 ? "; a loss, so no stub P/E" : ""}</span>
+          </span>
+        )}
+        {v.cagr_span && cagr.some((m) => m?.result !== null) && (
+          <span>CAGR {v.cagr_span}:{" "}
+            {(["revenue", "EBITDA", "PAT"] as const).map((k, i) => (
+              <span key={k} className="num"> {k} <strong>{valText(cagr[i], "%")}</strong></span>
+            ))}
+          </span>
+        )}
+        {v.gaps.filter((g) => g.startsWith("CAGR")).map((g) => <span key={g} className="muted">{g}.</span>)}
+        <span className="muted">EV = market cap + borrowings − cash. Every figure is a formula over verified values; the IC note and the Excel working cite each page.</span>
+      </div>
+    </section>
   );
 }
 
@@ -674,6 +801,7 @@ export function Decision({ ipoId }: { ipoId: string }) {
       </div>
       <KeyFacts r={r} />
       <PriceBandCard ipoId={ipoId} version={saved.data?.version} />
+      <ValuationCard ipoId={ipoId} />
       <Allotment r={r} values={values} set={set} editable={editable} />
       <Limits r={r} book={values.limits_book} setBook={setBook} editable={editable} />
       <AnchorBook ipoId={ipoId} />
@@ -702,8 +830,16 @@ export function Decision({ ipoId }: { ipoId: string }) {
             (market cap, profits, shares, price) comes from verified values and cannot be typed here.</p>
           {FIELDS.map((f) => (
             <label key={f.key}>{f.label}
-              <input value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
-                placeholder={f.hint} disabled={!editable} inputMode={f.type === "text" ? "text" : "decimal"} />
+              {f.type === "select" ? (
+                <select value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
+                  disabled={!editable} title={f.hint}>
+                  <option value="">{f.hint}</option>
+                  {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              ) : (
+                <input value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
+                  placeholder={f.hint} disabled={!editable} inputMode={f.type === "text" ? "text" : "decimal"} />
+              )}
             </label>
           ))}
           <p className="small muted">

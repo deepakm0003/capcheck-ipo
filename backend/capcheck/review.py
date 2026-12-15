@@ -31,7 +31,8 @@ class ReviewError(ValueError):
 
 
 def reviewed_by_person(f: ExtractedField) -> bool:
-    return f.created_by != SYSTEM
+    """Machine readings ("system") and model drafts ("ai:<model>") are not a person's review."""
+    return f.created_by != SYSTEM and not f.created_by.startswith("ai:")
 
 
 def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:

@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from capcheck.domain.records import Confidence, Criticality, ValidationStatus
+from capcheck.domain.records import Confidence, Criticality, ExtractedField, ValidationStatus
 from capcheck.review import ReviewError, approval_state, decide, make_submission, open_items, review_field
 from capcheck.store.repo import AnalystInputsRecord
 from tests.helpers import new_ipo, sign_in
@@ -166,3 +166,14 @@ def test_machine_reread_does_not_override_a_person(env):
     assert respect_reviews(repo, UUID(ipo_id), [same]) == []
     [flagged] = respect_reviews(repo, UUID(ipo_id), [other])
     assert flagged.confidence is Confidence.AMBER and "confirmed by maker.1" in flagged.checks_failed[-1]
+
+
+def test_ai_text_waits_in_the_review_queue_until_a_person_accepts_it():
+    from capcheck.review import reviewed_by_person
+
+    draft = ExtractedField(ipo_id=uuid4(), field="ai_text_overview", value="The company designs imaging systems.",
+                           unit="text", confidence=Confidence.AMBER, status=ValidationStatus.NEEDS_REVIEW,
+                           criticality=Criticality.NON_CRITICAL, created_by="ai:gpt-test")
+    assert not reviewed_by_person(draft) and open_items([draft]) == [draft]
+    accepted = review_field(draft, user="maker.1", action="accept", expected_version=1, value=None, reason=None)
+    assert reviewed_by_person(accepted) and open_items([accepted]) == []
