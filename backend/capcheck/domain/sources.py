@@ -28,6 +28,7 @@ RANKS: dict[str, tuple[int, str]] = {
     "peer_data": (4, "market data site"),
 }
 LOWEST = (5, "other source")
+OCR_RANK = 4  # a reading of a scan by OCR ranks with market data sites, below any text layer
 MONEY = {Unit.RUPEE, Unit.THOUSAND, Unit.LAKH, Unit.MILLION, Unit.CRORE, Unit.BILLION}
 
 

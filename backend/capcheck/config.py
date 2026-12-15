@@ -50,6 +50,14 @@ class Settings(BaseSettings):
     ai_label_check: bool = True  # second reader: AI checks that each matched row label means the field
     ai_background: bool = True  # AI writes the note's background prose over cited RHP passages, guarded
 
+    # Scanned pages are read by Tesseract on this machine; nothing is sent anywhere. Off: a scan
+    # stays unread and is listed as needing OCR.
+    ocr: bool = True
+    tesseract_cmd: str = "tesseract"  # the executable, or its full path on Windows
+    ocr_languages: str = "eng"  # Tesseract language data to load, e.g. "eng+hin"
+    ocr_timeout_s: float = 300.0  # per page
+    tessdata_dir: str | None = None  # where the .traineddata files are, when Tesseract cannot find them
+
     # Signs session cookies. Outside dev and test it must be set to a long random value.
     session_secret: SecretStr = SecretStr("dev-only-session-secret")  # see DEFAULT_SESSION_SECRET
     session_ttl_minutes: int = 480

@@ -17,7 +17,7 @@ from uuid import UUID
 from capcheck.config import AIMode, get_settings
 from capcheck.domain.numbers import Unit
 from capcheck.domain.records import Confidence, ExtractedField, SourceReading, ValidationStatus
-from capcheck.domain.sources import ordered, suggestion_text
+from capcheck.domain.sources import OCR_RANK, ordered, suggestion_text
 from capcheck.domain.sources import rank as source_rank
 from capcheck.extract.anchor import (
     AnchorTable,
@@ -31,10 +31,11 @@ from capcheck.extract.basis_tables import finish_basis, read_basis_tables
 from capcheck.extract.candidates import FieldSpec, extract_candidates, text_key
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
 from capcheck.extract.passages import read_passages
-from capcheck.extract.verify import FieldResult, comparable, to_records, verify
+from capcheck.extract.verify import OCR_ONLY, FieldResult, comparable, mark_ocr, to_records, verify
 from capcheck.llm.background import to_fields, topics_with_material, write_background
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
+from capcheck.pdf.ocr import OCREngine, TesseractEngine, tesseract_version
 from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
 from capcheck.pdf.sections import SectionMap, locate_sections
 from capcheck.review import reviewed_by_person
@@ -54,6 +55,8 @@ class Analysis:
     hidden_text_pages: list[int]
     specs: list[FieldSpec] = field(default_factory=list)  # the specs used, with any table-derived fields
     anchor_tables: list[AnchorTable] = field(default_factory=list)
+    pages_read_by_ocr: list[int] = field(default_factory=list)
+    ocr_engine: str | None = None
 
     def summary(self) -> dict:
         tiers = Counter(r.confidence.value for r in self.results)
@@ -69,13 +72,34 @@ class Analysis:
             "AMBER": tiers.get("AMBER", 0),
             "RED": tiers.get("RED", 0),
             "pages_needing_ocr": self.pages_needing_ocr,
+            "pages_read_by_ocr": self.pages_read_by_ocr,
+            "ocr_engine": self.ocr_engine,
             "pages_with_hidden_text_removed": self.hidden_text_pages,
         }
 
 
-def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None) -> Analysis:
+class _FromSettings:
+    """Sentinel: analyse_pdf picks the OCR engine from the settings unless one is passed."""
+
+
+FROM_SETTINGS = _FromSettings()
+
+
+def default_ocr() -> OCREngine | None:
+    """Tesseract on this machine when OCR is on and the executable runs; otherwise None, and a
+    scan stays unread (its pages are listed as needing OCR)."""
+    s = get_settings()
+    if not s.ocr or tesseract_version(s.tesseract_cmd) is None:
+        return None
+    return TesseractEngine(cmd=s.tesseract_cmd, lang=s.ocr_languages, timeout_s=s.ocr_timeout_s,
+                           tessdata_dir=s.tessdata_dir)
+
+
+def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None,
+                ocr: OCREngine | None | _FromSettings = FROM_SETTINGS) -> Analysis:
     started = time.perf_counter()
-    with PyMuPDFBackend(data) as backend:
+    engine = default_ocr() if isinstance(ocr, _FromSettings) else ocr
+    with PyMuPDFBackend(data, ocr=engine) as backend:
         pages = [backend.read_page(i) for i in range(backend.page_count())]
     version, specs = specs_for(doc_type, rules)
     if doc_type in {"rhp", "drhp"}:
@@ -110,12 +134,15 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
         prose = read_passages(pages, sections)
         results += prose.results
         specs = [*specs, *prose.specs]
+    mark_ocr(results, pages)  # after every check: a value read by OCR is held at AMBER
+    scanned = [p.number for p in pages if p.ocr]
     return Analysis(
         page_count=len(pages), sections=sections, basis=basis, results=results, spec_version=version,
         seconds=time.perf_counter() - started,
         pages_needing_ocr=[p.number for p in pages if p.needs_ocr],
         hidden_text_pages=[p.number for p in pages if p.hidden],
         specs=list(specs), anchor_tables=tables,
+        pages_read_by_ocr=scanned, ocr_engine=next((p.ocr_engine for p in pages if p.ocr), None),
     )
 
 
@@ -161,6 +188,8 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
     def reading(f: ExtractedField) -> SourceReading:
         d = doc(f.source.document_id)
         r, authority = source_rank(d.doc_type if d else "")
+        if read_by_ocr(f):  # a scan's reading ranks below any text layer, whatever the document
+            r, authority = max(r, OCR_RANK), f"{authority}, read by OCR"
         return SourceReading(value=f.value, unit=f.unit, source=f.source, doc_type=d.doc_type if d else "unknown",
                              rank=r, authority=authority)
 
@@ -185,14 +214,30 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
             continue
         where = f"{prev.source.file_name} p{prev.source.page}"
         if _same_value(r, prev):
-            single = "agreement: single location only"
-            changes: dict = {"checks_passed": (*r.checks_passed, f"agreement: matches {where}")}
-            if r.confidence is Confidence.AMBER and r.checks_failed == (single,):
-                changes.update(checks_failed=(), confidence=Confidence.GREEN, status=ValidationStatus.VERIFIED)
-            out.append(r.model_copy(update=changes))
+            out.append(_confirmed(r, prev, where))
         else:
             out.append(_conflict(r, ordered([reading(prev), reading(r)])))
     return out
+
+
+def read_by_ocr(f: ExtractedField) -> bool:
+    return "ocr" in f.extractors
+
+
+def _confirmed(r: ExtractedField, prev: ExtractedField, where: str) -> ExtractedField:
+    """The other document prints the same value. A single printing becomes GREEN. An OCR reading
+    becomes GREEN only when the agreeing document has a text layer: two scans that agree are
+    noted, and still wait for a person."""
+    single = "agreement: single location only"
+    if read_by_ocr(r) and read_by_ocr(prev):
+        return r.model_copy(update={"checks_passed": (*r.checks_passed, f"agreement: matches {where} (also OCR)")})
+    lifted = {single, OCR_ONLY} if read_by_ocr(r) else {single}
+    note = f"agreement: matches {where}" + (" (text layer)" if read_by_ocr(r) else "")
+    failed = tuple(c for c in r.checks_failed if c not in lifted)
+    changes: dict = {"checks_passed": (*r.checks_passed, note), "checks_failed": failed}
+    if r.confidence is Confidence.AMBER and not failed and r.checks_failed:
+        changes.update(confidence=Confidence.GREEN, status=ValidationStatus.VERIFIED)
+    return r.model_copy(update=changes)
 
 
 def _conflict(r: ExtractedField, readings: tuple[SourceReading, ...]) -> ExtractedField:

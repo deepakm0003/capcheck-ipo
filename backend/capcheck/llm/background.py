@@ -73,7 +73,8 @@ def is_material(topic: str, field_id: str) -> bool:
 def material_for(fields: Sequence[ExtractedField], topic: str) -> list[ExtractedField]:
     """The verified text passages the model may summarise for a topic, in field order."""
     out = [f for f in fields if f.period is None and isinstance(f.value, str) and f.unit == "text"
-           and is_material(topic, f.field) and usable(f) and f.source is not None]
+           and is_material(topic, f.field) and usable(f) and f.source is not None
+           and "ocr" not in f.extractors]  # text read from a scan is never sent to a model
     return sorted(out, key=lambda f: f.field)
 
 
