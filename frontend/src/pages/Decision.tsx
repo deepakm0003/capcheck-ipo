@@ -615,6 +615,11 @@ function RuleCard({ t }: { t: ComplianceTest }) {
         <p className="small muted">{t.description}</p>
         <div className="rule-grid small">
           <span className="k">Policy</span><span>{t.threshold}</span>
+          <span className="k">Clause</span>
+          <span className={t.clause_section || t.clause_page ? "" : "muted"}
+            title="Where the bank's policy extract says so: section and page, linked on a machine that holds the extract">
+            {t.clause}
+          </span>
           <span className="k">This IPO</span><span className="tnum"><strong>{t.actual ?? "not available"}</strong></span>
           {head !== null && <><span className="k">Headroom</span>
             {head < 0

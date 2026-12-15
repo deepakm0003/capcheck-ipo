@@ -131,7 +131,9 @@ class ComplianceTest(_Record):
 
     rule_id: str
     description: str
-    clause: str
+    clause: str  # wording: "clause 4.2, page 7 of the policy extract", or that it is not yet linked
+    clause_section: str | None = None  # the section number in the bank's policy extract, never its text
+    clause_page: int | None = None  # the page of the scanned extract
     threshold: str
     actual: str | None
     status: ComplianceStatus

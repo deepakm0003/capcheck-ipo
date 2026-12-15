@@ -1,8 +1,12 @@
 # CapCheck policy rules, version 1 (DRAFT).
 #
-# Thresholds come from the UC2 brief. Clause references are filled in after the scanned
-# Investment Policy extract is OCR'd, and every rule must be confirmed by a checker before
-# the engine will give an automated conclusion. Until then results are marked for review.
+# Thresholds come from the UC2 brief. Each rule's `clause` names where the bank's scanned
+# Investment Policy extract says so: the section number and the page only, never its wording.
+# They are filled in on a machine that holds the extract, with
+#     python -m capcheck.policy.clauses find <policy_extract.pdf> --write
+# which reads the scan locally (Tesseract) and looks for each rule's `locate` words.
+# Every rule must then be confirmed by a checker before the engine gives an automated
+# conclusion. Until then results are marked for review.
 
 policy:
   version: policy_v1-draft
@@ -14,7 +18,11 @@ rules:
   - id: rating_floor
     kind: rating_floor
     description: "Credit rating at least BBB- with Stable outlook"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["rating", "outlook"]
     params:
       min_rating: "BBB-"
       required_outlook: "Stable"
@@ -22,7 +30,11 @@ rules:
   - id: min_market_cap
     kind: min_value
     description: "Post-issue market capitalisation at least INR 2,000 crore"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["market capitali"]
     params:
       fact: market_cap_crore
       min: "2000"
@@ -31,14 +43,22 @@ rules:
   - id: profitability_3y
     kind: profitability
     description: "Profitable (PAT > 0) in each of the preceding three financial years"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["profit", "three"]
     params:
       years: 3
 
   - id: min_free_float
     kind: min_value
     description: "Post-issue free float at least 10%"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["free float"]
     params:
       fact: free_float_pct
       min: "10"
@@ -47,21 +67,33 @@ rules:
   - id: bank_holding_lt_1pct
     kind: holding_limit
     description: "Bank holding below 1% of post-issue share capital"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["holding", "1%"]
     params:
       max_pct: "1"
 
   - id: group_industry_cap
     kind: exposure_cap
     description: "Industry / group allotment concentration at most INR 50 crore"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["group", "industry"]
     params:
       cap_crore: "50"
 
   - id: stop_loss_5pct
     kind: stop_loss
     description: "5% stop-loss from acquisition price (post-listing monitoring)"
-    clause: "TBC (to be linked from policy OCR)"
+    clause:
+      section: null
+      page: null
+      linked_by: null
+    locate: ["stop loss"]
     params:
       loss_pct: "5"
 

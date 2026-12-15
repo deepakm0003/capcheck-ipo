@@ -123,7 +123,8 @@ export interface Valuation {
 export type RuleStatus = "pass" | "fail" | "conditional" | "manual_review";
 
 export interface ComplianceTest {
-  rule_id: string; description: string; clause: string; threshold: string; actual: string | null;
+  rule_id: string; description: string; clause: string; clause_section: string | null; clause_page: number | null;
+  threshold: string; actual: string | null;
   status: RuleStatus; headroom_crore: string | null; binding: boolean; reason: string;
 }
 

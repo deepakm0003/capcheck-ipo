@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from capcheck.domain.dates import long_date
-from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ExtractedField
+from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ComplianceTest, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult
 from capcheck.engine.anchor import AnchorAnalysis
 from capcheck.engine.band import PriceBand
@@ -492,7 +492,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         ref = this_issue.get(rule_id)
         pol_rows.append(Row(
             label=name, labels=b.labels([ref, headroom.get(rule_id)]) or ["CALC"],
-            cells=[Part(text=t.threshold), Part(ref=ref) if ref else Part(text=t.actual or "not available"),
+            cells=[Part(text=f"{t.threshold} ({_clause_short(t)})"),
+                   Part(ref=ref) if ref else Part(text=t.actual or "not available"),
                    Part(text=STATUS_WORDS.get(t.status.value, t.status.value)),
                    Part(ref=headroom[rule_id]) if headroom.get(rule_id) else None]))
     rbi = inp["rbi_defaulter_check"]
@@ -505,7 +506,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
     policy_blocks: list[Any] = [Table(
         columns=["Particulars", "Policy guideline", "This issue", "Result", "Headroom (₹ cr)"], rows=pol_rows,
         caption=f"Policy {policy_version}. Conclusion: {policy_result.conclusion}. The checks are designed to "
-                "align with the bank's investment policy; they are evidence for the committee, not advice.")]
+                "align with the bank's investment policy; they are evidence for the committee, not advice. "
+                + _clause_note(policy_result.tests))]
     if used_inputs:
         policy_blocks.append(Table(columns=["Analyst input (not in the documents)", "Value"],
                                    rows=[row(b.refs[r].label, r) for r in used_inputs],
@@ -640,6 +642,26 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         binding_rule=capacity.binding_rule, sections=sections, refs=refs, stats=stats, open_items=open_items,
         documents=[NoteDocument(id=d.id, file_name=d.file_name, doc_type=d.doc_type, sha256=d.sha256,
                                 page_count=d.page_count) for d in documents])
+
+
+def _clause_short(t: ComplianceTest) -> str:
+    """"clause 4.2, p. 7" of the policy extract; a rule not yet linked says so."""
+    if t.clause_section and t.clause_page:
+        return f"clause {t.clause_section}, p. {t.clause_page}"
+    if t.clause_section:
+        return f"clause {t.clause_section}"
+    if t.clause_page:
+        return f"p. {t.clause_page}"
+    return "clause not yet linked"
+
+
+def _clause_note(tests: Sequence[ComplianceTest]) -> str:
+    linked = sum(1 for t in tests if t.clause_section or t.clause_page)
+    if linked == len(tests):
+        return "Each guideline names its clause and page in the bank's policy extract."
+    if linked == 0:
+        return "Clause references to the bank's policy extract are not yet linked."
+    return f"{linked} of {len(tests)} guidelines name their clause in the bank's policy extract."
 
 
 GUIDELINE_ROWS: list[tuple[str, str]] = [  # the bank's row names for the policy rules

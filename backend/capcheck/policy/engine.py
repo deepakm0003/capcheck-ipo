@@ -60,6 +60,26 @@ class Policy:
     def confirmed(self) -> bool:
         return bool(self.confirmed_by)
 
+    @property
+    def unlinked_rules(self) -> list[str]:
+        """Rules whose clause in the policy extract has not been linked yet."""
+        return [r["id"] for r in self.rules if clause_ref(r)[2] is None and clause_ref(r)[1] is None]
+
+
+def clause_ref(rule: dict[str, Any]) -> tuple[str, str | None, int | None]:
+    """Where the policy extract says so, as (wording for the note, section, page). The clause
+    block holds a section number and a page, never the policy's text; a rule not yet linked
+    says so. The older string form of `clause` ("TBC ...") is read as not linked."""
+    c = rule.get("clause")
+    if not isinstance(c, dict):
+        return "not yet linked to the policy extract", None, None
+    section = str(c["section"]).strip() if c.get("section") not in (None, "") else None
+    page = int(c["page"]) if c.get("page") not in (None, "") else None
+    if section is None and page is None:
+        return "not yet linked to the policy extract", None, None
+    parts = [f"clause {section}" if section else None, f"page {page}" if page else None]
+    return ", ".join(p for p in parts if p) + " of the policy extract", section, page
+
 
 def load_policy(path: str | Path | None = None) -> Policy:
     if path is None:
@@ -95,10 +115,11 @@ class _Evaluator:
 
     def record(self, rule: dict, status: ComplianceStatus, actual: str | None, threshold: str,
                reason: str, headroom: Decimal | None = None) -> ComplianceTest:
+        clause, section, page = clause_ref(rule)
         return ComplianceTest(
             ipo_id=self.ipo_id, rule_id=rule["id"], description=rule["description"],
-            clause=rule["clause"], threshold=threshold, actual=actual, status=status,
-            headroom_crore=headroom, policy_version=self.policy.version, reason=reason,
+            clause=clause, clause_section=section, clause_page=page, threshold=threshold, actual=actual,
+            status=status, headroom_crore=headroom, policy_version=self.policy.version, reason=reason,
         )
 
     def missing(self, rule: dict, threshold: str, what: str) -> ComplianceTest:
