@@ -126,7 +126,7 @@ def test_extraction_job_hands_passages_to_the_llm_worker_and_stores_the_text(tmp
 
     def analyse(data, doc_type, rules=None):
         a = analysis(data, doc_type, rules)
-        a.extra_specs = [spec]
+        a.specs = [*a.specs, spec]
         return a
 
     handed = []

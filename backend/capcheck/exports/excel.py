@@ -21,7 +21,7 @@ from decimal import Decimal
 from typing import Any
 
 import xlsxwriter
-from xlsxwriter.utility import xl_rowcol_to_cell
+from xlsxwriter.utility import xl_col_to_name, xl_rowcol_to_cell
 
 from capcheck.domain.numbers import Unit, convert
 from capcheck.domain.records import (
@@ -33,8 +33,11 @@ from capcheck.domain.records import (
     ValidationStatus,
 )
 from capcheck.engine.allotment import DEFAULT_TIMES, AllotmentPlan, LimitResult, LimitsBook
+from capcheck.engine.anchor import AnchorAnalysis
+from capcheck.engine.band import PriceBand
 from capcheck.engine.valuation import Valuation
 from capcheck.engine.working import MONEY_UNITS, PRICE_POINTS, Working, usable
+from capcheck.note.names import METRICS
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult
 from capcheck.store.repo import DocumentRecord, IPORecord
 
@@ -76,6 +79,8 @@ METRICS_WORDS = {
     "pe_vs_peer_median": "P/E / peer median P/E - 1 (positive = premium)",
     "pe_vs_peer_average": "P/E / the RHP's stated peer average P/E - 1",
 }
+
+METRIC_LABELS = {k: v[0] for k, v in METRICS.items()}
 
 
 def ref(sheet: str, row: int, col: int) -> str:
@@ -186,8 +191,12 @@ class _Book:
                  working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
                  generated_by: str, generated_at: datetime, allotment: AllotmentPlan | None = None,
                  limits: Sequence[LimitResult] = (), limits_book: LimitsBook | None = None,
-                 oversubscription_times: Sequence[Decimal] | None = None, valuation: Valuation | None = None):
+                 oversubscription_times: Sequence[Decimal] | None = None, anchor: AnchorAnalysis | None = None,
+                 band: PriceBand | None = None, valuation: Valuation | None = None):
+        self.band = band
+        self.band_cells: dict[str, str | None] = {}
         self.ipo, self.documents, self.working, self.policy, self.result = ipo, documents, working, policy, result
+        self.anchor = anchor
         self.valuation = valuation
         # Valuation sheet formulas to reconcile: (label, metric, cell address, cached value)
         self.val_cells: list[tuple[str, CalculatedMetric, str, float | str | None]] = []
@@ -210,7 +219,8 @@ class _Book:
         self.checks_rows: list[int] = []
         # Sheet order as the reader sees it; Sources is written first because others link to it.
         self.ws = {name: self.wb.add_worksheet(name) for name in
-                   ["Cover", "Working", "Valuation", "Reconciliation", "Policy", "Allotment", "Exceptions",
+                   ["Cover", "Working", "Price band", "Valuation", "Reconciliation", "Policy", "Allotment",
+                    "Anchor book", "Exceptions",
                     "Conflicts", "Sources"]}
 
     # --- Sources --------------------------------------------------------------------
@@ -418,6 +428,8 @@ class _Book:
             ws.write(r, 7, how, f.note)
         self.offer_cells = {"price": p, "post": post, "fv": fv, "lot": cell["min_bid_lot"],
                             "full_book": refs_.get("full_book")}
+        self.band_cells = {"floor": cell["price_band_lower"], "cap": cell["price_band_upper"], "post": post,
+                           "ofs": ofs, "emp": emp, "disc": disc, "eps": eps, "fbs": refs_.get("fbs")}
 
         # Financials block
         r += 2
@@ -907,6 +919,108 @@ class _Book:
         ws.write(top + len(res.tests) + 2, 0, "Headroom is a formula on the bank's limits, not a bid suggestion.",
                  f.note)
 
+    # --- Price band -------------------------------------------------------------------
+
+    def write_price_band(self) -> None:
+        """Each price-dependent figure at the floor and the cap, as live formulas on the Working
+        sheet's verified inputs, checked against the engine; then the figures documents print."""
+        ws, f, band = self.ws["Price band"], self.f, self.band
+        ws.set_column(0, 0, 44)
+        ws.set_column(1, 6, 16)
+        ws.set_column(7, 7, 60)
+        ws.write(0, 0, "Price band: every price-based figure at both ends", f.title)
+        ws.write(1, 0, "The decision uses the upper band (cap). Sources often publish at the lower band (floor); "
+                       "both ends are calculated here from the same verified inputs.", f.subtitle)
+        c = {k: (f"'Working'!{v}" if v else None) for k, v in self.band_cells.items()}
+        if band is None:
+            ws.write(3, 0, "Price band not calculated.", f.note)
+            return
+        ws.write(3, 0, "Lower band, floor (INR per share)", f.label)
+        ws.write(4, 0, "Upper band, cap (INR per share): used", f.bold)
+        ends = {}
+        for r, key, value in ((3, "floor", band.floor_price), (4, "cap", band.cap_price)):
+            if c[key]:
+                ws.write_formula(r, 1, f"={c[key]}", f.num("rupee", "green"), num(value))
+                ends[key] = xl_rowcol_to_cell(r, 1)
+            else:
+                ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
+                ends[key] = None
+        ws.write(5, 0, "Band width (%)", f.label)
+        self._formula(ws, 5, 1, f"({ends['cap']}-{ends['floor']})/{ends['floor']}", [ends["cap"], ends["floor"]],
+                      "percent", float(band.width_pct / 100) if band.width_pct is not None else None,
+                      positive=[ends["floor"]] if ends["floor"] else [])
+
+        templates = {
+            "market_cap": ("{post}*{P}/10^7", ["post"], "crore", "post-offer shares x price / 1 crore"),
+            "offer_size": ("({ofs}*{P}-{emp}*{disc})/10^7", ["ofs", "emp", "disc"], "crore",
+                           "(offer shares x price - employee shares x discount) / 1 crore"),
+            "pe": ("{P}/{eps}", ["eps"], "multiple", "price / diluted EPS"),
+            "full_book": ("{fbs}*{P}/10^7", ["fbs"], "crore", "full book shares x price / 1 crore"),
+        }
+        top = 7
+        headers = ["Figure", "Lower band", "Upper band (used)", "Change", "Engine: lower", "Engine: upper", "Agrees",
+                   "How it is calculated"]
+        for j, h in enumerate(headers):
+            ws.write(top, j, h, f.header)
+        r = top
+        for row in band.rows:
+            r += 1
+            label = METRIC_LABELS.get(row.metric, row.metric.replace("_", " ").capitalize())
+            ws.write(r, 0, f"{label}{' ' + row.period if row.period else ''} ({row.unit})", f.label)
+            t = templates.get(row.metric)
+            kind = t[2] if t else "raw"
+            live = {}
+            for col, end, engine in ((1, "floor", row.floor), (2, "cap", row.cap)):
+                if t is None:
+                    ws.write(r, col, num(engine) if engine is not None else "", f.num(kind))
+                    live[end] = None
+                    continue
+                refs = {k: c.get(k) for k in t[1]}
+                expr = t[0].format(P=ends[end] or "", **{k: v or "" for k, v in refs.items()})
+                live[end] = self._formula(ws, r, col, expr, [ends[end], *refs.values()], kind,
+                                          num(engine) if engine is not None else None,
+                                          positive=[x for x in (refs.get("eps"),) if x])
+            if live.get("floor") and live.get("cap") and row.floor is not None and row.cap is not None:
+                lo, hi = live["floor"], live["cap"]
+                ws.write_formula(r, 3, f"=IF(AND(ISNUMBER({lo}),ISNUMBER({hi}),{lo}<>0),({hi}-{lo})/{lo},\"\")",
+                                 f.num("percent"), float(row.change_pct / 100) if row.change_pct is not None else "")
+            for col, engine in ((4, row.floor), (5, row.cap)):
+                if engine is not None:
+                    ws.write_number(r, col, float(engine), f.num(kind, "blue"))
+            if t is not None:
+                checks = []
+                pairs = ((live.get("floor"), xl_rowcol_to_cell(r, 4)), (live.get("cap"), xl_rowcol_to_cell(r, 5)))
+                for lv, ev in pairs:
+                    if lv:
+                        checks.append(f"IF(ISNUMBER({ev}),IF(ISNUMBER({lv}),ABS({lv}-{ev})<=1E-9*MAX(1,ABS({ev})),"
+                                      f"FALSE),NOT(ISNUMBER({lv})))")
+                if checks:
+                    ws.write_formula(r, 6, f'=IF(AND({",".join(checks)}),"yes","NO")', f.status("yes"), "yes")
+            ws.write(r, 7, t[3] if t else row.formula, f.note)
+
+        r += 2
+        ws.write(r, 0, "Figures the documents print at one end of the band", f.section)
+        r += 1
+        for j, h in enumerate(["Figure", "End", "Printed", "Unit", "Recomputed (same unit)", "Agrees", "", "Source"]):
+            ws.write(r, j, h, f.header)
+        any_printed = False
+        for row in band.rows:
+            for pr in row.printed:
+                any_printed = True
+                r += 1
+                label = METRIC_LABELS.get(row.metric, row.metric.replace("_", " ").capitalize())
+                ws.write(r, 0, label, f.label)
+                ws.write(r, 1, "lower band" if pr.end == "floor" else "upper band", f.text)
+                ws.write(r, 2, num(pr.stated) if pr.stated is not None else "", f.num("raw", "blue"))
+                ws.write(r, 3, pr.unit, f.text)
+                ws.write(r, 4, num(pr.computed) if pr.computed is not None else "", f.num("raw"))
+                status = "" if pr.ok is None else ("yes" if pr.ok else "NO")
+                ws.write(r, 5, status, f.status(status or "manual_review"))
+                ws.write(r, 7, f"{pr.file_name or 'document'}, page {pr.page or '?'}"
+                               f"{'' if pr.ok is not False else '; ' + pr.note}", f.note)
+        if not any_printed:
+            ws.write(r + 1, 0, "No document prints these figures at a named end of the band.", f.note)
+
     # --- Allotment and limits ----------------------------------------------------------
 
     def write_allotment(self) -> None:
@@ -1124,6 +1238,169 @@ class _Book:
 
     # --- Exceptions and conflicts ---------------------------------------------------
 
+    # --- Anchor book ----------------------------------------------------------------
+
+    def write_anchor_book(self) -> None:
+        """The allocation letter's rows with live formulas: the book, concentration and the
+        category split recomputed from the rows, the letter's own totals linked from Sources,
+        and the RHP's anchor portion as the bound. Engine values sit in blue with an Agrees
+        column, like the Allotment sheet."""
+        ws, f, an = self.ws["Anchor book"], self.f, self.anchor
+        ws.set_column(0, 0, 5)
+        ws.set_column(1, 1, 62)
+        ws.set_column(2, 2, 22)
+        ws.set_column(3, 11, 16)
+        ws.write(0, 0, "Anchor book: the allocation letter, recomputed", f.title)
+        ws.write(1, 0, "Green cells link to the Sources sheet, black cells are formulas, blue cells are the engine's "
+                       "values with an Agrees column. Categories are the letter's own sub-tables; nothing is inferred "
+                       "from a name.", f.subtitle)
+        if an is None or not an.available:
+            ws.write(3, 1, "No anchor allocation letter has been read for this IPO.", f.missing)
+            return
+        engine = {m.metric: m for m in an.metrics if m.period is None}
+        first = 34  # first investor row (0-based); the summary ends at row 31, the titles sit at 33
+        last = first + len(an.investors) - 1
+        col = {name: xl_col_to_name(c) for name, c in
+               (("cat", 2), ("shares", 3), ("pct", 4), ("printed", 5), ("price", 7), ("amount", 8))}
+        rng = {k: f"${v}${first + 1}:${v}${last + 1}" for k, v in col.items()}
+
+        def agrees(r: int, x: str | None, metric: str, *, fraction: bool = False) -> None:
+            m = engine.get(metric)
+            if m is None or m.result is None:
+                return
+            ws.write_number(r, 4, float(m.result / 100 if fraction else m.result),
+                            f.num("percent" if fraction else "raw", "blue"))
+            e = xl_rowcol_to_cell(r, 4)
+            if x:
+                ws.write_formula(r, 5, f'=IF(ISNUMBER({x}),IF(ABS({x}-{e})<=1E-9*MAX(1,ABS({e})),"yes","NO"),"NO")',
+                                 f.status("yes"), "yes")
+
+        def link(r: int, label: str, name: str, kind: str, note: str = "") -> str | None:
+            ws.write(r, 1, label, f.label)
+            ws.write(r, 6, note, f.note)
+            src = self.sources.get((name, None))
+            if src is None or not src.usable:
+                ws.write(r, 3, f"input {NOT_VERIFIED}", f.missing)
+                return None
+            crore = kind == "crore"
+            ws.write_formula(r, 3, f"={src.value_ref(crore)}", f.num(kind, "green"), src.cached(crore) or "")
+            return xl_rowcol_to_cell(r, 3)
+
+        def calc(r: int, label: str, expr: str, refs: Sequence[str | None], kind: str, metric: str | None = None,
+                 note: str = "", fraction: bool = False) -> str | None:
+            ws.write(r, 1, label, f.label)
+            ws.write(r, 6, note, f.note)
+            if any(x is None for x in refs):
+                ws.write(r, 3, f"input {NOT_VERIFIED}", f.missing)
+                return None
+            m = engine.get(metric) if metric else None
+            cached = "" if m is None or m.result is None else float(m.result / 100 if fraction else m.result)
+            ws.write_formula(r, 3, _guard(expr, [x for x in refs if x]) if refs else f"={expr}", f.num(kind), cached)
+            x = xl_rowcol_to_cell(r, 3)
+            if metric:
+                agrees(r, x, metric, fraction=fraction)
+            return x
+
+        ws.write(3, 1, "The letter", f.section)
+        for c, h in enumerate(["", "", "", "Value", "Engine", "Agrees", "Note"]):
+            ws.write(3, c, h, f.header) if h else None
+        link(4, "Allocation date", "anchor_allocation_date", "raw")
+        price = link(5, "Allocation price (INR per share)", "anchor_allocation_price", "rupee")
+        stated = link(6, "Shares allocated, as the letter states", "anchor_shares_allocated", "count")
+        stated_amt = link(7, "Total amount, as the letter states (INR crore)", "anchor_total_amount", "crore")
+
+        ws.write(9, 1, "Recomputed from the rows", f.section)
+        total = calc(10, "Anchor book (shares): sum of the rows", f"SUM({rng['shares']})", [], "count",
+                     "anchor_book_shares")
+        ws.write(11, 1, "Agrees with the letter's total?", f.label)
+        if total and stated:
+            ws.write_formula(11, 3, f'=IF({total}={stated},"yes","NO")', f.status("yes"), "yes")
+        crore = calc(12, "Anchor book (INR crore): shares x price / 1,00,00,000", f"{total}*{price}/10^7",
+                     [total, price], "crore", "anchor_book_crore")
+        ws.write(13, 1, "Agrees with the letter's total amount?", f.label)
+        if crore and stated_amt:
+            ws.write_formula(13, 3, f'=IF(ABS({crore}-{stated_amt})<=1E-6,"yes","NO")', f.status("yes"), "yes")
+        calc(14, "Anchor investors (rows)", f"COUNT({rng['shares']})", [], "count", "anchor_investor_count")
+        for r, n, word in ((15, 5, "Five"), (17, 10, "Ten")):
+            if len(an.investors) < n:  # LARGE(range, n) has nothing to pick: the engine skips it too
+                rows = (f"{word} largest allocations (shares)", f"{word} largest, share of the book")
+                for i, label in enumerate(rows):
+                    ws.write(r + i, 1, label, f.label)
+                    ws.write(r + i, 3, f"fewer than {n} rows", f.missing)
+                continue
+            top = calc(r, f"{word} largest allocations (shares)",
+                       "+".join(f"LARGE({rng['shares']},{i})" for i in range(1, n + 1)), [], "count",
+                       f"anchor_top{n}_shares")
+            calc(r + 1, f"{word} largest, share of the book", f"{top}/{total}", [top, total], "percent",
+                 f"anchor_top{n}_pct", fraction=True)
+        r = 19
+        for cat in an.category_split:
+            sh = calc(r, f"{cat.name} (shares)", f'SUMIF({rng["cat"]},"{cat.category}",{rng["shares"]})', [], "count",
+                      f"anchor_{cat.category}_shares", "investors the letter lists under this category")
+            calc(r + 1, f"{cat.name}, share of the book", f"{sh}/{total}", [sh, total], "percent",
+                 f"anchor_{cat.category}_pct", fraction=True)
+            r += 2
+
+        ws.write(25, 1, "Against the RHP", f.section)
+        offered = link(26, "Shares offered for sale (RHP)", "offer_for_sale_shares", "count")
+        employee = link(27, "Employee reservation (RHP)", "employee_reservation_shares", "count")
+        qib = link(28, "QIB portion, % of the net offer (RHP)", "qib_portion_pct", "raw")
+        anc = link(29, "Anchor portion, % of the QIB portion (RHP)", "anchor_portion_pct_of_qib", "raw")
+        allowed = calc(30, "Anchor portion the RHP allows (shares)", f"({offered}-{employee})*{qib}/100*{anc}/100",
+                       [offered, employee, qib, anc], "count", "anchor_allowed_shares")
+        ws.write(31, 1, "Anchor allocation within the RHP's anchor portion?", f.label)
+        if total and allowed:
+            within = next((c for c in an.checks if c.name.startswith("anchor allocation within")), None)
+            ws.write_formula(31, 3, f'=IF({total}<={allowed},"yes","NO")',
+                             f.status("yes" if within and within.ok else "NO"), "yes" if within and within.ok else "NO")
+
+        # One row per anchor investor. Shares, printed share, price and amount link to Sources.
+        hr = first - 1
+        headers = ["#", "Anchor investor", "Category (letter)", "Shares", "Share of the book", "Share as printed",
+                   "Agrees", "Price (INR)", "Amount (INR)", "Shares x price", "Agrees", "Name confidence"]
+        for c, h in enumerate(headers):
+            ws.write(hr, c, h, f.header)
+        for i, inv in enumerate(an.investors):
+            r = first + i
+            ws.write_number(r, 0, inv.serial, f.text)
+            ws.write_string(r, 1, str(inv.name.value) if inv.name else NOT_VERIFIED, f.text)
+            ws.write_string(r, 2, str(inv.category.value) if inv.category else "", f.text)
+            conf = inv.name.confidence if inv.name else ""
+            ws.write_string(r, 11, conf, f.status(conf))
+            cells = {}
+            for key, c, kind in (("shares", 3, "count"), ("pct", 5, "percent"), ("price", 7, "rupee"),
+                                 ("amount", 8, "rupee")):
+                fact = getattr(inv, "pct_stated" if key == "pct" else key)
+                src = self.sources.get((f"anchor_investor_{inv.serial:03d}_{key}", None))
+                if fact is None or src is None or not src.usable:
+                    ws.write(r, c, NOT_VERIFIED, f.missing)
+                    cells[key] = None
+                    continue
+                if key == "pct":  # printed as a percentage: shown as a fraction so the cell format reads 6.84%
+                    ws.write_formula(r, c, f"={src.value_ref()}/100", f.num("percent", "green"),
+                                     float(fact.value) / 100 if isinstance(fact.value, Decimal) else "")
+                else:
+                    ws.write_formula(r, c, f"={src.value_ref()}", f.num(kind, "green"), src.cached() or "")
+                cells[key] = xl_rowcol_to_cell(r, c)
+            sh, pr, am, pc = cells["shares"], cells["price"], cells["amount"], cells["pct"]
+            if sh and total:
+                ws.write_formula(r, 4, f"={sh}/{total}", f.num("percent"),
+                                 float(inv.share_pct.result / 100) if inv.share_pct and inv.share_pct.result else "")
+                if pc:
+                    own = xl_rowcol_to_cell(r, 4)
+                    ws.write_formula(r, 6, f'=IF(ABS(ROUND({own}*100,2)-{pc}*100)<=0.011,"yes","NO")',
+                                     f.status("yes"), "yes")
+            if sh and pr:
+                ws.write_formula(r, 9, f"={sh}*{pr}", f.num("rupee"),
+                                 float(inv.shares.value * inv.price.value) if inv.shares and inv.price else "")
+                if am:
+                    ws.write_formula(r, 10, f'=IF(ABS({xl_rowcol_to_cell(r, 9)}-{am})<=1E-6,"yes","NO")',
+                                     f.status("yes"), "yes")
+        ws.write(last + 2, 1, "Category rules (from the letter, never from a name):", f.bold)
+        for i, (k, v) in enumerate(an.classification_rules.items()):
+            ws.write(last + 3 + i, 1, f"{k}: {v}", f.note)
+        ws.freeze_panes(first, 2)
+
     def exceptions(self) -> list[dict[str, str]]:
         rows: list[dict[str, str]] = []
 
@@ -1238,6 +1515,11 @@ class _Book:
         for c in (self.valuation.checks if self.valuation else []):
             if c.ok is False:
                 rows.append((c.name, "", f"valuation vs document: {c.note}"))
+        for a in (self.anchor.checks if self.anchor else []):
+            if a.ok is False:
+                kind = "expected" if a.relation == "=" else "bound"
+                rows.append((a.name, "", f"anchor book: computed {a.computed} {a.unit}, {kind} {a.relation} "
+                                         f"{a.stated}; {a.note}"))
         for i, (name, period, what) in enumerate(rows):
             r = 4 + i
             ws.write_number(r, 0, i + 1, f.text)
@@ -1310,10 +1592,12 @@ class _Book:
     def build(self) -> bytes:
         self.write_sources()
         self.write_working()
+        self.write_price_band()
         self.write_valuation()
         self.write_reconciliation()
         self.write_policy()
         self.write_allotment()
+        self.write_anchor_book()
         n_exc = self.write_exceptions()
         n_con = self.write_conflicts()
         self.write_cover(n_exc, n_con)
@@ -1328,8 +1612,9 @@ def build_ipo_working_xlsx(*, ipo: IPORecord, documents: Sequence[DocumentRecord
                            allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
                            limits_book: LimitsBook | None = None,
                            oversubscription_times: Sequence[Decimal] | None = None,
+                           anchor: AnchorAnalysis | None = None, band: PriceBand | None = None,
                            valuation: Valuation | None = None) -> bytes:
     book = _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at,
-                 allotment, limits, limits_book, oversubscription_times, valuation)
+                 allotment, limits, limits_book, oversubscription_times, anchor, band, valuation)
     book.approval = approval
     return book.build()

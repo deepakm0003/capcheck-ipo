@@ -15,13 +15,21 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from capcheck.config import AIMode, get_settings
+from capcheck.domain.numbers import Unit
 from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus
+from capcheck.extract.anchor import (
+    AnchorTable,
+    apply_row_checks,
+    category_results,
+    read_anchor_tables,
+    table_candidates,
+)
 from capcheck.extract.basis import BasisStatement, find_basis_statement
 from capcheck.extract.basis_tables import finish_basis, read_basis_tables
-from capcheck.extract.candidates import FieldSpec, extract_candidates
+from capcheck.extract.candidates import FieldSpec, extract_candidates, text_key
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
 from capcheck.extract.passages import read_passages
-from capcheck.extract.verify import FieldResult, to_records, verify
+from capcheck.extract.verify import FieldResult, comparable, to_records, verify
 from capcheck.llm.background import to_fields, topics_with_material, write_background
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
@@ -42,7 +50,8 @@ class Analysis:
     seconds: float
     pages_needing_ocr: list[int]
     hidden_text_pages: list[int]
-    extra_specs: list[FieldSpec] = field(default_factory=list)  # fields found at run time (one set per peer)
+    specs: list[FieldSpec] = field(default_factory=list)  # the specs used, with any table-derived fields
+    anchor_tables: list[AnchorTable] = field(default_factory=list)
 
     def summary(self) -> dict:
         tiers = Counter(r.confidence.value for r in self.results)
@@ -73,28 +82,38 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
     else:  # short documents (price band advertisement): no contents page, search every page
         sections, basis = SectionMap([], 0, 0), None
     candidates = extract_candidates(pages, sections, specs)
-    extra: list[FieldSpec] = []
-    tables = None
+    tables: list[AnchorTable] = []
+    if doc_type == "anchor_letter":  # one field per cell of the allocation table, read from its geometry
+        tables = read_anchor_tables(pages)
+        row_specs, category_specs, row_candidates = table_candidates(tables)
+        specs = [*specs, *row_specs]
+        for fid, cands in row_candidates.items():
+            candidates.setdefault(fid, []).extend(cands)
+    basis_tables = None
     if doc_type in {"rhp", "drhp"}:  # peer comparison, EPS, RoNW and NAV tables in Basis for Offer Price
-        tables = read_basis_tables(pages, sections)
-        for name, found in tables.candidates.items():
+        basis_tables = read_basis_tables(pages, sections)
+        for name, found in basis_tables.candidates.items():
             candidates[name] = candidates.get(name, []) + found
-        extra = tables.specs
-    results = verify([*specs, *extra], candidates, pages, basis)
-    if tables is not None:
-        results += tables.text_results
-        extra = extra + tables.text_specs
-        finish_basis(results, tables)
+        specs = [*specs, *basis_tables.specs]
+    results = verify(specs, candidates, pages, basis)
+    if tables:
+        apply_row_checks(results, tables)
+        results += category_results(tables)
+        specs = [*specs, *category_specs]
+    if basis_tables is not None:
+        results += basis_tables.text_results
+        specs = [*specs, *basis_tables.text_specs]
+        finish_basis(results, basis_tables)
     if doc_type in {"rhp", "drhp"}:  # verbatim prose and people for the IC note
         prose = read_passages(pages, sections)
         results += prose.results
-        extra = extra + prose.specs
+        specs = [*specs, *prose.specs]
     return Analysis(
         page_count=len(pages), sections=sections, basis=basis, results=results, spec_version=version,
         seconds=time.perf_counter() - started,
         pages_needing_ocr=[p.number for p in pages if p.needs_ocr],
         hidden_text_pages=[p.number for p in pages if p.hidden],
-        extra_specs=extra,
+        specs=list(specs), anchor_tables=tables,
     )
 
 
@@ -107,6 +126,52 @@ def keep_stated_values(repo, ipo_id: UUID, records: list[ExtractedField]) -> lis
         if not (r.status is ValidationStatus.MISSING and (prev := latest.get((r.field, r.period)))
                 and prev.value is not None)
     ]
+
+
+def _same_value(a: ExtractedField, b: ExtractedField) -> bool:
+    if isinstance(a.value, str) or isinstance(b.value, str):
+        return text_key(str(a.value)) == text_key(str(b.value))
+    ua, ub = (Unit(a.unit) if a.unit else None), (Unit(b.unit) if b.unit else None)
+    return comparable(a.value, ua) == comparable(b.value, ub)
+
+
+def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:
+    """A field another document already states is a second source. The same value confirms the
+    new reading (a single-location AMBER becomes GREEN); a different value is a conflict: the
+    field is left blank and sent to the conflict register until a person resolves it."""
+    latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
+    digests: dict[UUID, str | None] = {}
+
+    def digest(document_id: UUID) -> str | None:
+        if document_id not in digests:
+            try:
+                digests[document_id] = repo.get_document(document_id).sha256
+            except Exception:  # noqa: BLE001 - an unknown document is simply not a second source
+                digests[document_id] = None
+        return digests[document_id]
+
+    out = []
+    for r in records:
+        prev = latest.get((r.field, r.period))
+        if (r.value is None or r.source is None or prev is None or prev.value is None or prev.source is None
+                or reviewed_by_person(prev) or prev.source.document_id == r.source.document_id
+                or digest(prev.source.document_id) == digest(r.source.document_id)):
+            out.append(r)  # the same file uploaded twice is not a second source
+            continue
+        where = f"{prev.source.file_name} p{prev.source.page}"
+        if _same_value(r, prev):
+            single = "agreement: single location only"
+            changes: dict = {"checks_passed": (*r.checks_passed, f"agreement: matches {where}")}
+            if r.confidence is Confidence.AMBER and r.checks_failed == (single,):
+                changes.update(checks_failed=(), confidence=Confidence.GREEN, status=ValidationStatus.VERIFIED)
+            out.append(r.model_copy(update=changes))
+        else:
+            detail = (f"{where}: {prev.value} {prev.unit or ''}; "
+                      f"{r.source.file_name} p{r.source.page}: {r.value} {r.unit or ''}")
+            out.append(r.model_copy(update={
+                "value": None, "confidence": Confidence.RED, "status": ValidationStatus.CONFLICT,
+                "checks_failed": (*r.checks_failed, f"agreement: sources disagree ({detail})")}))
+    return out
 
 
 def respect_reviews(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:
@@ -154,9 +219,10 @@ def run_job(job_id: UUID, *, repo, store, audit,
         rules = RuleBook(store).load()  # row names checkers approved from earlier corrections
         analysis = analyse(data, doc.doc_type, rules)
         _, specs = specs_for(doc.doc_type, rules)
-        specs = [*specs, *analysis.extra_specs]
+        specs = analysis.specs or specs
         records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
-        records = respect_reviews(repo, doc.ipo_id, keep_stated_values(repo, doc.ipo_id, records))
+        records = keep_stated_values(repo, doc.ipo_id, records)
+        records = respect_reviews(repo, doc.ipo_id, cross_check_documents(repo, doc.ipo_id, records))
         repo.add_fields(records, reason=f"extraction job {job_id}")
         label_map = label_map_for(analysis.results, specs)
         if not ai_check_enabled():

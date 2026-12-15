@@ -79,7 +79,6 @@ const NAMES: Record<string, string> = {
     promoters: "promoter background", history: "business background", overview: "business overview",
     products: "products", strengths: "competitive strengths", strategies: "key business strategies",
   }).map(([topic, label]) => [`ai_text_${topic}`, `AI text: ${label}`])),
-  offer_open_date: "Offer opens on", offer_close_date: "Offer closes on", anchor_bidding_date: "Anchor investor bidding date",
   offer_for_sale_shares: "Offer for sale, shares",
   employee_reservation_shares: "Employee reservation, shares",
   post_offer_shares: "Shares after the offer",
@@ -103,10 +102,51 @@ const NAMES: Record<string, string> = {
   pe_diluted_at_floor: "P/E at floor price (diluted)",
   peer_average_pe: "Peer average P/E",
   weighted_average_ronw: "Weighted average RoNW",
+  // offer timetable (RHP cover, NSE issue snapshot)
+  anchor_bidding_date: "Anchor investor bidding date",
+  offer_open_date: "Bid/offer opening date",
+  offer_close_date: "Bid/offer closing date",
+  // anchor allocation letter
+  anchor_allocation_date: "Anchor allocation date (letter)",
+  anchor_shares_allocated: "Shares allocated to anchor investors",
+  anchor_allocation_price: "Anchor allocation price",
+  anchor_share_premium: "Share premium in the anchor price",
+  anchor_total_amount: "Anchor allocation, total amount",
+  anchor_mf_shares: "Shares to domestic mutual fund schemes",
+  anchor_mf_pct: "Domestic mutual funds, % of the anchor book",
+  anchor_mf_count: "Domestic mutual funds (houses), as stated",
+  anchor_mf_schemes: "Mutual fund schemes, as stated",
+  anchor_mf_amount: "Amount to domestic mutual fund schemes",
+  anchor_insurer_shares: "Shares to life insurers",
+  anchor_insurer_pct: "Life insurers, % of the anchor book",
+  anchor_insurer_count: "Life insurance companies, as stated",
+  anchor_insurer_schemes: "Life insurer schemes, as stated",
+  anchor_insurer_amount: "Amount to life insurers",
+  // NSE security parameters (post anchor)
+  qib_shares_net_of_anchor: "QIB portion after anchor, shares",
+  nii_shares: "Non-institutional portion, shares",
+  nii_big_shares: "Non-institutional above ₹10 lakh, shares",
+  nii_small_shares: "Non-institutional ₹2 to 10 lakh, shares",
+  retail_shares: "Retail portion, shares",
+  total_issue_shares_ex_anchor: "Issue size after anchor, shares",
+  qib_max_bid_shares: "Maximum QIB bid, shares",
+  nii_max_bid_shares: "Maximum non-institutional bid, shares",
+};
+
+const ROW_CELLS: Record<string, string> = {
+  name: "name", shares: "shares", pct: "share of the anchor portion, as printed", price: "price", amount: "amount",
+  category: "category",
 };
 
 export function fieldName(id: string): string {
+  const row = /^anchor_investor_(\d{3})_(\w+)$/.exec(id);
+  if (row) return `Anchor investor ${Number(row[1])}, ${ROW_CELLS[row[2]] ?? row[2]}`;
   return NAMES[id] ?? id.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+}
+
+/** A field's value for display: numbers in Indian grouping, dates and names as they are. */
+export function isText(unit: string | null): boolean {
+  return unit === "date" || unit === "text";
 }
 
 export const DOC_TYPES: [string, string][] = [
@@ -115,6 +155,7 @@ export const DOC_TYPES: [string, string][] = [
   ["price_band_ad", "Price band advertisement"],
   ["abridged_prospectus", "Abridged prospectus"],
   ["anchor_letter", "Anchor allocation letter"],
+  ["nse_post_anchor", "NSE issue snapshot (post-anchor parameters / issue information)"],
   ["investment_policy", "Investment policy"],
   ["exposure_summary", "Exposure summary"],
   ["market_snapshot", "Market snapshot"],
@@ -122,4 +163,4 @@ export const DOC_TYPES: [string, string][] = [
   ["other", "Other"],
 ];
 
-export const EXTRACTABLE = new Set(["rhp", "drhp", "price_band_ad"]);
+export const EXTRACTABLE = new Set(["rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor"]);

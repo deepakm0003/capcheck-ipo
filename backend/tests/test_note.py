@@ -446,3 +446,22 @@ def test_word_copy_follows_the_order_and_lists_ai_text_sources():
     appendix_d = next(t for t in doc.tables if t.rows[0].cells[0].text == "Tag" and "Pages" in t.rows[0].cells[4].text)
     assert [c.text for c in appendix_d.rows[1].cells][:3] == ["A1", "AI text: business overview", "ai:m"]
     assert appendix_d.rows[1].cells[4].text == "251"
+
+
+def test_price_band_section_shows_both_ends():
+    from capcheck.engine.band import build_band
+
+    fields = tonbo_like()
+    w = build_working(IPO, fields)
+    policy = load_policy()
+    note = build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
+                      policy_result=evaluate(IPO, w.facts, policy), policy=policy,
+                      capacity=capacity(IPO, w.facts, policy), inputs={}, inputs_by=None, inputs_version=0,
+                      documents=[], approval=DRAFT, generated_by="maker.1", generated_at=datetime.now(UTC),
+                      band=build_band(IPO, fields))
+    ids = [s.id for s in note.sections]
+    assert ids.index("offer") < ids.index("band") < ids.index("financials")
+    assert note.refs["C-market_cap-all-floor"].text == "₹3,809.26 crore"
+    assert note.refs["C-market_cap-all"].text == "₹4,009.75 crore"
+    assert note.refs["C-band-change-market_cap-all"].text == "5.26%"
+    assert note.refs["C-market_cap-all-floor"].label.endswith("at the lower band")

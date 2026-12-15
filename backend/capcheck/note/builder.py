@@ -17,6 +17,8 @@ from uuid import UUID
 from capcheck.domain.dates import long_date
 from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult
+from capcheck.engine.anchor import AnchorAnalysis
+from capcheck.engine.band import PriceBand
 from capcheck.engine.valuation import Valuation
 from capcheck.engine.working import StatedCheck, Working, usable
 from capcheck.llm.background import TOPICS, current
@@ -40,7 +42,7 @@ _UNIT_TEXT = {
     "INR": ("₹", ""), "INR thousand": ("₹", " thousand"), "INR lakh": ("₹", " lakh"),
     "INR million": ("₹", " million"), "INR crore": ("₹", " crore"), "INR billion": ("₹", " billion"),
     "percent": ("", "%"), "x": ("", "x"), "count": ("", " shares"), "shares": ("", " shares"),
-    "text": ("", ""), "date": ("", ""),
+    "text": ("", ""), "date": ("", ""), "investors": ("", " investors"), "schemes": ("", " schemes"),
 }
 _SHORT_TEXT = 160  # a long passage shows its first sentence in a table cell; the sentence form has it all
 _MONTH_PERIOD = re.compile(r"^[A-Z][a-z]{2}-\d{4}$")
@@ -145,11 +147,11 @@ class _Builder:
         return rid
 
     def calc(self, m: CalculatedMetric | None, places: int = 2, label: str | None = None,
-             key: str | None = None) -> str | None:
+             key: str | None = None, suffix: str = "") -> str | None:
         """Reference a calculation; `key` separates two results of one metric (e.g. at the floor and the cap)."""
         if m is None:
             return None
-        rid = f"C-{key or m.metric}-{m.period or 'all'}"
+        rid = f"C-{key or m.metric}-{m.period or 'all'}{suffix}"
         if rid in self.refs:
             return rid
         name, formula = METRICS.get(m.metric, (m.metric.replace("_", " ").capitalize(), m.formula))
@@ -258,6 +260,7 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
                inputs: dict[str, Any], inputs_by: str | None, inputs_version: int,
                documents: Iterable[Any], approval: Any, generated_by: str, generated_at: datetime,
                allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
+               anchor: AnchorAnalysis | None = None, band: PriceBand | None = None,
                valuation: Valuation | None = None) -> ICNote:
     b = _Builder(fields)
     w = working
@@ -564,6 +567,12 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         columns=["", "CapCheck", "Printed in the documents", "Check"],
         rows=[r for r in offer_rows if any(r.cells)],
         caption="Where the documents print a figure that code can recompute, both are shown.")]))
+
+    sections += _band(b, band)
+
+    anchor_section = _anchor(b, anchor)
+    if anchor_section is not None:
+        sections.append(anchor_section)
 
     # --- 12. Financial performance (Annexure 1, continued) ----------------------------------
     fin_rows = [
@@ -923,6 +932,30 @@ def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str
     return blocks
 
 
+def _band(b: _Builder, band: PriceBand | None) -> list[Section]:
+    """Price-dependent figures at both ends of the band; the decision uses the upper band."""
+    if band is None or not band.rows:
+        return []
+    rows = []
+    for x in band.rows:
+        name = METRICS.get(x.metric, (x.metric.replace("_", " ").capitalize(), ""))[0]
+        label = f"{name}{', ' + x.period if x.period else ''}"
+        places = 1 if x.unit == "x" else 2
+        lo = b.calc(x.floor_metric, places, label=f"{label} at the lower band", suffix="-floor")
+        hi = b.calc(x.cap_metric, places, label=f"{label} at the upper band")
+        ch = b.derived(f"C-band-change-{x.metric}-{x.period or 'all'}", f"{label}: change across the band",
+                       x.change_pct, "percent", 2, "(upper band − lower band) ÷ lower band × 100", [lo, hi])
+        cells = [Part(ref=c) if c else None for c in (lo, hi, ch)]
+        if any(cells):
+            rows.append(Row(label=label, labels=b.labels([lo, hi, ch]), cells=cells))
+    if not rows:
+        return []
+    return [Section(id="band", title="Price band: both ends", blocks=[Table(
+        columns=["", "Lower band", "Upper band (used)", "Change"], rows=rows,
+        caption="The decision uses the upper band. Each figure is calculated at both ends from the same verified "
+                "inputs, so a figure published at the lower band does not need converting by hand.")])]
+
+
 def _statutory(b: _Builder, plan: AllotmentPlan, fv: str | None, post: str | None, inputs: dict[str, Any],
                by: str | None, version: int) -> list[Any]:
     """The statutory 30% holding limit, tested on the largest expected allotment."""
@@ -1103,6 +1136,62 @@ def _valuation(b: _Builder, v: Valuation | None, w: Working) -> Section | None:
             caption="Peers as the RHP's Basis for Offer Price lists them, with its figures; a cell the RHP prints "
                     "as NA is blank. Every cell cites its page; values printed once are marked for review."))
     return Section(id="valuation", title="Valuation against peers", blocks=[x for x in blocks if x is not None])
+
+
+def _anchor(b: _Builder, an: AnchorAnalysis | None) -> Section | None:
+    """The anchor book as the allocation letter states it, recomputed from its rows."""
+    if an is None or not an.available:
+        return None
+    R = lambda rid: (rid,)  # noqa: E731
+    mt = {m.metric: m for m in an.metrics if m.period is None}
+    date, price = b.fact("anchor_allocation_date"), b.fact("anchor_allocation_price")
+    n = b.calc(mt.get("anchor_investor_count"), places=0)
+    book_shares = b.calc(mt.get("anchor_book_shares"), places=0)
+    book_cr = b.calc(mt.get("anchor_book_crore"))
+    top5, top10 = b.calc(mt.get("anchor_top5_pct")), b.calc(mt.get("anchor_top10_pct"))
+    mf_pct = b.calc(mt.get("anchor_domestic_mutual_fund_pct"))
+    ins_pct = b.calc(mt.get("anchor_life_insurer_pct"))
+    unc_pct = b.calc(mt.get("anchor_unclassified_pct"))
+    mf = next((c for c in an.category_split if c.category == "domestic_mutual_fund"), None)
+    mf_n = b.count("C-anchor-mf-schemes", "Mutual fund schemes listed in the letter", mf.investors,
+                   "rows in the letter's table of mutual fund schemes") if mf else None
+    allowed = b.calc(mt.get("anchor_allowed_shares"), places=1)
+    within = next((c for c in an.checks if c.name.startswith("anchor allocation within")), None)
+    blocks: list[Para | Table | None] = [
+        b.para("The anchor allocation letter dated ", R(date), " records allocations to ", R(n), ": ",
+               R(book_shares), " at ", R(price), " per share, an anchor book of ", R(book_cr), "."),
+        (b.para("The five largest allocations take ", R(top5), " of the anchor book and the ten largest ", R(top10),
+                ".") if top10 else b.para("The five largest allocations take ", R(top5), " of the anchor book.")),
+        b.para("Investors the letter lists as domestic mutual fund schemes took ", R(mf_pct), " of the book through ",
+               R(mf_n), " schemes, life insurers ", R(ins_pct), ", and ", R(unc_pct),
+               " went to investors the letter lists under no category."),
+    ]
+    if within is not None and within.ok is not None:
+        blocks.append(b.para("The anchor allocation is within the anchor portion the RHP allows, ", R(allowed),
+                             "." if within.ok else ", which it exceeds.", tone="ok" if within.ok else "flag"))
+    for c in an.checks:
+        if c.ok is False and c is not within:
+            stated = b._fact_ref(b.by_id[c.stated_field_id]) if c.stated_field_id in b.by_id else None
+            computed = b.derived(f"C-anchor-check-{c.name}", f"{c.name[:1].upper()}{c.name[1:]}, recomputed",
+                                 c.computed, c.unit, 2 if c.unit == "percent" else 0, c.note, [])
+            label = _no_digits(c.name).rstrip(":")
+            blocks.append(b.para(f"{label[:1].upper()}{label[1:]}: the letter prints ", R(stated),
+                                 " where the rows give ", R(computed), ". Listed in the conflict register.",
+                                 tone="flag"))
+    rows = []
+    for inv in an.investors:
+        serial = f"anchor_investor_{inv.serial:03d}"
+        cells = [b.fact_any(f"{serial}_name"), b.fact_any(f"{serial}_category"), b.fact(f"{serial}_shares"),
+                 b.calc(inv.share_pct, label=f"Share of the anchor book, row {inv.serial}"),
+                 b.fact(f"{serial}_amount")]
+        rows.append(Row(label=str(inv.serial), labels=b.labels(cells),
+                        cells=[Part(ref=c) if c else None for c in cells]))
+    blocks.append(Table(columns=["#", "Anchor investor", "Category (per the letter)", "Shares", "Share of the book",
+                                 "Amount"], rows=rows,
+                        caption="Rows as the allocation letter prints them; the category is the sub-table of the "
+                                "letter that lists the same name, never inferred from the name. A name shown amber "
+                                "is printed once in the letter and awaits a person's confirmation."))
+    return Section(id="anchor", title="Anchor book", blocks=[x for x in blocks if x is not None])
 
 
 def _field_for(metric: str) -> str:

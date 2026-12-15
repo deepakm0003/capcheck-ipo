@@ -111,4 +111,4 @@ def test_nothing_is_written_by_a_model():
     for x in analysis.results:
         for c in x.sources:
             assert c.printed and c.page >= 1
-    assert all(s.kind == "passage" for s in analysis.extra_specs if s.id.startswith(("passage_", "director_")))
+    assert all(s.kind == "passage" for s in analysis.specs if s.id.startswith(("passage_", "director_")))
