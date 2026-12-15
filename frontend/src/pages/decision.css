@@ -124,6 +124,27 @@
 .al-cof .al-inputs { margin-top: 6px; }
 .al-cof .al-inputs input { width: 130px; }
 @media (max-width: 900px) { .al-extra { grid-template-columns: 1fr; } }
+.pb-card { display: grid; gap: 14px; }
+.pb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; flex-wrap: wrap; }
+.pb-head h3 { font-size: 17px; margin: 2px 0 0; }
+.pb-head p { margin: 4px 0 0; max-width: 620px; }
+.pb-prices { display: flex; gap: 10px; }
+.pb-prices > div { display: grid; gap: 2px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 10px; min-width: 110px; }
+.pb-prices strong { font-size: 18px; }
+.pb-prices .pb-used { border-color: var(--navy); box-shadow: inset 0 -3px 0 var(--cap); }
+.pb-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pb-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink2); text-transform: uppercase;
+  letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.pb-table td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.pb-table tr:last-child td { border-bottom: 0; }
+.pb-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pb-table td.pb-cap { font-weight: 600; background: #fffbe6; }
+.pb-formula { font-family: inherit; margin-top: 2px; }
+.pb-printed + .pb-printed { margin-top: 4px; }
+.pb-note { color: var(--ink2); font-size: 12px; margin-top: 3px; }
+.pb-printed.bad .pb-note { color: var(--bad, #b42318); }
+.pb-policy { margin: 0; padding-top: 4px; border-top: 1px solid var(--rule); }
+.pb-policy.bad { color: var(--bad, #b42318); font-weight: 550; }
 .lim-kind { margin-left: 8px; font-size: 11px; color: var(--ink2); text-transform: uppercase; letter-spacing: 0.04em; }
 .lim-card tr.lim-na td { color: var(--ink2); }
 .lim-card .btn input[hidden] { display: none; }

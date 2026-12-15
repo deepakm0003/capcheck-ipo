@@ -191,3 +191,22 @@ def test_proposal_and_limits_sections():
     data = build_note_docx(note)
     text = "\n".join(c.text for t in Document(io.BytesIO(data)).tables for r in t.rows for c in r.cells)
     assert "Room after (₹ cr)" in text
+
+
+def test_price_band_section_shows_both_ends():
+    from capcheck.engine.band import build_band
+
+    fields = tonbo_like()
+    w = build_working(IPO, fields)
+    policy = load_policy()
+    note = build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
+                      policy_result=evaluate(IPO, w.facts, policy), policy=policy,
+                      capacity=capacity(IPO, w.facts, policy), inputs={}, inputs_by=None, inputs_version=0,
+                      documents=[], approval=DRAFT, generated_by="maker.1", generated_at=datetime.now(UTC),
+                      band=build_band(IPO, fields))
+    ids = [s.id for s in note.sections]
+    assert ids.index("offer") < ids.index("band") < ids.index("financials")
+    assert note.refs["C-market_cap-all-floor"].text == "₹3,809.26 crore"
+    assert note.refs["C-market_cap-all"].text == "₹4,009.75 crore"
+    assert note.refs["C-band-change-market_cap-all"].text == "5.26%"
+    assert note.refs["C-market_cap-all-floor"].label.endswith("at the lower band")

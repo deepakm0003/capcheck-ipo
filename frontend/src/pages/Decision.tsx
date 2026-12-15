@@ -4,7 +4,8 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
 import type {
-  AnalystInputs, AnchorAnalysis, AnchorCheck, ComplianceTest, InputsOut, LimitResult, LimitsBook, PolicyResult, RuleStatus,
+  AnalystInputs, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, InputsOut, LimitResult, LimitsBook,
+  PolicyResult, PriceBand, RuleStatus,
 } from "../types";
 import "./decision.css";
 
@@ -159,6 +160,88 @@ function Capacity({ r, proposed, setProposed, editable, derived }: {
           : max !== null && <span className="cap-left">₹{crore(String(max - p))} cr of room left after this allotment</span>}
       </label>
     </div>
+  );
+}
+
+const BAND_NAMES: Record<string, string> = {
+  market_cap: "Market capitalisation", offer_size: "Offer size (net of employee discount)", pe: "P/E (diluted EPS)",
+  full_book: "Full book", pb: "Price to book", ev_ebitda: "EV / EBITDA",
+};
+
+function bandValue(v: string | null, unit: string): string {
+  if (v === null) return "—";
+  if (unit === "INR crore") return `₹${fmt(v)} cr`;
+  if (unit === "INR") return `₹${fmt(v)}`;
+  if (unit === "x") return `${fmt(v, 1)}×`;
+  return fmt(v);
+}
+
+function printedText(p: BandPrinted): string {
+  const v = p.stated === null ? "—" : Number(p.stated).toLocaleString("en-IN");
+  return `${v}${p.unit === "x" ? "×" : ` ${p.unit.replace("INR ", "₹ ")}`}`;
+}
+
+/** Every price-dependent figure at the floor and the cap. The bank decides at the cap; sources
+ * often publish at the floor, and this replaces converting them by hand. */
+function PriceBandCard({ ipoId, version }: { ipoId: string; version: number | undefined }) {
+  const q = useQuery({
+    queryKey: ["price-band", ipoId, version],
+    queryFn: () => api.get<PriceBand>(`/api/ipos/${ipoId}/price-band`),
+  });
+  const b = q.data;
+  if (!b) return null;
+  const differs = b.policy.filter((p) => b.policy_differs.includes(p.rule_id));
+  return (
+    <section className="card pb-card">
+      <div className="pb-head">
+        <div>
+          <div className="dk-label">Upper and lower price band</div>
+          <h3>Every price-based figure at both ends of the band</h3>
+          <p className="small muted">The decision uses the upper band. Figures a document prints at either end are
+            recalculated there; the other end comes from the same formula, not from scaling the printed number.</p>
+        </div>
+        <div className="pb-prices">
+          <div><span className="dk-label">Lower band</span><strong className="num">₹{fmt(b.floor_price)}</strong></div>
+          <div className="pb-used"><span className="dk-label">Upper band · used</span><strong className="num">₹{fmt(b.cap_price)}</strong></div>
+          {b.width_pct && <div><span className="dk-label">Band width</span><strong className="num">{fmt(b.width_pct, 2)}%</strong></div>}
+        </div>
+      </div>
+      <table className="pb-table">
+        <thead>
+          <tr><th>Figure</th><th>Lower band</th><th>Upper band (used)</th><th>Change</th><th>Printed in the documents</th></tr>
+        </thead>
+        <tbody>
+          {b.rows.map((r) => (
+            <tr key={`${r.metric}-${r.period ?? ""}`}>
+              <td><strong>{r.label ?? BAND_NAMES[r.metric] ?? r.metric.replace(/_/g, " ")}</strong>{r.period && <span className="muted small"> {r.period}</span>}
+                <div className="small muted pb-formula">{r.formula_text ?? r.formula}</div></td>
+              <td className="num">{bandValue(r.floor, r.unit)}</td>
+              <td className="num pb-cap">{bandValue(r.cap, r.unit)}</td>
+              <td className="num">{r.change_pct === null ? "—" : `+${fmt(r.change_pct, 2)}%`}</td>
+              <td className="small">
+                {r.printed.length === 0 ? <span className="muted">not printed: calculated at both ends</span>
+                  : r.printed.map((p) => (
+                    <div key={p.end} className={`pb-printed${p.ok === false ? " bad" : ""}`}>
+                      <span className={`chip${p.ok ? " ok" : p.ok === false ? " bad" : ""}`}>
+                        {p.ok ? "✓" : p.ok === false ? "✕" : "?"} {p.end === "floor" ? "lower" : "upper"}</span>{" "}
+                      {printedText(p)}{p.file_name && <span className="muted"> · {p.file_name} p{p.page}</span>}
+                      {p.ok === false && <div className="pb-note">{p.note}</div>}
+                    </div>
+                  ))}
+                {r.printed_at === "floor" && <div className="pb-note">printed at the lower band only: upper band calculated</div>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className={`small pb-policy${differs.length ? " bad" : ""}`}>
+        {differs.length === 0
+          ? "Every policy check gives the same result at both ends of the band."
+          : <>The result changes across the band for: {differs.map((d) => `${RULE_NAMES[d.rule_id] ?? d.description} (lower band: ${d.floor}, upper band: ${d.cap})`).join("; ")}.
+            The decision uses the upper band.</>}
+      </p>
+      {b.gaps.length > 0 && <p className="small muted">{b.gaps.join(" · ")}</p>}
+    </section>
   );
 }
 
@@ -590,6 +673,7 @@ export function Decision({ ipoId }: { ipoId: string }) {
           editable={editable} />
       </div>
       <KeyFacts r={r} />
+      <PriceBandCard ipoId={ipoId} version={saved.data?.version} />
       <Allotment r={r} values={values} set={set} editable={editable} />
       <Limits r={r} book={values.limits_book} setBook={setBook} editable={editable} />
       <AnchorBook ipoId={ipoId} />

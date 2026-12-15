@@ -560,3 +560,59 @@ The pack itself contains real conflicts we can use, for example:
 
 **Cleanup checklist before the finale:** delete stacks, EC2, RDS, S3 buckets, secrets and
 Elastic IPs. Then confirm the next day that spend has stopped growing.
+
+---
+
+## 12. What the bank told participants on the clarification call (14 Dec 2026)
+
+Notes from the bank's use-case owner on the call. They change priorities, so read them
+before picking work.
+
+**What the first prototype round expects**
+- Cover what the pack asks for in its current form, aiming for roughly 75–80% of it with
+  accuracy; later rounds make it more accurate and usable. Breadth of coverage matters more
+  than perfecting one area now.
+
+**Upper vs lower price band**
+- The bank always evaluates an investment at the **upper** price band.
+- Exchange data and other sources are often published at the **lower** band, so the desk
+  converts figures from the lower to the upper band by hand today. CapCheck should do this:
+  every price-dependent figure at both ends of the band, the upper band used for the
+  decision, and any figure a source prints at the lower band recomputed and shown at the
+  upper band with its formula.
+- **Done (15 Dec):** `engine/band.py` builds the working at both ends. Every metric whose
+  inputs include the price (market cap, offer size, P/E, full book, and any valuation ratio
+  added later) is shown at the lower and upper band, with the change, and each figure a
+  document prints at either end is recomputed and checked. The policy is also run at both
+  ends and any check whose result differs is named. Shown on the decision page
+  (`GET /api/ipos/{id}/price-band`), in a "Price band" Excel sheet with live formulas, and in
+  an IC note section.
+
+**Which source wins a conflict**
+- The stock exchanges (NSE/BSE) and the offer documents are the primary sources; the
+  exchange data is treated as correct. Investor sites such as Chittorgarh also publish IPO
+  data and often disagree; when they do, the bank goes back to the exchange.
+- CapCheck still never picks a value silently (the pack requires an exception), but the
+  conflict register should rank the sources and propose the exchange or offer-document value
+  as the default resolution, with the reason.
+
+**Getting NSE data (no API)**
+- NSE has no public API. For the prototype, download the files manually and build around
+  them; the bank may arrange API access later if the solution works. Do not build a bot
+  against nseindia: it blocks automated access.
+- The NSE "Issue Information" page for each IPO has: price range, employee discount, face
+  value, tick size, bid lot, minimum order quantity, maximum retail amount, and downloads
+  for the Ratios / Basis of Issue Price, the RHP, bidding centres, sample application forms,
+  Security Parameters (Pre Anchor), Security Parameters (Post Anchor) and the anchor
+  allocation report.
+- The NSE upcoming-issues page shows live bid details: bids and subscription (number of
+  times) on NSE and consolidated across exchanges. That is the real subscription to compare
+  with the allotment scenarios.
+- Every downloaded file should carry its source URL and the date and time it was downloaded
+  (the pack's Read Me requires this for public snapshots).
+
+**AI models**
+- For the prototype, Claude, Gemini or open-source models are fine. Inside the bank they
+  work with Microsoft Copilot. CapCheck's model-agnostic gateway (and the rule that the
+  model never produces a number) fits this; an Azure OpenAI route would match the bank's
+  own stack.

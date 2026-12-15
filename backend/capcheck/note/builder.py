@@ -18,6 +18,7 @@ from capcheck.domain.dates import long_date
 from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult
 from capcheck.engine.anchor import AnchorAnalysis
+from capcheck.engine.band import PriceBand
 from capcheck.engine.working import StatedCheck, Working, usable
 from capcheck.note.model import (
     ICNote,
@@ -117,10 +118,11 @@ class _Builder:
                 confirmed_by=None if f.created_by == "system" else f.created_by)
         return rid
 
-    def calc(self, m: CalculatedMetric | None, places: int = 2, label: str | None = None) -> str | None:
+    def calc(self, m: CalculatedMetric | None, places: int = 2, label: str | None = None,
+             suffix: str = "") -> str | None:
         if m is None:
             return None
-        rid = f"C-{m.metric}-{m.period or 'all'}"
+        rid = f"C-{m.metric}-{m.period or 'all'}{suffix}"
         if rid in self.refs:
             return rid
         name, formula = METRICS.get(m.metric, (m.metric.replace("_", " ").capitalize(), m.formula))
@@ -227,7 +229,7 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
                inputs: dict[str, Any], inputs_by: str | None, inputs_version: int,
                documents: Iterable[Any], approval: Any, generated_by: str, generated_at: datetime,
                allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
-               anchor: AnchorAnalysis | None = None) -> ICNote:
+               anchor: AnchorAnalysis | None = None, band: PriceBand | None = None) -> ICNote:
     b = _Builder(fields)
     w = working
     b.metrics = {m.metric: m for m in w.metrics if m.period is None}
@@ -415,6 +417,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         rows=[r for r in offer_rows if any(r.cells)],
         caption="Where the documents print a figure that code can recompute, both are shown.")]))
 
+    sections += _band(b, band)
+
     anchor_section = _anchor(b, anchor)
     if anchor_section is not None:
         sections.append(anchor_section)
@@ -599,6 +603,30 @@ def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str
             "Cost of funds not worked out: enter the cost of funds and the days the bid money is blocked "
             "(issue close to refund)."))]))
     return blocks
+
+
+def _band(b: _Builder, band: PriceBand | None) -> list[Section]:
+    """Price-dependent figures at both ends of the band; the decision uses the upper band."""
+    if band is None or not band.rows:
+        return []
+    rows = []
+    for x in band.rows:
+        name = METRICS.get(x.metric, (x.metric.replace("_", " ").capitalize(), ""))[0]
+        label = f"{name}{', ' + x.period if x.period else ''}"
+        places = 1 if x.unit == "x" else 2
+        lo = b.calc(x.floor_metric, places, label=f"{label} at the lower band", suffix="-floor")
+        hi = b.calc(x.cap_metric, places, label=f"{label} at the upper band")
+        ch = b.derived(f"C-band-change-{x.metric}-{x.period or 'all'}", f"{label}: change across the band",
+                       x.change_pct, "percent", 2, "(upper band − lower band) ÷ lower band × 100", [lo, hi])
+        cells = [Part(ref=c) if c else None for c in (lo, hi, ch)]
+        if any(cells):
+            rows.append(Row(label=label, labels=b.labels([lo, hi, ch]), cells=cells))
+    if not rows:
+        return []
+    return [Section(id="band", title="Price band: both ends", blocks=[Table(
+        columns=["", "Lower band", "Upper band (used)", "Change"], rows=rows,
+        caption="The decision uses the upper band. Each figure is calculated at both ends from the same verified "
+                "inputs, so a figure published at the lower band does not need converting by hand.")])]
 
 
 def _statutory(b: _Builder, plan: AllotmentPlan, fv: str | None, post: str | None, inputs: dict[str, Any],

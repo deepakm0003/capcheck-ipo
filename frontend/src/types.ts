@@ -194,3 +194,23 @@ export interface AnchorAnalysis {
   metrics: CalculatedMetric[]; investors: AnchorInvestor[]; checks: AnchorCheck[];
   category_split: AnchorCategory[]; classification_rules: Record<string, string>; gaps: string[];
 }
+
+export interface BandPrinted {
+  end: "floor" | "cap"; stated: string | null; unit: string; computed: string | null; ok: boolean | null;
+  field_id: string | null; file_name: string | null; page: number | null; note: string;
+}
+
+export interface BandRow {
+  metric: string; period: string | null; unit: string; formula: string; floor: string | null; cap: string | null;
+  change_pct: string | null; printed: BandPrinted[]; printed_at: "floor" | "cap" | "both" | null;
+  exception: string | null; label: string | null; formula_text: string | null;
+}
+
+export interface BandPolicyLine {
+  rule_id: string; description: string; floor: string; cap: string; floor_actual: string | null; cap_actual: string | null;
+}
+
+export interface PriceBand {
+  floor_price: string | null; cap_price: string | null; used: "floor" | "cap"; width_pct: string | null;
+  rows: BandRow[]; gaps: string[]; policy: BandPolicyLine[]; policy_differs: string[];
+}

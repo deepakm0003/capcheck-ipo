@@ -34,7 +34,9 @@ from capcheck.domain.records import (
 )
 from capcheck.engine.allotment import DEFAULT_TIMES, AllotmentPlan, LimitResult, LimitsBook
 from capcheck.engine.anchor import AnchorAnalysis
+from capcheck.engine.band import PriceBand
 from capcheck.engine.working import MONEY_UNITS, PRICE_POINTS, Working, usable
+from capcheck.note.names import METRICS
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult
 from capcheck.store.repo import DocumentRecord, IPORecord
 
@@ -63,6 +65,8 @@ FINANCIAL_ROWS = [
     ("cash_and_bank_balances", "Cash and bank balances"),
 ]
 
+
+METRIC_LABELS = {k: v[0] for k, v in METRICS.items()}
 
 def ref(sheet: str, row: int, col: int) -> str:
     return f"'{sheet}'!{xl_rowcol_to_cell(row, col, row_abs=True, col_abs=True)}"
@@ -172,7 +176,10 @@ class _Book:
                  working: Working, policy: Policy, result: PolicyResult, facts: PolicyFacts,
                  generated_by: str, generated_at: datetime, allotment: AllotmentPlan | None = None,
                  limits: Sequence[LimitResult] = (), limits_book: LimitsBook | None = None,
-                 oversubscription_times: Sequence[Decimal] | None = None, anchor: AnchorAnalysis | None = None):
+                 oversubscription_times: Sequence[Decimal] | None = None, anchor: AnchorAnalysis | None = None,
+                 band: PriceBand | None = None):
+        self.band = band
+        self.band_cells: dict[str, str | None] = {}
         self.ipo, self.documents, self.working, self.policy, self.result = ipo, documents, working, policy, result
         self.anchor = anchor
         self.facts, self.generated_by, self.generated_at = facts, generated_by, generated_at
@@ -194,7 +201,8 @@ class _Book:
         self.checks_rows: list[int] = []
         # Sheet order as the reader sees it; Sources is written first because others link to it.
         self.ws = {name: self.wb.add_worksheet(name) for name in
-                   ["Cover", "Working", "Reconciliation", "Policy", "Allotment", "Anchor book", "Exceptions",
+                   ["Cover", "Working", "Price band", "Reconciliation", "Policy", "Allotment", "Anchor book",
+                    "Exceptions",
                     "Conflicts", "Sources"]}
 
     # --- Sources --------------------------------------------------------------------
@@ -402,6 +410,8 @@ class _Book:
             ws.write(r, 7, how, f.note)
         self.offer_cells = {"price": p, "post": post, "fv": fv, "lot": cell["min_bid_lot"],
                             "full_book": refs_.get("full_book")}
+        self.band_cells = {"floor": cell["price_band_lower"], "cap": cell["price_band_upper"], "post": post,
+                           "ofs": ofs, "emp": emp, "disc": disc, "eps": eps, "fbs": refs_.get("fbs")}
 
         # Financials block
         r += 2
@@ -644,6 +654,108 @@ class _Book:
             ws.write(r, 10, t.reason, f.wrap)
         ws.write(top + len(res.tests) + 2, 0, "Headroom is a formula on the bank's limits, not a bid suggestion.",
                  f.note)
+
+    # --- Price band -------------------------------------------------------------------
+
+    def write_price_band(self) -> None:
+        """Each price-dependent figure at the floor and the cap, as live formulas on the Working
+        sheet's verified inputs, checked against the engine; then the figures documents print."""
+        ws, f, band = self.ws["Price band"], self.f, self.band
+        ws.set_column(0, 0, 44)
+        ws.set_column(1, 6, 16)
+        ws.set_column(7, 7, 60)
+        ws.write(0, 0, "Price band: every price-based figure at both ends", f.title)
+        ws.write(1, 0, "The decision uses the upper band (cap). Sources often publish at the lower band (floor); "
+                       "both ends are calculated here from the same verified inputs.", f.subtitle)
+        c = {k: (f"'Working'!{v}" if v else None) for k, v in self.band_cells.items()}
+        if band is None:
+            ws.write(3, 0, "Price band not calculated.", f.note)
+            return
+        ws.write(3, 0, "Lower band, floor (INR per share)", f.label)
+        ws.write(4, 0, "Upper band, cap (INR per share): used", f.bold)
+        ends = {}
+        for r, key, value in ((3, "floor", band.floor_price), (4, "cap", band.cap_price)):
+            if c[key]:
+                ws.write_formula(r, 1, f"={c[key]}", f.num("rupee", "green"), num(value))
+                ends[key] = xl_rowcol_to_cell(r, 1)
+            else:
+                ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
+                ends[key] = None
+        ws.write(5, 0, "Band width (%)", f.label)
+        self._formula(ws, 5, 1, f"({ends['cap']}-{ends['floor']})/{ends['floor']}", [ends["cap"], ends["floor"]],
+                      "percent", float(band.width_pct / 100) if band.width_pct is not None else None,
+                      positive=[ends["floor"]] if ends["floor"] else [])
+
+        templates = {
+            "market_cap": ("{post}*{P}/10^7", ["post"], "crore", "post-offer shares x price / 1 crore"),
+            "offer_size": ("({ofs}*{P}-{emp}*{disc})/10^7", ["ofs", "emp", "disc"], "crore",
+                           "(offer shares x price - employee shares x discount) / 1 crore"),
+            "pe": ("{P}/{eps}", ["eps"], "multiple", "price / diluted EPS"),
+            "full_book": ("{fbs}*{P}/10^7", ["fbs"], "crore", "full book shares x price / 1 crore"),
+        }
+        top = 7
+        headers = ["Figure", "Lower band", "Upper band (used)", "Change", "Engine: lower", "Engine: upper", "Agrees",
+                   "How it is calculated"]
+        for j, h in enumerate(headers):
+            ws.write(top, j, h, f.header)
+        r = top
+        for row in band.rows:
+            r += 1
+            label = METRIC_LABELS.get(row.metric, row.metric.replace("_", " ").capitalize())
+            ws.write(r, 0, f"{label}{' ' + row.period if row.period else ''} ({row.unit})", f.label)
+            t = templates.get(row.metric)
+            kind = t[2] if t else "raw"
+            live = {}
+            for col, end, engine in ((1, "floor", row.floor), (2, "cap", row.cap)):
+                if t is None:
+                    ws.write(r, col, num(engine) if engine is not None else "", f.num(kind))
+                    live[end] = None
+                    continue
+                refs = {k: c.get(k) for k in t[1]}
+                expr = t[0].format(P=ends[end] or "", **{k: v or "" for k, v in refs.items()})
+                live[end] = self._formula(ws, r, col, expr, [ends[end], *refs.values()], kind,
+                                          num(engine) if engine is not None else None,
+                                          positive=[x for x in (refs.get("eps"),) if x])
+            if live.get("floor") and live.get("cap") and row.floor is not None and row.cap is not None:
+                lo, hi = live["floor"], live["cap"]
+                ws.write_formula(r, 3, f"=IF(AND(ISNUMBER({lo}),ISNUMBER({hi}),{lo}<>0),({hi}-{lo})/{lo},\"\")",
+                                 f.num("percent"), float(row.change_pct / 100) if row.change_pct is not None else "")
+            for col, engine in ((4, row.floor), (5, row.cap)):
+                if engine is not None:
+                    ws.write_number(r, col, float(engine), f.num(kind, "blue"))
+            if t is not None:
+                checks = []
+                pairs = ((live.get("floor"), xl_rowcol_to_cell(r, 4)), (live.get("cap"), xl_rowcol_to_cell(r, 5)))
+                for lv, ev in pairs:
+                    if lv:
+                        checks.append(f"IF(ISNUMBER({ev}),IF(ISNUMBER({lv}),ABS({lv}-{ev})<=1E-9*MAX(1,ABS({ev})),"
+                                      f"FALSE),NOT(ISNUMBER({lv})))")
+                if checks:
+                    ws.write_formula(r, 6, f'=IF(AND({",".join(checks)}),"yes","NO")', f.status("yes"), "yes")
+            ws.write(r, 7, t[3] if t else row.formula, f.note)
+
+        r += 2
+        ws.write(r, 0, "Figures the documents print at one end of the band", f.section)
+        r += 1
+        for j, h in enumerate(["Figure", "End", "Printed", "Unit", "Recomputed (same unit)", "Agrees", "", "Source"]):
+            ws.write(r, j, h, f.header)
+        any_printed = False
+        for row in band.rows:
+            for pr in row.printed:
+                any_printed = True
+                r += 1
+                label = METRIC_LABELS.get(row.metric, row.metric.replace("_", " ").capitalize())
+                ws.write(r, 0, label, f.label)
+                ws.write(r, 1, "lower band" if pr.end == "floor" else "upper band", f.text)
+                ws.write(r, 2, num(pr.stated) if pr.stated is not None else "", f.num("raw", "blue"))
+                ws.write(r, 3, pr.unit, f.text)
+                ws.write(r, 4, num(pr.computed) if pr.computed is not None else "", f.num("raw"))
+                status = "" if pr.ok is None else ("yes" if pr.ok else "NO")
+                ws.write(r, 5, status, f.status(status or "manual_review"))
+                ws.write(r, 7, f"{pr.file_name or 'document'}, page {pr.page or '?'}"
+                               f"{'' if pr.ok is not False else '; ' + pr.note}", f.note)
+        if not any_printed:
+            ws.write(r + 1, 0, "No document prints these figures at a named end of the band.", f.note)
 
     # --- Allotment and limits ----------------------------------------------------------
 
@@ -1204,6 +1316,7 @@ class _Book:
     def build(self) -> bytes:
         self.write_sources()
         self.write_working()
+        self.write_price_band()
         self.write_reconciliation()
         self.write_policy()
         self.write_allotment()
@@ -1222,8 +1335,8 @@ def build_ipo_working_xlsx(*, ipo: IPORecord, documents: Sequence[DocumentRecord
                            allotment: AllotmentPlan | None = None, limits: Sequence[LimitResult] = (),
                            limits_book: LimitsBook | None = None,
                            oversubscription_times: Sequence[Decimal] | None = None,
-                           anchor: AnchorAnalysis | None = None) -> bytes:
+                           anchor: AnchorAnalysis | None = None, band: PriceBand | None = None) -> bytes:
     book = _Book(ipo, documents, fields, working, policy, result, facts, generated_by, generated_at,
-                 allotment, limits, limits_book, oversubscription_times, anchor)
+                 allotment, limits, limits_book, oversubscription_times, anchor, band)
     book.approval = approval
     return book.build()
