@@ -61,7 +61,39 @@ FIELD_NAMES: dict[str, str] = {
     "pe_diluted_at_floor": "P/E at the floor price (diluted)",
     "peer_average_pe": "Peer average P/E",
     "weighted_average_ronw": "Weighted average return on net worth",
+    # offer timetable (RHP cover, NSE issue snapshot)
+    "anchor_bidding_date": "Anchor investor bidding date",
+    "offer_open_date": "Bid/offer opening date",
+    "offer_close_date": "Bid/offer closing date",
+    # anchor allocation letter
+    "anchor_allocation_date": "Anchor allocation date (letter)",
+    "anchor_shares_allocated": "Shares allocated to anchor investors",
+    "anchor_allocation_price": "Anchor investor allocation price",
+    "anchor_share_premium": "Share premium in the anchor price",
+    "anchor_total_amount": "Anchor allocation, total amount",
+    "anchor_mf_shares": "Shares allocated to domestic mutual fund schemes",
+    "anchor_mf_pct": "Domestic mutual funds, share of the anchor book",
+    "anchor_mf_count": "Domestic mutual funds (fund houses), as stated",
+    "anchor_mf_schemes": "Mutual fund schemes, as stated",
+    "anchor_mf_amount": "Amount allocated to domestic mutual fund schemes",
+    "anchor_insurer_shares": "Shares allocated to life insurers",
+    "anchor_insurer_pct": "Life insurers, share of the anchor book",
+    "anchor_insurer_count": "Life insurance companies, as stated",
+    "anchor_insurer_schemes": "Life insurer schemes, as stated",
+    "anchor_insurer_amount": "Amount allocated to life insurers",
+    # NSE security parameters (post anchor)
+    "qib_shares_net_of_anchor": "QIB portion after the anchor allocation, shares",
+    "nii_shares": "Non-institutional portion, shares",
+    "nii_big_shares": "Non-institutional portion above 10 lakh, shares",
+    "nii_small_shares": "Non-institutional portion 2 to 10 lakh, shares",
+    "retail_shares": "Retail portion, shares",
+    "total_issue_shares_ex_anchor": "Issue size after the anchor allocation, shares",
+    "qib_max_bid_shares": "Maximum QIB bid, shares",
+    "nii_max_bid_shares": "Maximum non-institutional bid, shares",
 }
+
+_ROW_CELLS = {"name": "name", "shares": "shares", "pct": "share of the anchor portion, as printed", "price": "price",
+              "amount": "amount", "category": "category"}
 
 # metric -> (name, formula in words)
 METRICS: dict[str, tuple[str, str]] = {
@@ -98,6 +130,32 @@ METRICS: dict[str, tuple[str, str]] = {
     "debt_to_equity": ("Debt to equity", "(long-term + short-term borrowings) ÷ total equity"),
     "revenue_growth": ("Revenue growth", "(this year − previous year) ÷ previous year × 100"),
     "pat_growth": ("PAT growth", "(this year − previous year) ÷ previous year × 100"),
+    # anchor book
+    "anchor_book_shares": ("Anchor book (shares)", "sum of the shares allocated to each anchor investor"),
+    "anchor_book_crore": ("Anchor book", "anchor book shares × allocation price ÷ 1,00,00,000"),
+    "anchor_investor_count": ("Anchor investors", "rows in the allocation table"),
+    "anchor_share_pct": ("Share of the anchor book", "shares ÷ anchor book shares × 100"),
+    "anchor_top5_shares": ("Five largest allocations (shares)", "sum of the five largest allocations"),
+    "anchor_top5_pct": ("Five largest allocations, share of the book", "five largest ÷ anchor book shares × 100"),
+    "anchor_top10_shares": ("Ten largest allocations (shares)", "sum of the ten largest allocations"),
+    "anchor_top10_pct": ("Ten largest allocations, share of the book", "ten largest ÷ anchor book shares × 100"),
+    "anchor_domestic_mutual_fund_shares": ("Domestic mutual fund schemes (shares)",
+                                           "sum over investors the letter lists as mutual fund schemes"),
+    "anchor_domestic_mutual_fund_pct": ("Domestic mutual fund schemes, share of the book",
+                                        "mutual fund shares ÷ anchor book shares × 100"),
+    "anchor_life_insurer_shares": ("Life insurers (shares)", "sum over investors the letter lists as life insurers"),
+    "anchor_life_insurer_pct": ("Life insurers, share of the book", "life insurer shares ÷ anchor book shares × 100"),
+    "anchor_unclassified_shares": ("Not categorised in the letter (shares)",
+                                   "sum over investors the letter lists in neither sub-table"),
+    "anchor_unclassified_pct": ("Not categorised in the letter, share of the book",
+                                "uncategorised shares ÷ anchor book shares × 100"),
+    "anchor_allowed_shares": ("Anchor portion the RHP allows (shares)",
+                              "net offer × QIB portion % ÷ 100 × anchor portion % ÷ 100"),
+    "qib_shares_incl_anchor": ("QIB portion including anchor (shares)", "QIB after anchor + anchor allocation"),
+    "non-institutional_portion_shares": ("Non-institutional portion per the RHP (shares)",
+                                         "net offer × non-institutional portion % ÷ 100"),
+    "retail_portion_shares": ("Retail portion per the RHP (shares)", "net offer × retail portion % ÷ 100"),
+    "issue_shares_incl_anchor": ("Issue size including anchor (shares)", "issue after anchor + anchor allocation"),
 }
 
 RULE_NAMES: dict[str, str] = {
@@ -133,4 +191,7 @@ INPUT_NAMES: dict[str, tuple[str, str]] = {  # key -> (name, unit)
 
 
 def field_name(field: str) -> str:
+    if field.startswith("anchor_investor_"):
+        _, _, serial, cell = field.split("_", 3)
+        return f"Anchor investor {int(serial)}, {_ROW_CELLS.get(cell, cell)}"
     return FIELD_NAMES.get(field, field.replace("_", " ").capitalize())

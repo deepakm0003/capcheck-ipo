@@ -131,6 +131,22 @@ def test_application_drives_allotment_scenarios_and_limits(env):
     assert client.post(f"/api/ipos/{ipo_id}/policy/evaluate", json=bad).status_code == 422
 
 
+def test_price_band_shows_both_ends_and_where_the_policy_depends_on_it(env):
+    client, repo, _, _ = env
+    ipo_id = new_ipo(client)
+    # 2.9 crore post-offer shares: market cap ₹1,928.5 cr at the floor, ₹2,030 cr at the cap.
+    fields = tonbo_like(fld("post_offer_shares", "29000000", unit="count"))
+    repo.add_fields([f.model_copy(update={"ipo_id": UUID(ipo_id)}) for f in fields], reason="test seed")
+    data = client.get(f"/api/ipos/{ipo_id}/price-band").json()
+    assert data["used"] == "cap" and Decimal(data["floor_price"]) == 665 and Decimal(data["cap_price"]) == 700
+    mcap = next(r for r in data["rows"] if r["metric"] == "market_cap")
+    assert Decimal(mcap["floor"]) == Decimal("1928.5") and Decimal(mcap["cap"]) == Decimal("2030")
+    assert data["policy_differs"] == ["min_market_cap"]
+    line = next(x for x in data["policy"] if x["rule_id"] == "min_market_cap")
+    assert (line["floor"], line["cap"]) == ("fail", "pass")
+    assert client.get(f"/api/ipos/{uuid4()}/price-band").status_code == 404
+
+
 def test_export_working_xlsx(env):
     client, repo, audit, tmp_path = env
     ipo_id = new_ipo(client)

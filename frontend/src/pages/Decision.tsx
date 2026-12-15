@@ -3,7 +3,10 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
-import type { AnalystInputs, ComplianceTest, InputsOut, LimitResult, LimitsBook, PolicyResult, RuleStatus } from "../types";
+import type {
+  AnalystInputs, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, InputsOut, LimitResult, LimitsBook,
+  PolicyResult, PriceBand, RuleStatus,
+} from "../types";
 import type { ValMetric, Valuation } from "../types";
 import "./decision.css";
 
@@ -158,6 +161,88 @@ function Capacity({ r, proposed, setProposed, editable, derived }: {
           : max !== null && <span className="cap-left">₹{crore(String(max - p))} cr of room left after this allotment</span>}
       </label>
     </div>
+  );
+}
+
+const BAND_NAMES: Record<string, string> = {
+  market_cap: "Market capitalisation", offer_size: "Offer size (net of employee discount)", pe: "P/E (diluted EPS)",
+  full_book: "Full book", pb: "Price to book", ev_ebitda: "EV / EBITDA",
+};
+
+function bandValue(v: string | null, unit: string): string {
+  if (v === null) return "—";
+  if (unit === "INR crore") return `₹${fmt(v)} cr`;
+  if (unit === "INR") return `₹${fmt(v)}`;
+  if (unit === "x") return `${fmt(v, 1)}×`;
+  return fmt(v);
+}
+
+function printedText(p: BandPrinted): string {
+  const v = p.stated === null ? "—" : Number(p.stated).toLocaleString("en-IN");
+  return `${v}${p.unit === "x" ? "×" : ` ${p.unit.replace("INR ", "₹ ")}`}`;
+}
+
+/** Every price-dependent figure at the floor and the cap. The bank decides at the cap; sources
+ * often publish at the floor, and this replaces converting them by hand. */
+function PriceBandCard({ ipoId, version }: { ipoId: string; version: number | undefined }) {
+  const q = useQuery({
+    queryKey: ["price-band", ipoId, version],
+    queryFn: () => api.get<PriceBand>(`/api/ipos/${ipoId}/price-band`),
+  });
+  const b = q.data;
+  if (!b) return null;
+  const differs = b.policy.filter((p) => b.policy_differs.includes(p.rule_id));
+  return (
+    <section className="card pb-card">
+      <div className="pb-head">
+        <div>
+          <div className="dk-label">Upper and lower price band</div>
+          <h3>Every price-based figure at both ends of the band</h3>
+          <p className="small muted">The decision uses the upper band. Figures a document prints at either end are
+            recalculated there; the other end comes from the same formula, not from scaling the printed number.</p>
+        </div>
+        <div className="pb-prices">
+          <div><span className="dk-label">Lower band</span><strong className="num">₹{fmt(b.floor_price)}</strong></div>
+          <div className="pb-used"><span className="dk-label">Upper band · used</span><strong className="num">₹{fmt(b.cap_price)}</strong></div>
+          {b.width_pct && <div><span className="dk-label">Band width</span><strong className="num">{fmt(b.width_pct, 2)}%</strong></div>}
+        </div>
+      </div>
+      <table className="pb-table">
+        <thead>
+          <tr><th>Figure</th><th>Lower band</th><th>Upper band (used)</th><th>Change</th><th>Printed in the documents</th></tr>
+        </thead>
+        <tbody>
+          {b.rows.map((r) => (
+            <tr key={`${r.metric}-${r.period ?? ""}`}>
+              <td><strong>{r.label ?? BAND_NAMES[r.metric] ?? r.metric.replace(/_/g, " ")}</strong>{r.period && <span className="muted small"> {r.period}</span>}
+                <div className="small muted pb-formula">{r.formula_text ?? r.formula}</div></td>
+              <td className="num">{bandValue(r.floor, r.unit)}</td>
+              <td className="num pb-cap">{bandValue(r.cap, r.unit)}</td>
+              <td className="num">{r.change_pct === null ? "—" : `+${fmt(r.change_pct, 2)}%`}</td>
+              <td className="small">
+                {r.printed.length === 0 ? <span className="muted">not printed: calculated at both ends</span>
+                  : r.printed.map((p) => (
+                    <div key={p.end} className={`pb-printed${p.ok === false ? " bad" : ""}`}>
+                      <span className={`chip${p.ok ? " ok" : p.ok === false ? " bad" : ""}`}>
+                        {p.ok ? "✓" : p.ok === false ? "✕" : "?"} {p.end === "floor" ? "lower" : "upper"}</span>{" "}
+                      {printedText(p)}{p.file_name && <span className="muted"> · {p.file_name} p{p.page}</span>}
+                      {p.ok === false && <div className="pb-note">{p.note}</div>}
+                    </div>
+                  ))}
+                {r.printed_at === "floor" && <div className="pb-note">printed at the lower band only: upper band calculated</div>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className={`small pb-policy${differs.length ? " bad" : ""}`}>
+        {differs.length === 0
+          ? "Every policy check gives the same result at both ends of the band."
+          : <>The result changes across the band for: {differs.map((d) => `${RULE_NAMES[d.rule_id] ?? d.description} (lower band: ${d.floor}, upper band: ${d.cap})`).join("; ")}.
+            The decision uses the upper band.</>}
+      </p>
+      {b.gaps.length > 0 && <p className="small muted">{b.gaps.join(" · ")}</p>}
+    </section>
   );
 }
 
@@ -537,6 +622,129 @@ function RuleCard({ t }: { t: ComplianceTest }) {
   );
 }
 
+const CATEGORY_CLASS: Record<string, string> = {
+  domestic_mutual_fund: "ab-mf", life_insurer: "ab-ins", unclassified: "ab-unc",
+};
+
+function CheckLine({ c }: { c: AnchorCheck }) {
+  const [cls, mark] = c.ok === true ? ["ok", "✓"] : c.ok === false ? ["bad", "✕"] : ["na", "?"];
+  const rel = c.relation === "=" ? "=" : c.relation === "<=" ? "≤" : "≥";
+  return (
+    <li className={`ab-check ${cls}`}>
+      <span className={`chip ${cls === "ok" ? "ok" : cls === "bad" ? "bad" : ""}`}>{mark}</span>
+      <span className="ab-check-name">{c.name}</span>
+      <span className="num small muted">
+        {c.stated !== null && c.computed !== null
+          ? `${fmt(c.stated, c.unit === "percent" ? 2 : 0)} ${rel} ${fmt(c.computed, c.unit === "percent" ? 2 : 0)}`
+          : c.note}
+      </span>
+    </li>
+  );
+}
+
+/** The anchor book from the allocation letter: rows, concentration, the letter's own split
+ *  recomputed, and the issue split checked against the RHP. Categories are the letter's. */
+function AnchorBook({ ipoId }: { ipoId: string }) {
+  const q = useQuery({ queryKey: ["anchor", ipoId], queryFn: () => api.get<AnchorAnalysis>(`/api/ipos/${ipoId}/anchor`) });
+  const a = q.data;
+  if (!a) return null;
+  if (!a.available) {
+    return (
+      <section className="card ab-card">
+        <div className="dk-label">Anchor book</div>
+        <p className="muted ab-empty">No anchor allocation letter has been read. Upload it on the Documents tab as
+          “Anchor allocation letter” and press Read values; the NSE post-anchor snapshot adds the category split.</p>
+      </section>
+    );
+  }
+  const m = Object.fromEntries(a.metrics.filter((x) => x.period === null).map((x) => [x.metric, x]));
+  const val = (k: string, digits = 2) => fmt(m[k]?.result ?? null, digits);
+  const bookShares = m.anchor_book_shares?.result ? Number(m.anchor_book_shares.result) : 0;
+  const date = a.allocation_date ? new Date(a.allocation_date.value).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  const within = a.checks.find((c) => c.name.startsWith("anchor allocation within"));
+  return (
+    <section className="card ab-card">
+      <div className="ab-head">
+        <div>
+          <div className="dk-label">Anchor book</div>
+          <h3>What the anchor allocation letter records</h3>
+          <p className="small muted">Letter dated {date}: {val("anchor_investor_count", 0)} anchor investors at
+            ₹{a.price ? fmt(a.price.value) : "—"} per share. Each figure is read from the letter and recomputed from its rows.</p>
+        </div>
+        <div className="ab-stats">
+          <div className="ab-stat"><span className="dk-label">Anchor book</span>
+            <strong className="num">₹{val("anchor_book_crore")} cr</strong>
+            <span className="small muted num">{fmt(String(bookShares), 0)} shares</span></div>
+          <div className="ab-stat"><span className="dk-label">Five largest</span>
+            <strong className="num">{val("anchor_top5_pct", 1)}%</strong><span className="small muted">of the book</span></div>
+          <div className="ab-stat"><span className="dk-label">Ten largest</span>
+            <strong className="num">{val("anchor_top10_pct", 1)}%</strong><span className="small muted">of the book</span></div>
+          <div className={`ab-stat${within?.ok === false ? " bad" : ""}`}><span className="dk-label">RHP anchor portion</span>
+            <strong className="num">{val("anchor_allowed_shares", 0)}</strong>
+            <span className="small muted">{within?.ok === true ? "allocation within it" : within?.ok === false ? "allocation exceeds it" : "not checked"}</span></div>
+        </div>
+      </div>
+
+      <div className="ab-split">
+        <div className="ab-bar" aria-hidden>
+          {a.category_split.map((c) => (
+            <i key={c.category} className={CATEGORY_CLASS[c.category]}
+              style={{ width: `${c.pct?.result ? Number(c.pct.result) : 0}%` }} title={c.name} />
+          ))}
+        </div>
+        <ul className="ab-legend">
+          {a.category_split.map((c) => (
+            <li key={c.category}><i className={CATEGORY_CLASS[c.category]} />
+              <span>{c.name}</span>
+              <strong className="num">{c.pct?.result ? fmt(c.pct.result, 1) : "—"}%</strong>
+              <span className="small muted num">{c.investors} rows{c.stated_pct ? `, letter says ${fmt(c.stated_pct.value)}%` : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <ul className="ab-checks">
+        {a.checks.map((c) => <CheckLine key={c.name} c={c} />)}
+      </ul>
+
+      <table className="ab-table">
+        <thead>
+          <tr><th>#</th><th>Anchor investor</th><th>Category (letter)</th><th>Shares</th><th>Share of book</th><th>Printed</th><th>Amount</th></tr>
+        </thead>
+        <tbody>
+          {a.investors.map((inv) => (
+            <tr key={inv.serial} className={inv.usable ? "" : "ab-unverified"}>
+              <td className="num">{inv.serial}</td>
+              <td>
+                {inv.name ? inv.name.value : <span className="muted">not read</span>}
+                {inv.name && inv.name.confidence !== "GREEN" && (
+                  <span className="chip warn ab-conf" title="Printed once in the letter: a person confirms it on the Review tab">unconfirmed</span>
+                )}
+              </td>
+              <td><span className={`ab-cat ${CATEGORY_CLASS[inv.category?.value ?? "unclassified"]}`}>
+                {(inv.category?.value ?? "unclassified").replaceAll("_", " ")}</span></td>
+              <td className="num">{inv.shares ? fmt(inv.shares.value, 0) : "—"}</td>
+              <td className="num">{inv.share_pct?.result ? `${fmt(inv.share_pct.result)}%` : "—"}</td>
+              <td className="num muted">{inv.pct_stated ? `${fmt(inv.pct_stated.value)}%` : "—"}</td>
+              <td className="num">{inv.amount ? `₹${fmt(String(Number(inv.amount.value) / 1e7))} cr` : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <details className="ab-rules">
+        <summary>How investors are categorised</summary>
+        <ul>
+          {Object.entries(a.classification_rules).map(([k, v]) => (
+            <li key={k}><span className={`ab-cat ${CATEGORY_CLASS[k]}`}>{k.replaceAll("_", " ")}</span> {v}</li>
+          ))}
+        </ul>
+      </details>
+      {a.gaps.length > 0 && <p className="small muted ab-gaps">{a.gaps.join(". ")}.</p>}
+    </section>
+  );
+}
+
 export function Decision({ ipoId }: { ipoId: string }) {
   const me = useUser();
   const qc = useQueryClient();
@@ -585,9 +793,11 @@ export function Decision({ ipoId }: { ipoId: string }) {
           editable={editable} />
       </div>
       <KeyFacts r={r} />
+      <PriceBandCard ipoId={ipoId} version={saved.data?.version} />
       <ValuationCard ipoId={ipoId} />
       <Allotment r={r} values={values} set={set} editable={editable} />
       <Limits r={r} book={values.limits_book} setBook={setBook} editable={editable} />
+      <AnchorBook ipoId={ipoId} />
       {dirty && (
         <div className="what-if-bar small">
           <span className="chip warn">What-if</span> These results use figures that are not saved.

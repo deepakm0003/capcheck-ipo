@@ -1,0 +1,30 @@
+# Answer key: Tonbo Imaging India Limited, NSE "Security Parameters (Post Anchor)" sheet.
+#
+# Built by reading the page text directly, independently of the CapCheck extractor.
+# Pages are physical PDF pages. Values as printed, commas removed; dates are ISO.
+
+document: POSTANCHOR_PARAMETERS_TONBO.pdf
+doc_type: nse_post_anchor
+sha256: 57ce4638d8d3215b914e927f715c849280063d582df6fdff5040150c85af1c87
+spot_checked_by: null
+role: development
+
+fields:
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-10-15"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-10-19"}
+  - {field: price_band_lower, unit: INR, page: 1, value: "665"}
+  - {field: price_band_upper, unit: INR, page: 1, value: "700"}
+  - {field: face_value, unit: INR, page: 1, value: "2"}
+  - {field: min_bid_lot, unit: count, page: 1, value: "21"}
+  - {field: employee_discount, unit: INR, page: 1, value: "65"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "12174046"}
+  - {field: employee_reservation_shares, unit: count, page: 1, value: "14000"}
+  - {field: anchor_shares_allocated, unit: count, page: 1, value: "3648013"}
+  - {field: qib_shares_net_of_anchor, unit: count, page: 2, value: "2432009"}
+  - {field: nii_shares, unit: count, page: 2, value: "1824007"}
+  - {field: nii_big_shares, unit: count, page: 2, value: "1216005"}
+  - {field: nii_small_shares, unit: count, page: 2, value: "608002"}
+  - {field: retail_shares, unit: count, page: 2, value: "4256017"}
+  - {field: total_issue_shares_ex_anchor, unit: count, page: 2, value: "8526033"}
+  - {field: qib_max_bid_shares, unit: count, page: 2, value: "8512014"}
+  - {field: nii_max_bid_shares, unit: count, page: 2, value: "6080004"}

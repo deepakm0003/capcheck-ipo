@@ -49,6 +49,8 @@ from capcheck.auth import NAME_RE, LoginThrottle, issue_token
 from capcheck.config import check_settings, get_settings
 from capcheck.domain.records import AuditEvent, CalculatedMetric, ComplianceTest, Confidence, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
+from capcheck.engine.anchor import AnchorAnalysis, analyse_anchor
+from capcheck.engine.band import PriceBand, build_band
 from capcheck.engine.valuation import Valuation, analyse_valuation
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
@@ -58,6 +60,7 @@ from capcheck.ingest.validate import UploadRejected, check_pdf
 from capcheck.note.builder import build_note
 from capcheck.note.docx_export import build_note_docx
 from capcheck.note.model import ICNote
+from capcheck.note.names import METRICS
 from capcheck.pipeline.jobs import dispatch
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult, capacity, evaluate, load_policy
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store  # noqa: F401  (tests override these)
@@ -278,6 +281,7 @@ class DocType(StrEnum):
     PRICE_BAND_AD = "price_band_ad"
     ABRIDGED_PROSPECTUS = "abridged_prospectus"
     ANCHOR_LETTER = "anchor_letter"
+    NSE_POST_ANCHOR = "nse_post_anchor"  # NSE security parameters (post anchor) or issue information snapshot
     POLICY = "investment_policy"
     EXPOSURE = "exposure_summary"
     MARKET_SNAPSHOT = "market_snapshot"
@@ -471,6 +475,46 @@ def _working(repo: Repository, ipo_id: UUID, price_point: str) -> Working:
     return build_working(ipo_id, repo.latest_fields(ipo_id), price_point)
 
 
+@app.get("/api/ipos/{ipo_id}/anchor", response_model=AnchorAnalysis)
+def get_anchor(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> AnchorAnalysis:
+    """The anchor book from the allocation letter: rows, concentration, the letter's own split
+    recomputed, and the NSE's post-anchor category split checked against the RHP."""
+    repo.get_ipo(ipo_id)
+    return analyse_anchor(ipo_id, repo.latest_fields(ipo_id))
+
+
+class BandPolicyLine(BaseModel):
+    rule_id: str
+    description: str
+    floor: str
+    cap: str
+    floor_actual: str | None
+    cap_actual: str | None
+
+
+class PriceBandOut(PriceBand):
+    policy: list[BandPolicyLine]  # each check at both ends of the band
+    policy_differs: list[str]  # rules whose result depends on where in the band the issue prices
+
+
+@app.get("/api/ipos/{ipo_id}/price-band", response_model=PriceBandOut)
+def get_price_band(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> PriceBandOut:
+    """Every price-dependent figure at the floor and the cap, and the policy checks at both ends.
+    The decision is made at the cap; the floor view replaces the desk's manual conversion of
+    figures published at the lower end of the band."""
+    repo.get_ipo(ipo_id)
+    band = build_band(ipo_id, repo.latest_fields(ipo_id))
+    for row in band.rows:
+        row.label, row.formula_text = METRICS.get(row.metric, (None, None))
+    floor, cap = _policy(repo, ipo_id, None, "floor").result, _policy(repo, ipo_id, None, "cap").result
+    floor_by = {t.rule_id: t for t in floor.tests}
+    lines = [BandPolicyLine(rule_id=t.rule_id, description=t.description, floor=floor_by[t.rule_id].status.value,
+                            cap=t.status.value, floor_actual=floor_by[t.rule_id].actual, cap_actual=t.actual)
+             for t in cap.tests if t.rule_id in floor_by]
+    return PriceBandOut(**band.model_dump(), policy=lines,
+                        policy_differs=[x.rule_id for x in lines if x.floor != x.cap])
+
+
 @app.get("/api/ipos/{ipo_id}/working", response_model=WorkingOut)
 def get_working(ipo_id: UUID, repo: RepoDep, _user: UserDep, price_point: PricePoint = "cap") -> WorkingOut:
     """Metrics calculated in code from verified fields, and the document figures they reproduce."""
@@ -650,6 +694,8 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
                                   generated_at=now, approval=approval.label, allotment=ev.allotment,
                                   limits=ev.limits, limits_book=_stored_inputs(repo, ipo_id).limits_book,
                                   oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times,
+                                  anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)),
+                                  band=build_band(ipo_id, repo.latest_fields(ipo_id)),
                                   valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
@@ -680,7 +726,9 @@ def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
         inputs=rec.values if rec else {}, inputs_by=rec.created_by if rec else None,
         inputs_version=rec.version if rec else 0, documents=repo.list_documents(ipo_id),
         approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC),
-        allotment=ev.allotment, limits=ev.limits, valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
+        allotment=ev.allotment, limits=ev.limits, anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)),
+        band=build_band(ipo_id, repo.latest_fields(ipo_id)),
+        valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
 
 
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)

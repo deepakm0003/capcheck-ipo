@@ -11,6 +11,7 @@ import pytest
 from pycel import ExcelCompiler
 
 from capcheck.domain.records import Confidence, ValidationStatus
+from capcheck.engine.band import build_band
 from capcheck.engine.working import build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.policy.engine import evaluate, load_policy
@@ -25,7 +26,7 @@ def workbook(fields, **analyst):
     policy = load_policy()
     data = build_ipo_working_xlsx(ipo=ipo, documents=[], fields=fields, working=w, policy=policy,
                                   result=evaluate(IPO, facts, policy), facts=facts, generated_by="maker.1",
-                                  generated_at=datetime(2026, 12, 14, tzinfo=UTC))
+                                  generated_at=datetime(2026, 12, 14, tzinfo=UTC), band=build_band(IPO, fields))
     return data, w
 
 
@@ -46,9 +47,8 @@ def find_row(ws, label: str) -> int:
 def test_every_formula_evaluates_and_agrees_with_the_engine(tmp_path):
     data, _ = workbook(tonbo_like(), free_float_pct=Decimal("21.25"))
     wb, xl = compile_book(data, tmp_path)
-    assert wb.sheetnames == ["Cover", "Working", "Valuation", "Reconciliation", "Policy", "Allotment", "Exceptions",
-                             "Conflicts",
-                            "Sources"]
+    assert wb.sheetnames == ["Cover", "Working", "Price band", "Valuation", "Reconciliation", "Policy", "Allotment",
+                             "Anchor book", "Exceptions", "Conflicts", "Sources"]
     formulas = [f"{ws.title}!{c.coordinate}" for ws in wb.worksheets for row in ws.iter_rows() for c in row
                 if isinstance(c.value, str) and c.value.startswith("=")]
     assert len(formulas) > 80
@@ -127,6 +127,26 @@ def test_workbook_is_readable_without_recalculation():
     wb = openpyxl.load_workbook(io.BytesIO(data), data_only=True)  # cached values only
     working = wb["Working"]
     assert working.cell(find_row(working, "Market capitalisation at price used"), 2).value == pytest.approx(4009.747)
+
+
+def test_price_band_sheet_calculates_both_ends_live(tmp_path):
+    fields = tonbo_like(fld("qib_portion_pct", "50", unit="percent"),
+                        fld("anchor_portion_pct_of_qib", "60", unit="percent"),
+                        fld("market_cap_at_floor_million", "38000.00", unit="INR million"))
+    data, _ = workbook(fields)
+    wb, xl = compile_book(data, tmp_path)
+    ws = wb["Price band"]
+    band = build_band(IPO, fields)
+    first = find_row(ws, "Figure") + 1
+    for i, row in enumerate(band.rows):
+        r = first + i
+        assert round(xl.evaluate(f"'Price band'!B{r}"), 6) == round(float(row.floor), 6)
+        assert round(xl.evaluate(f"'Price band'!C{r}"), 6) == round(float(row.cap), 6)
+        assert xl.evaluate(f"'Price band'!G{r}") == "yes"
+    assert round(xl.evaluate("'Price band'!B6"), 6) == round(float(band.width_pct / 100), 6)
+    printed = [ws.cell(r, 6).value for r in range(first + len(band.rows), ws.max_row + 1)
+               if ws.cell(r, 2).value in ("lower band", "upper band")]
+    assert "NO" in printed  # the wrong lower-band market cap is flagged
 
 
 def test_allotment_sheet_formulas_agree_with_the_engine(tmp_path):
