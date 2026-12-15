@@ -41,16 +41,18 @@ class ReviewIn(BaseModel):
 
     period: str | None = Field(default=None, max_length=40)
     expected_version: int = Field(ge=1)
-    action: Literal["accept", "correct"]
+    action: Literal["accept", "correct", "resolve"]
     value: Decimal | None = None
+    reading: int | None = Field(default=None, ge=0, le=20)  # for "resolve": which source's reading
     reason: str | None = Field(default=None, max_length=1000)
 
 
 @router.post("/ipos/{ipo_id}/fields/{field_name}/review", response_model=ExtractedField)
 def review(ipo_id: UUID, field_name: str, body: ReviewIn, repo: RepoDep, audit: AuditDep,
            user: MakerDep) -> ExtractedField:
-    """Accept a value as stated in the document, or correct it with a reason. Adds a version;
-    the earlier ones stay. expected_version stops two people overwriting each other."""
+    """Accept a value as stated in the document, correct it with a reason, or resolve a conflict
+    by choosing one source's reading with a reason. Adds a version; the earlier ones stay.
+    expected_version stops two people overwriting each other."""
     repo.get_ipo(ipo_id)
     history = repo.field_history(ipo_id, field_name, body.period)
     if not history:
@@ -58,7 +60,7 @@ def review(ipo_id: UUID, field_name: str, body: ReviewIn, repo: RepoDep, audit: 
     latest = history[-1]
     try:
         new = review_field(latest, user=user.name, action=body.action, expected_version=body.expected_version,
-                           value=body.value, reason=body.reason)
+                           value=body.value, reason=body.reason, reading=body.reading)
     except ReviewError as exc:
         raise _fail(exc) from exc
     [saved] = repo.add_fields([new], reason=new.reason or "reviewed")

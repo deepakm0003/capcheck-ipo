@@ -92,7 +92,8 @@ class Document(Base):
     page_count: Mapped[int] = mapped_column(Integer)
     original_key: Mapped[str] = mapped_column(String(500))  # hashed original, never served
     sanitised_key: Mapped[str | None] = mapped_column(String(500))  # copy shown in the viewer
-    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # for market snapshots
+    retrieved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # when downloaded
+    source_url: Mapped[str | None] = mapped_column(String(2000))  # where it was downloaded from
     uploaded_by: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = _created()
 
@@ -127,6 +128,7 @@ class ExtractedField(Base):
     note: Mapped[str | None] = mapped_column(Text)
     created_by: Mapped[str] = mapped_column(String(100))
     reason: Mapped[str | None] = mapped_column(Text)  # mandatory for human corrections
+    readings: Mapped[list | None] = mapped_column(JSONB)  # each source's reading when sources disagree
     created_at: Mapped[datetime] = _created()
 
     __table_args__ = (

@@ -48,3 +48,26 @@ def dispatch(job_id: UUID, *, repo, store, audit) -> None:
         threading.Thread(target=run_job, args=(job_id,), kwargs=kwargs, daemon=True).start()
     else:
         run_job(job_id, **kwargs)
+
+
+def dispatch_many(job_ids: list[UUID], *, repo, store, audit) -> None:
+    """Several documents, read one after another in the order given. The order matters: each
+    document is cross-checked against the ones read before it (the RHP first, then the ad, the
+    anchor letter and the exchange's sheets). With Redis the parse queue keeps the order."""
+    backend = get_settings().job_backend
+    if backend == "rq":
+        for job_id in job_ids:
+            _queue(PARSE_QUEUE).enqueue(run_job_by_id, str(job_id), job_timeout=JOB_TIMEOUT_SECONDS)
+        return
+
+    def then(jid: UUID) -> None:
+        run_label_check_job(jid, repo=repo, audit=audit)
+
+    def run_all() -> None:
+        for job_id in job_ids:
+            run_job(job_id, repo=repo, store=store, audit=audit, after=then)
+
+    if backend == "thread":
+        threading.Thread(target=run_all, daemon=True).start()
+    else:
+        run_all()

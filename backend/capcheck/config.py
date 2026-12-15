@@ -61,6 +61,7 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 60
     max_pdf_pages: int = 800
+    link_downloads: bool = True  # fetch a pasted PDF link from the API (one request, public hosts only)
 
 
 DEV_ENVS = {"dev", "test"}

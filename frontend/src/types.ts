@@ -6,7 +6,24 @@ export interface Ipo { id: string; issuer_name: string; board: string; created_b
 export interface Doc {
   id: string; ipo_id: string; file_name: string; doc_type: string; confidentiality: string;
   sha256: string; size_bytes: number; page_count: number;
+  source_url: string | null; retrieved_at: string | null;
   active_content_removed: string[]; warnings: string[];
+  classified: Classification | null;
+}
+
+/** CapCheck's reading of a document's type from its own opening pages. */
+export interface Classification { doc_type: string; sure: boolean; reason: string }
+
+export interface RunOut { jobs: Job[]; skipped: { document_id: string; file_name: string; why: string }[] }
+
+export interface NeededDoc { doc_type: string; label: string; required: boolean; have: boolean; how: string }
+
+/** Where the one-step flow ends: what was read, the answer, and what a person still has to do. */
+export interface Results {
+  documents: Doc[]; jobs: Job[]; running: number; needed: NeededDoc[];
+  counts: Record<Confidence, number>; open_items: number; open_critical: number;
+  conflicts: number; conflicts_suggested: number; inputs_missing: string[];
+  conclusion: string | null; binding_rule: string | null; tests: ComplianceTest[]; approval: string;
 }
 
 export interface Job {
@@ -26,7 +43,13 @@ export interface Field {
   field: string; value: string | null; unit: string | null; period: string | null; basis: string;
   source: SourceRef | null; extractors: string[]; confidence: Confidence; status: string;
   criticality: "critical" | "non_critical"; checks_passed: string[]; checks_failed: string[];
-  note: string | null; reason: string | null; created_by: string;
+  note: string | null; reason: string | null; created_by: string; readings: SourceReading[];
+}
+
+/** One source's reading of a field the sources disagree on; rank 1 is the stock exchange. */
+export interface SourceReading {
+  value: string; unit: string | null; source: SourceRef; doc_type: string; rank: number; authority: string;
+  suggested: boolean;
 }
 
 export interface FieldsOut { ipo_id: string; counts: Record<Confidence, number>; fields: Field[] }

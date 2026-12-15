@@ -17,8 +17,10 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Any
+from urllib.parse import urlsplit
 from uuid import UUID
 
+import httpx
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -47,7 +49,15 @@ from capcheck.api.review import router as review_router
 from capcheck.audit.chain import verify_chain
 from capcheck.auth import NAME_RE, LoginThrottle, issue_token
 from capcheck.config import check_settings, get_settings
-from capcheck.domain.records import AuditEvent, CalculatedMetric, ComplianceTest, Confidence, ExtractedField
+from capcheck.domain.records import (
+    AuditEvent,
+    CalculatedMetric,
+    ComplianceTest,
+    Confidence,
+    Criticality,
+    ExtractedField,
+    ValidationStatus,
+)
 from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
 from capcheck.engine.anchor import AnchorAnalysis, analyse_anchor
 from capcheck.engine.band import PriceBand, build_band
@@ -60,8 +70,11 @@ from capcheck.note.builder import build_note
 from capcheck.note.docx_export import build_note_docx
 from capcheck.note.model import ICNote
 from capcheck.note.names import METRICS
-from capcheck.pipeline.jobs import dispatch
+from capcheck.pipeline.classify import Classification, classify
+from capcheck.pipeline.jobs import dispatch, dispatch_many
+from capcheck.pipeline.links import LinkRefused, fetch_pdf
 from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult, capacity, evaluate, load_policy
+from capcheck.review import open_items, reviewed_by_person
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store  # noqa: F401  (tests override these)
 from capcheck.store.repo import (
     AnalystInputsRecord,
@@ -281,6 +294,8 @@ class DocType(StrEnum):
     ABRIDGED_PROSPECTUS = "abridged_prospectus"
     ANCHOR_LETTER = "anchor_letter"
     NSE_POST_ANCHOR = "nse_post_anchor"  # NSE security parameters (post anchor) or issue information snapshot
+    NSE_PRE_ANCHOR = "nse_pre_anchor"  # NSE security parameters (pre anchor): kept as evidence
+    NSE_RATIOS = "nse_ratios"  # NSE ratios / basis of issue price: kept as evidence
     POLICY = "investment_policy"
     EXPOSURE = "exposure_summary"
     MARKET_SNAPSHOT = "market_snapshot"
@@ -304,14 +319,17 @@ class DocumentOut(BaseModel):
     sha256: str
     size_bytes: int
     page_count: int
+    source_url: str | None = None
+    retrieved_at: datetime | None = None
     active_content_removed: list[str] = []
     warnings: list[str] = []
+    classified: Classification | None = None  # set when CapCheck chose the type from the file's own text
 
 
 def _doc_out(d: DocumentRecord, **extra: Any) -> DocumentOut:
     return DocumentOut(id=d.id, ipo_id=d.ipo_id, file_name=d.file_name, doc_type=d.doc_type,
                        confidentiality=d.confidentiality, sha256=d.sha256, size_bytes=d.size_bytes,
-                       page_count=d.page_count, **extra)
+                       page_count=d.page_count, source_url=d.source_url, retrieved_at=d.retrieved_at, **extra)
 
 
 def _safe_name(name: str | None) -> str:
@@ -320,30 +338,30 @@ def _safe_name(name: str | None) -> str:
     return cleaned or "upload.pdf"
 
 
-@app.post("/api/ipos/{ipo_id}/documents", response_model=DocumentOut, status_code=201)
-async def upload_document(
-    ipo_id: UUID,
-    file: Annotated[UploadFile, File()],
-    doc_type: Annotated[DocType, Form()],
-    confidentiality: Annotated[Confidentiality, Form()],
-    repo: RepoDep, store: StoreDep, audit: AuditDep, scanner: ScannerDep, user: MakerDep,
-) -> DocumentOut:
-    repo.get_ipo(ipo_id)
+def _ingest(ipo_id: UUID, data: bytes, file_name: str, doc_type: DocType | None, confidentiality: Confidentiality,
+            *, repo: Repository, store, audit, scanner, user, source_url: str | None = None,
+            retrieved_at: datetime | None = None) -> DocumentOut:
+    """The checks every document passes, uploaded or downloaded from a link: size and page
+    limits, virus scan, active content removed. With no type given, the file's own opening
+    pages decide it (capcheck.pipeline.classify); an unsure guess is flagged for the person."""
     s = get_settings()
-    max_bytes = s.max_upload_mb * 1024 * 1024
-    data = await file.read(max_bytes + 1)  # never read more than the limit allows
     try:
-        checked = check_pdf(data, max_bytes=max_bytes, max_pages=s.max_pdf_pages, scanner=scanner)
+        checked = check_pdf(data, max_bytes=s.max_upload_mb * 1024 * 1024, max_pages=s.max_pdf_pages,
+                            scanner=scanner)
     except UploadRejected as exc:
         audit.record(actor=user.name, role=user.role.value, action="upload_rejected", entity="ipo",
-                     entity_id=str(ipo_id), after={"reason": str(exc), "file_name": _safe_name(file.filename)})
+                     entity_id=str(ipo_id), after={"reason": str(exc), "file_name": file_name,
+                                                   "source_url": source_url})
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-
+    classified = None
+    if doc_type is None:
+        classified = classify(checked.sanitised_pdf, file_name)
+        doc_type = DocType(classified.doc_type)
     original_key, sanitised_key = document_keys(checked.sha256)
-    doc = DocumentRecord(ipo_id=ipo_id, file_name=_safe_name(file.filename), doc_type=doc_type.value,
+    doc = DocumentRecord(ipo_id=ipo_id, file_name=file_name, doc_type=doc_type.value,
                          confidentiality=confidentiality.value, sha256=checked.sha256, size_bytes=checked.size_bytes,
                          page_count=checked.page_count, original_key=original_key, sanitised_key=sanitised_key,
-                         uploaded_by=user.name)
+                         uploaded_by=user.name, source_url=source_url, retrieved_at=retrieved_at)
     store.put(original_key, data)
     store.put(sanitised_key, checked.sanitised_pdf)
     try:
@@ -351,10 +369,82 @@ async def upload_document(
     except DuplicateDocument as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    out = _doc_out(doc, active_content_removed=list(checked.active_content), warnings=list(checked.warnings))
+    out = _doc_out(doc, active_content_removed=list(checked.active_content), warnings=list(checked.warnings),
+                   classified=classified)
     audit.record(actor=user.name, role=user.role.value, action="document_uploaded", entity="document",
                  entity_id=str(doc.id), after=out.model_dump(mode="json"))
     return out
+
+
+@app.post("/api/ipos/{ipo_id}/documents", response_model=DocumentOut, status_code=201)
+async def upload_document(
+    ipo_id: UUID,
+    file: Annotated[UploadFile, File()],
+    confidentiality: Annotated[Confidentiality, Form()],
+    repo: RepoDep, store: StoreDep, audit: AuditDep, scanner: ScannerDep, user: MakerDep,
+    doc_type: Annotated[DocType | None, Form()] = None,
+    source_url: Annotated[str | None, Form(max_length=2000)] = None,
+    retrieved_at: Annotated[datetime | None, Form()] = None,
+) -> DocumentOut:
+    """Upload a PDF. Leave doc_type out to let CapCheck read the type from the file. A file
+    downloaded by hand (NSE) can carry the link it came from and when it was downloaded."""
+    repo.get_ipo(ipo_id)
+    max_bytes = get_settings().max_upload_mb * 1024 * 1024
+    data = await file.read(max_bytes + 1)  # never read more than the limit allows
+    url = (source_url or "").strip() or None
+    if url and urlsplit(url).scheme not in ("https", "http"):
+        raise HTTPException(status_code=422, detail="the source link must be a web address")
+    when = retrieved_at or (datetime.now(UTC) if url else None)
+    return _ingest(ipo_id, data, _safe_name(file.filename), doc_type, confidentiality, repo=repo, store=store,
+                   audit=audit, scanner=scanner, user=user, source_url=url, retrieved_at=when)
+
+
+@app.post("/api/ipos/{ipo_id}/documents/classify", response_model=Classification)
+async def classify_document(ipo_id: UUID, file: Annotated[UploadFile, File()], repo: RepoDep,
+                            _user: MakerDep) -> Classification:
+    """What type a PDF is, from its opening pages, without storing it. Stored documents cannot be
+    changed, so an unsure guess is put to the person before the upload, not after."""
+    repo.get_ipo(ipo_id)
+    max_bytes = get_settings().max_upload_mb * 1024 * 1024
+    data = await file.read(max_bytes + 1)
+    if len(data) > max_bytes or not data.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="not a PDF within the size limit")
+    try:
+        return classify(data, _safe_name(file.filename))
+    except Exception as exc:  # noqa: BLE001 - a damaged file is reported, the upload checks say why
+        raise HTTPException(status_code=422, detail="the PDF could not be opened") from exc
+
+
+class LinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: str = Field(min_length=8, max_length=2000)
+    confidentiality: Confidentiality = Confidentiality.PUBLIC
+    doc_type: DocType | None = None
+
+
+@app.post("/api/ipos/{ipo_id}/documents/from-link", response_model=DocumentOut, status_code=201)
+def document_from_link(ipo_id: UUID, body: LinkIn, repo: RepoDep, store: StoreDep, audit: AuditDep,
+                       scanner: ScannerDep, user: MakerDep) -> DocumentOut:
+    """Download one public PDF from a link (SEBI, BSE, the issuer) and check it like an upload.
+    NSE links are refused with manual=true: NSE blocks automated downloads."""
+    repo.get_ipo(ipo_id)
+    if not get_settings().link_downloads:
+        raise HTTPException(status_code=422, detail={"message": "downloads from links are switched off here; "
+                                                                "download the file and upload it", "manual": True})
+    try:
+        got = fetch_pdf(body.url, max_bytes=get_settings().max_upload_mb * 1024 * 1024)
+    except LinkRefused as exc:
+        audit.record(actor=user.name, role=user.role.value, action="link_refused", entity="ipo",
+                     entity_id=str(ipo_id), after={"url": body.url, "reason": str(exc)})
+        raise HTTPException(status_code=422, detail={"message": str(exc), "manual": exc.manual}) from exc
+    except httpx.HTTPError as exc:
+        detail = {"message": "the site could not be reached; download the file in a browser and upload it",
+                  "manual": True}
+        raise HTTPException(status_code=422, detail=detail) from exc
+    return _ingest(ipo_id, got.data, _safe_name(got.file_name), body.doc_type, body.confidentiality, repo=repo,
+                   store=store, audit=audit, scanner=scanner, user=user, source_url=got.url,
+                   retrieved_at=datetime.now(UTC))
 
 
 @app.get("/api/ipos/{ipo_id}/documents", response_model=list[DocumentOut])
@@ -414,6 +504,143 @@ def start_extraction(document_id: UUID, repo: RepoDep, store: StoreDep, audit: A
 @app.get("/api/jobs/{job_id}", response_model=JobOut)
 def get_job(job_id: UUID, repo: RepoDep, _user: UserDep) -> JobOut:
     return _job_out(repo.get_job(job_id))
+
+
+# --- One step: read every document, then the results ------------------------------------
+
+# The order documents are read in. Each is cross-checked against those read before it, so the
+# RHP comes first and the exchange's sheets last.
+RUN_ORDER = ("rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor")
+ACTIVE = ("queued", "running", "done")
+
+
+class RunIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    again: bool = False  # read documents that were already read
+
+
+class RunOut(BaseModel):
+    jobs: list[JobOut]
+    skipped: list[dict[str, str]]
+
+
+@app.post("/api/ipos/{ipo_id}/run", response_model=RunOut, status_code=202)
+def run_everything(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: MakerDep,
+                   body: Annotated[RunIn | None, Body()] = None) -> RunOut:
+    """Read every readable document not read yet, in RUN_ORDER, one after another. The calculations,
+    policy checks, allotment, limits and IC note follow from the values, so the results are ready
+    when the last document is read; what is left is the review of values no check could settle."""
+    repo.get_ipo(ipo_id)
+    again = bool(body and body.again)
+    latest: dict[UUID, JobRecord] = {}
+    for j in repo.list_jobs(ipo_id):
+        latest[j.document_id] = j
+    docs = sorted(repo.list_documents(ipo_id), key=lambda d: d.created_at)
+    to_read, skipped = [], []
+    for kind in RUN_ORDER:
+        for d in (x for x in docs if x.doc_type == kind):
+            prev = latest.get(d.id)
+            if prev and prev.status in ACTIVE and not again:
+                skipped.append({"document_id": str(d.id), "file_name": d.file_name, "why": f"already {prev.status}"})
+            else:
+                to_read.append(d)
+    for d in docs:
+        if d.doc_type not in SPEC_FILES:
+            skipped.append({"document_id": str(d.id), "file_name": d.file_name,
+                            "why": "kept as evidence; CapCheck does not read values from this type"})
+    jobs = [repo.create_job(JobRecord(ipo_id=ipo_id, document_id=d.id, requested_by=user.name)) for d in to_read]
+    audit.record(actor=user.name, role=user.role.value, action="run_requested", entity="ipo", entity_id=str(ipo_id),
+                 after={"documents": [d.file_name for d in to_read], "again": again})
+    if jobs:
+        dispatch_many([j.id for j in jobs], repo=repo, store=store, audit=audit)
+    return RunOut(jobs=[_job_out(repo.get_job(j.id)) for j in jobs], skipped=skipped)
+
+
+@app.get("/api/ipos/{ipo_id}/jobs", response_model=list[JobOut])
+def list_jobs(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> list[JobOut]:
+    """The latest reading of each document."""
+    repo.get_ipo(ipo_id)
+    latest: dict[UUID, JobRecord] = {}
+    for j in repo.list_jobs(ipo_id):
+        latest[j.document_id] = j
+    return [_job_out(j) for j in latest.values()]
+
+
+class NeededDoc(BaseModel):
+    doc_type: str
+    label: str
+    required: bool
+    have: bool
+    how: str
+
+
+# What the working needs, and where the analyst gets each. NSE files are downloaded by hand.
+NEEDED_DOCS: list[tuple[str, str, bool, str]] = [
+    ("rhp", "Red herring prospectus", True, "SEBI, BSE or NSE: the RHP filed with the Registrar of Companies"),
+    ("price_band_ad", "Price band advertisement", True, "The issuer's or a lead manager's website, or SEBI"),
+    ("anchor_letter", "Anchor allocation letter", False,
+     "The exchanges' corporate announcements on the day before the issue opens"),
+    ("nse_post_anchor", "NSE security parameters (post anchor) or issue information", False,
+     "NSE issue page: download in a browser and upload, with the link (NSE blocks automated downloads)"),
+    ("nse_pre_anchor", "NSE security parameters (pre anchor)", False,
+     "NSE issue page, 'Security Parameters (Pre Anchor)': download in a browser and upload"),
+    ("nse_ratios", "NSE ratios / basis of issue price", False,
+     "NSE issue page: download in a browser and upload"),
+]
+
+
+class ResultsOut(BaseModel):
+    """Everything the one-step flow ends on: what was read, what is still needed, the answer, and
+    what a person must still confirm."""
+
+    documents: list[DocumentOut]
+    jobs: list[JobOut]
+    running: int
+    needed: list[NeededDoc]
+    counts: dict[str, int]
+    open_items: int
+    open_critical: int
+    conflicts: int
+    conflicts_suggested: int
+    inputs_missing: list[str]
+    conclusion: str | None
+    binding_rule: str | None
+    tests: list[ComplianceTest]
+    approval: str
+
+
+INPUTS_NEEDED = {"rating": "Credit rating", "limits_book": "Limits book (the bank's exposure figures)",
+                 "application_crore": "Application amount"}
+
+
+@app.get("/api/ipos/{ipo_id}/results", response_model=ResultsOut)
+def results(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> ResultsOut:
+    repo.get_ipo(ipo_id)
+    docs = repo.list_documents(ipo_id)
+    jobs = list_jobs(ipo_id, repo, _user)
+    fields = repo.latest_fields(ipo_id)
+    have = {d.doc_type for d in docs}
+    opened = open_items(fields)
+    conflicts = [f for f in fields if f.status is ValidationStatus.CONFLICT and not reviewed_by_person(f)]
+    stored = _stored_inputs(repo, ipo_id)
+    conclusion = binding = None
+    tests: list[ComplianceTest] = []
+    if fields:
+        ev = _policy(repo, ipo_id, None, "cap")
+        conclusion, binding, tests = ev.result.conclusion, ev.result.binding_rule, ev.result.tests
+    return ResultsOut(
+        documents=[_doc_out(d) for d in sorted(docs, key=lambda d: d.created_at)], jobs=jobs,
+        running=sum(1 for j in jobs if j.status in ("queued", "running")),
+        needed=[NeededDoc(doc_type=t, label=label, required=req, have=t in have, how=how)
+                for t, label, req, how in NEEDED_DOCS],
+        counts={c.value: sum(1 for f in fields if f.confidence is c) for c in Confidence},
+        open_items=len(opened),
+        open_critical=sum(1 for f in opened if f.criticality is Criticality.CRITICAL),
+        conflicts=len(conflicts), conflicts_suggested=sum(1 for f in conflicts if any(r.suggested for r in f.readings)),
+        inputs_missing=[label for k, label in INPUTS_NEEDED.items() if getattr(stored, k) in (None, [])],
+        conclusion=conclusion, binding_rule=binding, tests=tests,
+        approval=current_approval(repo, ipo_id).label)
 
 
 class FieldsOut(BaseModel):

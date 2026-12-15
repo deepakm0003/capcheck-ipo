@@ -1231,25 +1231,36 @@ class _Book:
         for c, (h, wd) in enumerate(zip(headers, widths, strict=True)):
             ws.write(3, c, h, f.header)
             ws.set_column(c, c, wd)
-        rows = []
+        rows: list[tuple[str, str, str, ExtractedField | None]] = []
         for fl in self.fields:
-            if fl.status is ValidationStatus.CONFLICT:
-                what = next((x for x in fl.checks_failed if x.startswith("agreement:")), "; ".join(fl.checks_failed))
-                rows.append((fl.field, fl.period or "", re.sub(r"^agreement:\s*", "", what)))
+            what = next((x for x in fl.checks_failed if x.startswith("agreement: sources disagree")), None)
+            if fl.status is ValidationStatus.CONFLICT or (fl.readings and fl.created_by != "system"):
+                what = re.sub(r"^agreement:\s*", "", what or "; ".join(fl.checks_failed))
+                if fl.status is ValidationStatus.CONFLICT and fl.readings and fl.note:
+                    what += f". {fl.note}"  # the ranked suggestion: exchange, then offer documents
+                rows.append((fl.field, fl.period or "", what, fl))
         for c in self.working.checks:
             if c.ok is False:
-                rows.append((c.name, "", f"calculation vs document: {c.note}"))
+                rows.append((c.name, "", f"calculation vs document: {c.note}", None))
         for a in (self.anchor.checks if self.anchor else []):
             if a.ok is False:
                 kind = "expected" if a.relation == "=" else "bound"
                 rows.append((a.name, "", f"anchor book: computed {a.computed} {a.unit}, {kind} {a.relation} "
-                                         f"{a.stated}; {a.note}"))
-        for i, (name, period, what) in enumerate(rows):
+                                         f"{a.stated}; {a.note}", None))
+        for i, (name, period, what, fl) in enumerate(rows):
             r = 4 + i
             ws.write_number(r, 0, i + 1, f.text)
             ws.write(r, 1, name, f.text)
             ws.write(r, 2, period, f.text)
             ws.write(r, 3, what, f.wrap)
+            if fl is not None and fl.status is not ValidationStatus.CONFLICT and fl.value is not None:
+                src = f" ({fl.source.file_name} p{fl.source.page})" if fl.source else ""
+                ws.write(r, 4, f"{fl.value} {fl.unit or ''}".strip() + src, f.wrap)
+                ws.write(r, 5, "resolved", f.status("pass"))
+                ws.write(r, 6, fl.reason or "", f.wrap)
+                ws.write(r, 7, fl.created_by, f.text)
+                ws.write(r, 8, fl.created_at.date().isoformat(), f.text)
+                continue
             ws.write(r, 4, "none until resolved", f.missing)
             ws.write(r, 5, "open", f.status("fail"))
             for c in (6, 7, 8):
@@ -1260,6 +1271,7 @@ class _Book:
             ws.write(4, 1, "No conflicts found.", f.bold)
             ws.write(5, 1, f"{agreed} values were found in two or more places and agreed; {matched} figures the "
                            "documents print were recomputed and matched.", f.text)
+        self.open_conflicts = sum(1 for *_, fl in rows if fl is None or fl.status is ValidationStatus.CONFLICT)
         return len(rows)
 
     # --- Cover ----------------------------------------------------------------------
@@ -1292,7 +1304,8 @@ class _Book:
                                            f"{counts[Confidence.RED]}", None),
             ("Excel vs engine disagreements", "='Reconciliation'!B3", 0),
             ("Open exceptions", f"=COUNTIF('Exceptions'!J5:J{5 + max(n_exceptions, 1)},\"open\")", n_exceptions),
-            ("Open conflicts", f"=COUNTIF('Conflicts'!F5:F{5 + max(n_conflicts, 1)},\"open\")", n_conflicts),
+            ("Open conflicts", f"=COUNTIF('Conflicts'!F5:F{5 + max(n_conflicts, 1)},\"open\")",
+             getattr(self, "open_conflicts", n_conflicts)),
         ]
         for i, (k, v, cached) in enumerate(status_rows):
             ws.write(r + 1 + i, 0, k, f.bold)
