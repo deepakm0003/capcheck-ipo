@@ -51,7 +51,7 @@ class KeyValue:
     field: str
     period: str | None
     unit: str
-    value: Decimal | None  # None when the document prints [●]
+    value: Decimal | str | None  # None when the document prints [●]; a str for a date or a name
     page: int
 
     @property
@@ -76,8 +76,13 @@ def load_key(path: str | Path) -> AnswerKey:
     for entry in raw["fields"]:
         items = entry["values"].items() if "values" in entry else [(None, entry["value"])]
         for period, printed in items:
-            values.append(KeyValue(entry["field"], period, entry["unit"],
-                                   None if printed == PLACEHOLDER else Decimal(printed), entry["page"]))
+            if printed == PLACEHOLDER:
+                value = None
+            elif entry["unit"] in {"date", "text"}:
+                value = str(printed)  # ISO date or a name as printed
+            else:
+                value = Decimal(printed)
+            values.append(KeyValue(entry["field"], period, entry["unit"], value, entry["page"]))
     keys = [(v.field, v.period) for v in values]
     if len(keys) != len(set(keys)):
         raise ValueError(f"{path}: duplicate field and period in the answer key")
@@ -89,6 +94,8 @@ def load_key(path: str | Path) -> AnswerKey:
 
 
 def _same(key: KeyValue, got: ExtractedField) -> bool:
+    if isinstance(key.value, str) or isinstance(got.value, str):
+        return str(key.value) == str(got.value)
     value = Decimal(got.value)
     if key.unit in _MONEY and got.unit in _MONEY:
         return convert(key.value, Unit(key.unit), Unit.RUPEE) == convert(value, Unit(got.unit), Unit.RUPEE)

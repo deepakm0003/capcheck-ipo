@@ -8,7 +8,7 @@ import { needsReview, FieldStatus } from "../components/Status";
 import { PdfViewer } from "../components/PdfViewer";
 import { plainCheck } from "../checks";
 import { fieldName } from "../fields";
-import { indian, unitLabel } from "../format";
+import { display, indian, unitLabel } from "../format";
 import type { Doc, Field, FieldsOut, LearnedRule } from "../types";
 import "./review.css";
 
@@ -48,8 +48,13 @@ const FILTERS: [Filter, string, (f: Field) => boolean][] = [
 ];
 
 /** The quote with the value's printed form picked out, when it can be found in it. */
-function Quote({ quote, value }: { quote: string; value: string | null }) {
+function Quote({ quote, value, unit }: { quote: string; value: string | null; unit?: string | null }) {
   const text = quote.trim();
+  if (value && (unit === "date" || unit === "text")) {
+    const i = text.indexOf(value);
+    if (i >= 0) return <>…{text.slice(0, i)}<mark>{value}</mark>{text.slice(i + value.length)}…</>;
+    return <>…{text}…</>;
+  }
   if (value) {
     const abs = value.replace(/^-/, "");
     const [int, frac] = abs.split(".");
@@ -132,7 +137,7 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
           <FieldStatus f={f} />
         </div>
         <div className={`d-value${f.value === null ? " blank" : ""}`}>
-          <span className="num">{indian(f.value)}</span>
+          <span className="num">{display(f.value, f.unit)}</span>
           {f.value !== null && <span className="d-unit">{unitLabel(f.unit)}</span>}
         </div>
       </div>
@@ -144,7 +149,7 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
                 <span className="page-chip num">Page {f.source.page}</span>
                 <span className="muted" title={f.source.file_name}>{f.source.file_name}</span>
               </div>
-              <blockquote><Quote quote={f.source.quote} value={f.value} /></blockquote>
+              <blockquote><Quote quote={f.source.quote} value={f.value} unit={f.unit} /></blockquote>
             </div>
           )
           : <div className="d-source empty small">No location in the document: the value is printed as [●] or was not found.</div>}
@@ -315,7 +320,7 @@ export function Review({ ipoId }: { ipoId: string }) {
                     className={`row${f === current ? " current" : ""}${needsReview(f) ? " open" : ""}`}
                     onClick={() => { setSelected(key(f)); setCorrecting(false); }}>
                     <span className="row-period">{f.period ?? "Value"}</span>
-                    <span className={`num row-value${f.value === null ? " blank" : ""}`}>{indian(f.value)}</span>
+                    <span className={`num row-value${f.value === null ? " blank" : ""}`}>{display(f.value, f.unit)}</span>
                     <StatusDot f={f} />
                   </button>
                 ))}

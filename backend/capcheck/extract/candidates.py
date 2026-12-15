@@ -19,12 +19,13 @@ from typing import Any
 
 import yaml
 
+from capcheck.domain.dates import DateParseError, parse_date
 from capcheck.domain.numbers import NumberParseError, Unit, detect_unit, parse_number
 from capcheck.pdf.model import BBox, Page, Word
 from capcheck.pdf.sections import SectionMap
 from capcheck.pdf.tables import PLACEHOLDER, Row, Table, group_rows, read_table
 
-_UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple"}
+_UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple", "date", "text"}
 _LABEL_NOISE = [
     re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "A)"
     re.compile(r"^\s*\((?:[a-h]|[ivx]{1,4})\)\s*"),  # list markers: "(a) ", "(ii) ", "(i)Total"
@@ -46,6 +47,7 @@ class FieldSpec:
     unit_from: re.Pattern[str] | None = None  # caption on the page that states the money unit
     cell: int | None = None  # kind "row": which value in the row (0 = first, -1 = last)
     cover: bool = False
+    front_pages: int = 0  # search the first N physical pages (cover pages continue past page 1)
     primary_source: str | None = None
     note: str | None = None
 
@@ -55,7 +57,8 @@ class Candidate:
     id: str  # stable short ID; the LLM may only answer with one of these
     field: str
     period: str | None
-    value: Decimal | None  # None = not disclosed (see placeholder); a printed dash is nil = 0
+    value: Decimal | str | None  # None = not disclosed (see placeholder); a printed dash is nil = 0
+    # Dates are ISO strings (unit date); names are the text as printed (unit text).
     placeholder: bool  # printed as [●]: not disclosed in this document
     unit: Unit | None
     printed: str  # the value exactly as printed
@@ -71,7 +74,11 @@ def _flexible_spaces(pattern: str) -> str:
     return re.sub(r"(?<!\\) ", r"\\s+", pattern)
 
 
-SPEC_FILES = {"rhp": "fields_v1.yaml", "drhp": "fields_v1.yaml", "price_band_ad": "price_band_ad_v1.yaml"}
+SPEC_FILES = {
+    "rhp": "fields_v1.yaml", "drhp": "fields_v1.yaml", "price_band_ad": "price_band_ad_v1.yaml",
+    "anchor_letter": "anchor_letter_v1.yaml",  # the issuer's anchor allocation letter to the exchanges
+    "nse_post_anchor": "nse_post_anchor_v1.yaml",  # NSE security parameters (post anchor) / issue information
+}
 
 
 def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
@@ -97,8 +104,8 @@ def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
             label=_label(f.get("label"), (extra_labels or {}).get(f["id"], ())),
             patterns=tuple(re.compile(_flexible_spaces(p), re.I | re.S) for p in patterns),
             unit_from=re.compile(f["unit_from"], re.I) if f.get("unit_from") else None,
-            cover=bool(f.get("cover")), primary_source=f.get("primary_source"), note=f.get("note"),
-            cell=f.get("cell"),
+            cover=bool(f.get("cover")), front_pages=int(f.get("front_pages", 0)),
+            primary_source=f.get("primary_source"), note=f.get("note"), cell=f.get("cell"),
         ))
     version = raw["version"]
     if extra_labels and learned_version is not None:
@@ -175,9 +182,35 @@ def _table_candidates(spec: FieldSpec, table: Table, section: str) -> list[Candi
     return out
 
 
+def text_key(printed: str) -> str:
+    """A name as printed, with line wrapping undone so two printings compare: runs of
+    whitespace become one space and a hyphen that ended a line rejoins its word
+    ("LONG- SHORT" -> "LONG-SHORT"; a spaced dash, "FUND - HDFC", is left alone)."""
+    return re.sub(r"(?<=\S)-\s+(?=\S)", "-", " ".join(printed.split()))
+
+
 def _is_token(word: Word, token: str) -> bool:
-    """The printed word is the value itself, allowing a currency sign or trailing punctuation."""
-    return word.text.strip(",.;*#%").removeprefix("₹") == token
+    """The printed word is the value itself, allowing a currency sign or trailing punctuation
+    ("₹700.00/-" prints the Indian rupee suffix)."""
+    return word.text.strip(",.;*#%\"“”").removesuffix("/-").removeprefix("₹") == token
+
+
+def _locate(page: Page, token: str, start: int) -> tuple[Word | None, BBox | None]:
+    """The word(s) printing the token, searched from the start index first. A date is several
+    words ("October 14, 2026"); the box then spans them all."""
+    pieces = token.split()
+    if len(pieces) == 1:
+        word = next((w for w in page.words[start:] if _is_token(w, token)), None)
+        word = word or next((w for w in page.words if _is_token(w, token)), None)
+        return word, (word.bbox if word else None)
+    words = page.words
+    for first in (start, 0):
+        for i in range(first, len(words) - len(pieces) + 1):
+            if all(words[i + k].text.rstrip(",.;:") == p.rstrip(",.;:") for k, p in enumerate(pieces)):
+                run = words[i: i + len(pieces)]
+                return run[0], (min(w.bbox[0] for w in run), min(w.bbox[1] for w in run),
+                                max(w.bbox[2] for w in run), max(w.bbox[3] for w in run))
+    return None, None
 
 
 def _caption_unit_above(page: Page, y: float, reach: float = 90.0) -> Unit | None:
@@ -214,7 +247,8 @@ def _row_candidates(spec: FieldSpec, table: Table, section: str, page: Page) -> 
 
 
 def _text_unit(spec: FieldSpec, joined: str) -> Unit | None:
-    fixed = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE, "percent": Unit.PERCENT}
+    fixed = {"count": Unit.COUNT, "rupee": Unit.RUPEE, "multiple": Unit.MULTIPLE, "percent": Unit.PERCENT,
+             "date": Unit.DATE}
     if spec.unit in fixed:
         return fixed[spec.unit]
     if spec.unit_from is not None and (m := spec.unit_from.search(joined)):
@@ -228,21 +262,27 @@ def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidat
     for pattern in spec.patterns:
         for m in pattern.finditer(joined):
             token = m.group("value")
+            value: Decimal | str | None
             try:
-                value = None if token == PLACEHOLDER else parse_number(token)
-            except NumberParseError:
+                if token == PLACEHOLDER:
+                    value = None
+                elif spec.unit == "date":
+                    value = parse_date(token)
+                else:
+                    value = parse_number(token)
+            except (NumberParseError, DateParseError):
                 continue
             # Locate the printed token on the page for the citation box (first match after the label).
             value_start = joined[: m.start("value")].count(" ")
-            word = next((w for w in page.words[value_start:] if _is_token(w, token)), None)
-            word = word or next((w for w in page.words if _is_token(w, token)), None)
-            if word is None:
+            word, bbox = _locate(page, token, value_start)
+            if word is None or bbox is None:
                 continue  # cannot point to it on the page: not a usable candidate
             quote = joined[max(0, m.start() - 40): m.end() + 40].strip()
             out.append(Candidate(
-                id=_candidate_id(spec.id, page.number, word.bbox, None), field=spec.id, period=None, value=value,
-                placeholder=token == PLACEHOLDER, unit=_text_unit(spec, joined), printed=word.text,
-                page=page.number, bbox=word.bbox, quote=quote, section=section, label=m.group(0)[:120],
+                id=_candidate_id(spec.id, page.number, bbox, None), field=spec.id, period=None, value=value,
+                placeholder=token == PLACEHOLDER, unit=_text_unit(spec, joined),
+                printed=token if " " in token else word.text,
+                page=page.number, bbox=bbox, quote=quote, section=section, label=m.group(0)[:120],
             ))
     return out
 
@@ -266,7 +306,10 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
         found: list[Candidate] = []
         if spec.cover and 1 in by_number and spec.kind == "text":
             found += _text_candidates(spec, by_number[1], "COVER PAGE")
-        if not spec.sections and spec.kind == "text":  # short documents: search every page
+        for n in range(2 if spec.cover else 1, spec.front_pages + 1):
+            if n in by_number and spec.kind == "text":
+                found += _text_candidates(spec, by_number[n], "COVER PAGES")
+        if not spec.sections and not spec.front_pages and spec.kind == "text":  # short documents: every page
             for page in pages:
                 found += _text_candidates(spec, page, "WHOLE DOCUMENT")
         if not spec.sections and spec.kind == "row":

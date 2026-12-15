@@ -1,0 +1,26 @@
+# Answer key: Tonbo Imaging India Limited, public "Issue Information - NSE India" page saved as PDF
+# (snapshot of 15 October 2026, 12:25 PM).
+#
+# Built by reading the page text directly, independently of the CapCheck extractor.
+# Pages are physical PDF pages. Values as printed, commas removed; dates are ISO. The page does not
+# print the category split (QIB / NII / retail in shares): those fields are rightly left blank.
+
+document: Issue_Information_NSE_India.pdf
+doc_type: nse_post_anchor
+sha256: 5c694c5458856c8be5fbee515f3884ada683a6ebfd198d8ca4ab6bb9079d5140
+spot_checked_by: null
+role: development
+
+fields:
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-10-15"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-10-19"}
+  - {field: price_band_lower, unit: INR, page: 2, value: "665"}
+  - {field: price_band_upper, unit: INR, page: 2, value: "700"}
+  - {field: face_value, unit: INR, page: 2, value: "2"}
+  - {field: min_bid_lot, unit: count, page: 2, value: "21"}
+  - {field: employee_discount, unit: INR, page: 2, value: "65"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "12174046"}
+  - {field: employee_reservation_shares, unit: count, page: 1, value: "14000"}
+  - {field: anchor_shares_allocated, unit: count, page: 2, value: "3648013"}
+  - {field: qib_max_bid_shares, unit: count, page: 2, value: "8512014"}
+  - {field: nii_max_bid_shares, unit: count, page: 2, value: "6080004"}

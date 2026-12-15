@@ -49,6 +49,7 @@ from capcheck.auth import NAME_RE, LoginThrottle, issue_token
 from capcheck.config import check_settings, get_settings
 from capcheck.domain.records import AuditEvent, CalculatedMetric, ComplianceTest, Confidence, ExtractedField
 from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
+from capcheck.engine.anchor import AnchorAnalysis, analyse_anchor
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.extract.candidates import SPEC_FILES
@@ -277,6 +278,7 @@ class DocType(StrEnum):
     PRICE_BAND_AD = "price_band_ad"
     ABRIDGED_PROSPECTUS = "abridged_prospectus"
     ANCHOR_LETTER = "anchor_letter"
+    NSE_POST_ANCHOR = "nse_post_anchor"  # NSE security parameters (post anchor) or issue information snapshot
     POLICY = "investment_policy"
     EXPOSURE = "exposure_summary"
     MARKET_SNAPSHOT = "market_snapshot"
@@ -470,6 +472,14 @@ def _working(repo: Repository, ipo_id: UUID, price_point: str) -> Working:
     return build_working(ipo_id, repo.latest_fields(ipo_id), price_point)
 
 
+@app.get("/api/ipos/{ipo_id}/anchor", response_model=AnchorAnalysis)
+def get_anchor(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> AnchorAnalysis:
+    """The anchor book from the allocation letter: rows, concentration, the letter's own split
+    recomputed, and the NSE's post-anchor category split checked against the RHP."""
+    repo.get_ipo(ipo_id)
+    return analyse_anchor(ipo_id, repo.latest_fields(ipo_id))
+
+
 @app.get("/api/ipos/{ipo_id}/working", response_model=WorkingOut)
 def get_working(ipo_id: UUID, repo: RepoDep, _user: UserDep, price_point: PricePoint = "cap") -> WorkingOut:
     """Metrics calculated in code from verified fields, and the document figures they reproduce."""
@@ -641,7 +651,8 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
                                   working=w, policy=policy, result=result, facts=facts, generated_by=user.name,
                                   generated_at=now, approval=approval.label, allotment=ev.allotment,
                                   limits=ev.limits, limits_book=_stored_inputs(repo, ipo_id).limits_book,
-                                  oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times)
+                                  oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times,
+                                  anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)))
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
     store.put(key, data)
@@ -671,7 +682,7 @@ def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
         inputs=rec.values if rec else {}, inputs_by=rec.created_by if rec else None,
         inputs_version=rec.version if rec else 0, documents=repo.list_documents(ipo_id),
         approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC),
-        allotment=ev.allotment, limits=ev.limits)
+        allotment=ev.allotment, limits=ev.limits, anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)))
 
 
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)

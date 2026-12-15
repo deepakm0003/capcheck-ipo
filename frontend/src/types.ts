@@ -166,3 +166,31 @@ export interface Dashboard {
   ipos: DashIpo[]; activity: DashActivity[];
   audit_ok: boolean; audit_checked: number; rules_approved: number; rules_proposed: number;
 }
+
+// --- Anchor book (GET /api/ipos/{id}/anchor) ---
+export interface AnchorFact { value: string; unit: string | null; field_id: string; confidence: Confidence }
+export interface CalculatedMetric {
+  id: string; metric: string; result: string | null; formula: string; inputs: Record<string, string>;
+  input_record_ids: string[]; period: string | null; unit: string; exception: string | null;
+}
+export interface AnchorInvestor {
+  serial: number; name: AnchorFact | null; category: AnchorFact | null; shares: AnchorFact | null;
+  price: AnchorFact | null; amount: AnchorFact | null; pct_stated: AnchorFact | null;
+  share_pct: CalculatedMetric | null; usable: boolean;
+}
+export interface AnchorCheck {
+  name: string; computed: string | null; stated: string | null; unit: string; relation: string;
+  ok: boolean | null; stated_field_id: string | null; note: string;
+}
+export interface AnchorCategory {
+  category: string; name: string; investors: number; shares: CalculatedMetric | null; pct: CalculatedMetric | null;
+  stated_shares: AnchorFact | null; stated_pct: AnchorFact | null; stated_schemes: AnchorFact | null;
+}
+export interface AnchorAnalysis {
+  ipo_id: string; available: boolean;
+  allocation_date: AnchorFact | null; bidding_date: AnchorFact | null;
+  offer_open_date: AnchorFact | null; offer_close_date: AnchorFact | null;
+  price: AnchorFact | null; stated_shares: AnchorFact | null; stated_amount: AnchorFact | null;
+  metrics: CalculatedMetric[]; investors: AnchorInvestor[]; checks: AnchorCheck[];
+  category_split: AnchorCategory[]; classification_rules: Record<string, string>; gaps: string[];
+}

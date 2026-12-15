@@ -14,11 +14,18 @@ export function indian(value: string | null | undefined): string {
   return neg ? `(${out})` : out;
 }
 
+/** A value as the review pages show it: Indian digit grouping for numbers; a date or a name as it is. */
+export function display(value: string | null | undefined, unit: string | null): string {
+  if (value === null || value === undefined) return "[blank]";
+  if (unit === "date" || unit === "text") return value.replaceAll("_", " ");
+  return indian(value);
+}
+
 export function unitLabel(unit: string | null): string {
   if (!unit) return "";
   const map: Record<string, string> = {
     "INR million": "₹ mn", "INR crore": "₹ cr", "INR lakh": "₹ lakh", INR: "₹", percent: "%", count: "",
-    x: "×", "INR thousand": "₹ thousand", "INR billion": "₹ bn",
+    x: "×", "INR thousand": "₹ thousand", "INR billion": "₹ bn", date: "", text: "",
   };
   return map[unit] ?? unit;
 }

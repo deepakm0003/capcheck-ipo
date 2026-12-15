@@ -5,7 +5,8 @@
 #
 # sections: RHP chapters to search, in order of authority. A field confirmed in two or more
 # independent places can be GREEN; a value found in one place only is AMBER.
-# unit: money | percent | rupee | count | multiple
+# unit: money | percent | rupee | count | multiple | date
+# front_pages: N - search the first N physical pages (cover and its continuation) instead of sections
 # The LLM never adds fields or values here; it only chooses among candidates these produce.
 
 version: fields_v1
@@ -228,6 +229,30 @@ fields:
     unit: count
     criticality: critical
     sections: [CAPITAL STRUCTURE, THE OFFER]
+
+  # Offer timetable, printed on the cover pages (the first page's table interleaves the
+  # labels and dates word by word, the second prints them in a line). Checked against the
+  # NSE issue snapshot by the pipeline's cross-document agreement.
+  - id: anchor_bidding_date
+    kind: text
+    pattern: 'Anchor Investor Bidding Date\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    unit: date
+    criticality: non_critical
+    front_pages: 4
+
+  - id: offer_open_date
+    kind: text
+    pattern: 'Bid/Offer opens on\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    unit: date
+    criticality: critical
+    front_pages: 4
+
+  - id: offer_close_date
+    kind: text
+    pattern: 'Bid/Offer closes on\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    unit: date
+    criticality: critical
+    front_pages: 4
 
   - id: face_value
     kind: text

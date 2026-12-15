@@ -12,6 +12,8 @@ import "./documents.css";
 const NEEDED: [string, string, string][] = [
   ["rhp", "Red herring prospectus (RHP)", "Financials, offer structure, shares, peers"],
   ["price_band_ad", "Price band advertisement", "Floor and cap price, lot size, discounts"],
+  ["anchor_letter", "Anchor allocation letter", "One row per anchor investor, allocation date, price and total"],
+  ["nse_post_anchor", "NSE issue snapshot (post anchor)", "Issue dates, band, lot, face value; category split in shares"],
 ];
 
 const CONFIDENTIALITY: [string, string][] = [
@@ -90,7 +92,9 @@ export function Documents({ ipoId }: { ipoId: string }) {
     upload.reset();
     // A guess from the file name; the person can change it before uploading.
     const n = f.name.toLowerCase();
-    if (/price|band|\bad\b|advert/.test(n)) setDocType("price_band_ad");
+    if (/post.?anchor|issue.?information|nse/.test(n)) setDocType("nse_post_anchor");
+    else if (/anchor/.test(n)) setDocType("anchor_letter");
+    else if (/price|band|\bad\b|advert/.test(n)) setDocType("price_band_ad");
     else if (/drhp/.test(n)) setDocType("drhp");
     else if (/rhp|prospectus/.test(n)) setDocType("rhp");
   }
