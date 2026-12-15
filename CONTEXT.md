@@ -122,6 +122,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Records | `domain/records.py` | The brief's 5 record types |
 | Upload safety | `ingest/validate.py`, `ingest/scan.py`, `ingest/storage.py` | PDF checks, active-content removal, ClamAV scan, content-addressed storage |
 | PDF reading | `pdf/` | Word positions, hidden-text removal, table reader, section locator from the RHP table of contents (43/43 Tonbo sections found) |
+| OCR | `pdf/ocr.py` | Tesseract on this machine reads pages that have no text layer (the newspaper scans, the policy extract): words with boxes and a confidence, the same `Page` model. A value read this way is AMBER until a document with a text layer prints the same figure; nothing read from a scan is sent to a model |
 | Extraction | `extract/candidates.py`, `extract/fields_v1.yaml`, `extract/price_band_ad_v1.yaml` | Rules extractor for 27 RHP fields plus the price band ad; each value carries page, box and quote |
 | Verification | `extract/verify.py` | GREEN / AMBER / RED tiers: anchor, round trip, agreement across pages, accounting identities |
 | Learning | `extract/learning.py`, `api/learning.py` | When a maker corrects a value, CapCheck proposes the row name as a new label. A different checker approves it; no model training is involved |
@@ -129,7 +130,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Metrics | `engine/metrics.py`, `engine/working.py` | Decimal metrics with lineage; document figures are recomputed and matched |
 | Valuation | `extract/basis_tables.py`, `engine/valuation.py` | Reads the Basis for Offer Price chapter cell by cell (peer table, EPS / RoNW / NAV by date with weights, stated P/E statistics); P/E, annualised stub EPS, price-to-book, EV, EV/EBITDA, same-basis CAGR, peer median and premium/discount at the floor and the cap. Decision-page card, Excel "Valuation" sheet (live formulas) and IC note section |
 | Allotment and limits | `engine/allotment.py` | Full book (offer less anchor and employee portions, from cited QIB/anchor % in the RHP); expected allotment per QIB-subscription scenario rounded to whole lots; stop-loss per share; limits table from the bank's limits book (an analyst input, loaded as JSON). Shown on the decision page, in the Excel "Allotment" sheet (live formulas) and in the IC note |
-| Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit |
+| Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit. Each rule carries a clause reference (section and page of the bank's policy extract, never its wording), linked with `policy/clauses.py` on the machine that holds the extract |
 | Excel | `exports/excel.py` | IPO Working with live formulas reconciled to the engine, exception report and conflict register |
 | IC note | `note/`, `extract/passages.py`, `llm/background.py` | Note model, builder and DOCX export in the bank's order: header, executive summary, background, points, limits, proposal, policy guidelines, deviation and regulatory limits, committee decision with sign-off, annexure (directors, share capital, shareholding, P/E, financials, peers). Each line is labelled FACT, CALC, INPUT or AI TEXT. Background prose is written by a model over verbatim, cited RHP passages only, refused if it carries a figure or a word of advice, stored AMBER until a person reviews it |
 | LLM | `llm/gateway.py`, `llm/label_check.py`, `llm/safety.py` | One gateway for every model call: routing by data class, JSON schema output, token and USD caps, number guard, audit |
@@ -137,7 +138,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Review | `review.py`, `api/review.py` | Field review (accept, correct, reject), versioned analyst inputs, hashed submission, independent approval, stale detection |
 | Audit | `audit/chain.py`, `db/audit_store.py` | Hash-chained events with signed checkpoints; `/api/audit/verify` checks the chain |
 | Storage | `store/repo.py` (memory), `store/sql.py` + `db/` (Postgres + Alembic) | Append-only evidence; the database role cannot update or delete audit rows |
-| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 249 of 249 right (RHP 235: 194 GREEN, 35 correct and sent to review, 6 [●] recognised; price band ad 14), 0 silent errors |
+| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 249 of 249 right (RHP 235: 194 GREEN, 35 correct and sent to review, 6 [●] recognised; price band ad 14; each newspaper scan 12 of 17, all sent to review, 0 wrong), 0 silent errors |
 
 ### API (all under `/api`; POSTs need the header `X-Requested-With: capcheck`)
 
@@ -249,6 +250,49 @@ Open http://localhost:5173.
 
 **Note:** the dev store is in memory, so restarting the API wipes IPOs and sessions.
 
+### 5. OCR for scanned documents (optional, local only)
+
+The two newspaper price band ads in the pack and the bank's policy extract are scans with no
+text layer. CapCheck reads such pages with Tesseract (Apache-2.0) on the machine that runs the
+API. No image or text leaves that machine, and nothing read from a scan is ever sent to a model.
+
+**Windows**
+1. Install Tesseract 5 from the UB Mannheim build: https://github.com/UB-Mannheim/tesseract/wiki
+   (keep the English language data ticked; the default folder is `C:\Program Files\Tesseract-OCR`).
+2. Add that folder to PATH, or tell CapCheck where the executable is:
+   `$env:CAPCHECK_TESSERACT_CMD="C:\Program Files\Tesseract-OCR\tesseract.exe"`
+3. Check in a new terminal: `tesseract --version` prints `tesseract 5.x`.
+
+macOS: `brew install tesseract`. Debian/Ubuntu: `apt install tesseract-ocr`.
+
+**Settings:** `CAPCHECK_OCR` (default `true`; `false` leaves scans unread and lists their pages as
+needing OCR), `CAPCHECK_OCR_LANGUAGES` (default `eng`), `CAPCHECK_OCR_TIMEOUT_S` (per page, default
+300), `CAPCHECK_TESSDATA_DIR` (only when Tesseract cannot find its `.traineddata` files).
+
+**What it gives.** Upload `Tonbo_Price_Band_Ad_FE_scan.pdf` or the Jansatta scan as
+`price_band_ad`; six newspaper pages take about 45 seconds. The headline figures are read:
+price band, lot size, floor and cap as multiples of the face value, P/E at both ends, the peer
+average P/E, the weighted average RoNW and the three timetable dates. The small-print table
+of offer size and market capitalisation is not read from the scans: at their resolution its
+digits misread, so those fields stay blank and come from the RHP (recomputed) or a text-layer
+ad. On the Documents tab the job shows "OCR 6 pages"; on the Review tab such a value carries
+"Read by OCR" and stays amber until a document with a text layer prints the same figure, or
+a person confirms it. Two scans that agree with each other stay amber. In a conflict the OCR
+reading ranks below any text layer.
+
+**Policy clauses (Deepak, on the machine that holds the extract):**
+```powershell
+.venv\Scripts\python -m capcheck.policy.clauses find path\to\policy_extract.pdf          # proposals
+.venv\Scripts\python -m capcheck.policy.clauses find path\to\policy_extract.pdf --write  # write them
+.venv\Scripts\python -m capcheck.policy.clauses show
+```
+It reads the extract (OCR when scanned), finds the page that carries each rule's `locate`
+words and the numbered heading above them, and writes only that section number and page into
+`policy/rules/policy_v1.yaml`. Open the extract at each page and correct the section by hand
+where needed. The decision page and the IC note then show "clause 4.2, page 7 of the policy
+extract" on each rule; until then they say the clause is not yet linked. No sentence of the
+policy is printed or stored.
+
 ### Full stack (Postgres, Redis, MinIO, workers, Caddy)
 
 Copy `.env.example` to `.env`, fill in the passwords, then run `docker compose up --build`.
@@ -265,7 +309,7 @@ npm run build
 ```
 
 **Expected results:**
-- **pytest:** around 246 tests pass. Postgres tests are skipped unless a test database is
+- **pytest:** around 380 tests pass (a few are skipped without Tesseract or the Tonbo files). Postgres tests are skipped unless a test database is
   running (`backend/scripts/test-db.sh`).
 - **ruff:** clean.
 - **tsc and the build:** no errors.
@@ -301,9 +345,13 @@ npm run build
 
 These are honest; say them if a judge asks.
 
-- **Policy clauses read "TBC".** The scanned Investment Policy extract has not been OCR'd and
-  linked yet, so the decision page hides the clause column. Rules are marked draft until a
-  checker confirms them (`confirmed_by: null` in `policy_v1.yaml`).
+- **Policy clauses are not linked yet.** The decision page and the IC note say "not yet linked
+  to the policy extract" on every rule until the clause tool (section 5) has been run on the
+  bank's extract. Rules are marked draft until a checker confirms them (`confirmed_by: null`
+  in `policy_v1.yaml`).
+- **Scanned ads give the headline only.** OCR reads the price band, lot size, dates and ratios
+  from the newspaper scans; the offer-size table misreads at the scans' resolution and is left
+  blank. Every OCR value waits for a text-layer document or a person.
 - **One reference RHP.** The extractor and answer keys are tuned on Tonbo. A second RHP with a
   different layout is the biggest unknown.
 - **AI paths need live keys.** The AI label check is tested with a stub model. The remote
