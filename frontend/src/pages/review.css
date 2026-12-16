@@ -123,8 +123,9 @@
 .done-note { color: #2b55d6; font-weight: 600; background: #e6edff; padding: 7px 12px; border-radius: 8px; }
 .d-actions .btn { padding-top: 7px; padding-bottom: 7px; }
 
-.correct { display: grid; grid-template-columns: 220px 1fr auto; gap: 10px; align-items: end; padding-top: 12px;
-  border-top: 1px solid var(--rule); }
+.correct { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end;
+  padding-top: 12px; border-top: 1px solid var(--rule); }
+.correct > .rowflex { grid-column: 1 / -1; }
 .teach-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px;
   border-radius: 8px; background: var(--tint); }
 .teach-row select { width: auto; max-width: 260px; }

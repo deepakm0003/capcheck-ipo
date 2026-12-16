@@ -40,6 +40,35 @@ def test_accept_and_correct_add_versions_and_never_edit():
         review_field(blank, user="maker.1", action="accept", expected_version=1, value=None, reason=None)
 
 
+def test_corrections_keep_the_field_kind():
+    """Text stays text, a date is an ISO date, a number is a number; the wrong kind is refused."""
+    text = amber("promoters", "1").model_copy(update={"value": "Arvind Kondangi Lakshmikumar", "unit": "text"})
+    fixed = review_field(text, user="maker.1", action="correct", expected_version=1,
+                         value="Arvind Kondangi Lakshmikumar and Ankit Kumar", reason="the cover page names both")
+    assert fixed.value == "Arvind Kondangi Lakshmikumar and Ankit Kumar" and fixed.status is ValidationStatus.CORRECTED
+    assert "was Arvind Kondangi Lakshmikumar" in fixed.note
+    with pytest.raises(ReviewError, match="text"):
+        review_field(text, user="maker.1", action="correct", expected_version=1, value="   ",
+                     reason="blank is not a name")
+
+    when = amber("offer_open_date", "1").model_copy(update={"value": "2026-10-15", "unit": "date"})
+    fixed = review_field(when, user="maker.1", action="correct", expected_version=1, value="2026-10-16",
+                         reason="the timetable prints the 16th")
+    assert fixed.value == "2026-10-16"
+    for bad in ("16 October 2026", "2026-13-01", "2026-10-5", "16/10/2026"):
+        with pytest.raises(ReviewError, match="YYYY-MM-DD"):
+            review_field(when, user="maker.1", action="correct", expected_version=1, value=bad, reason="wrong format")
+
+    number = amber()
+    assert review_field(number, user="maker.1", action="correct", expected_version=1, value="1,234.50",
+                        reason="page 7 prints 1,234.50").value == Decimal("1234.50")
+    with pytest.raises(ReviewError, match="number"):
+        review_field(number, user="maker.1", action="correct", expected_version=1, value="thirty five",
+                     reason="words are not a figure")
+    with pytest.raises(ReviewError, match="needs the value"):
+        review_field(number, user="maker.1", action="correct", expected_version=1, value=None, reason="no value given")
+
+
 def test_accepting_twice_adds_nothing():
     first = review_field(amber(), user="maker.1", action="accept", expected_version=1, value=None, reason=None)
     again = first.model_copy(update={"version": 2})
@@ -177,3 +206,28 @@ def test_ai_text_waits_in_the_review_queue_until_a_person_accepts_it():
     assert not reviewed_by_person(draft) and open_items([draft]) == [draft]
     accepted = review_field(draft, user="maker.1", action="accept", expected_version=1, value=None, reason=None)
     assert reviewed_by_person(accepted) and open_items([accepted]) == []
+
+
+def test_text_and_date_corrections_over_the_api(env):
+    client, repo, _, _ = env
+    ipo_id = new_ipo(client)
+    base = tonbo_like()[0].model_copy(update={"ipo_id": UUID(ipo_id), "confidence": Confidence.AMBER,
+                                              "status": ValidationStatus.NEEDS_REVIEW})
+    repo.add_fields([base.model_copy(update={"field": "registrar", "value": "KFin Technologies", "unit": "text"}),
+                     base.model_copy(update={"field": "offer_close_date", "value": "2026-10-19", "unit": "date"}),
+                     base.model_copy(update={"field": "min_bid_lot", "value": Decimal("21"), "unit": "count"})],
+                    reason="test seed")
+    url = f"/api/ipos/{ipo_id}/fields"
+    body = {"expected_version": 1, "action": "correct", "reason": "the cover page prints the full name"}
+    r = client.post(f"{url}/registrar/review", json={**body, "value": "KFin Technologies Limited"})
+    assert r.status_code == 200 and r.json()["value"] == "KFin Technologies Limited", r.text
+    r = client.post(f"{url}/offer_close_date/review", json={**body, "value": "2026-10-20"})
+    assert r.status_code == 200 and r.json()["value"] == "2026-10-20"
+    r = client.post(f"{url}/offer_close_date/review", json={**{**body, "expected_version": 2}, "value": "20 Oct 2026"})
+    assert r.status_code == 422 and "YYYY-MM-DD" in r.text
+    r = client.post(f"{url}/min_bid_lot/review", json={**body, "value": "22"})
+    assert r.status_code == 200 and Decimal(r.json()["value"]) == 22
+    r = client.post(f"{url}/min_bid_lot/review", json={**{**body, "expected_version": 2}, "value": "twenty-two"})
+    assert r.status_code == 422 and "number" in r.text
+    history = client.get(f"{url}/registrar/history").json()
+    assert [h["value"] for h in history] == ["KFin Technologies", "KFin Technologies Limited"]

@@ -33,7 +33,7 @@ export function IpoWorkspace() {
         {chip && <span className={chip[0]} title={approval.data?.label}>{chip[1]}</span>}
       </div>
       <nav className="tabs">
-        {[["documents", "1 · Documents"], ["review", "2 · Review values"], ["decision", "3 · Can AU invest?"], ["note", "4 · IC note"]].map(([path, label]) => (
+        {[["documents", "1 · Documents"], ["review", "2 · Review values"], ["decision", "3 · Policy checks"], ["note", "4 · IC note"]].map(([path, label]) => (
           <NavLink key={path} to={`/ipos/${ipoId}/${path}`} className={({ isActive }) => `tab${isActive ? " active" : ""}`}>{label}</NavLink>
         ))}
       </nav>

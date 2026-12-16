@@ -82,6 +82,9 @@
 .rule.monitoring .rule-icon { background: #e4eef8; color: #2f5d8a; }
 .chip.dk-monitor { background: #e4eef8; color: #2f5d8a; }
 .dk-confirm { display: grid; gap: 8px; }
+.dk-stale { margin: 0; color: var(--ink2); }
+.dk-input-error { display: block; color: var(--cap); margin-top: 2px; }
+input[aria-invalid="true"] { border-color: var(--cap); }
 .dk-confirmed { margin: 0; }
 .rule.fail .rule-icon { background: var(--cap); color: #fff; }
 .rule.conditional { border-color: #f2d38a; }

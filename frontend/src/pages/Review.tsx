@@ -140,6 +140,11 @@ function Readings({ f, canChoose, busy, onView, onChoose }: {
   );
 }
 
+/** What kind of value a field holds, from its unit: the Correct form and the API check it. */
+function kindOf(unit: string | null): "text" | "date" | "number" {
+  return unit === "text" ? "text" : unit === "date" ? "date" : "number";
+}
+
 function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotice }: {
   f: Field; onDone: () => void; correcting: boolean; setCorrecting: (v: boolean) => void;
   viewing: View | null; onView: (v: View) => void; onNotice: (n: Notice | null) => void;
@@ -166,7 +171,8 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
     const form = new FormData(e.currentTarget);
     const where = teach && viewing ? { document_id: viewing.doc, page: viewing.n, file: viewing.name } : null;
     onNotice(null);
-    review.mutate({ action: "correct", value: String(form.get("value")).replaceAll(",", "").trim(),
+    const raw = String(form.get("value")).trim();
+    review.mutate({ action: "correct", value: kindOf(f.unit) === "number" ? raw.replaceAll(",", "") : raw,
       reason: String(form.get("reason")) }, {
       onSuccess: (saved) => {
         if (!where) return;
@@ -242,8 +248,13 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
       )}
       {me.role === "maker" && correcting && (
         <form className="correct" onSubmit={correct}>
-          <label>Value as the document states it ({unitLabel(f.unit) || "number"})
-            <input name="value" defaultValue={f.value ?? ""} required inputMode="decimal" pattern="-?[0-9,]*\.?[0-9]*" autoFocus />
+          <label>Value as the document states it ({kindOf(f.unit) === "text" ? "text" : kindOf(f.unit) === "date"
+            ? "date, YYYY-MM-DD" : unitLabel(f.unit) || "number"})
+            {kindOf(f.unit) === "number"
+              ? <input name="value" defaultValue={f.value ?? ""} required inputMode="decimal" pattern="-?[0-9,]*\.?[0-9]*" autoFocus />
+              : kindOf(f.unit) === "date"
+                ? <input name="value" type="date" defaultValue={f.value ?? ""} required autoFocus />
+                : <input name="value" type="text" defaultValue={f.value ?? ""} required maxLength={500} autoFocus />}
           </label>
           <label>Reason
             <input name="reason" required minLength={10} placeholder="Offer table on page 7 prints 35" />

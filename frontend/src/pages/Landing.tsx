@@ -202,7 +202,7 @@ export function Landing() {
                 <div key={c} style={d(400 + k * 150)}><span className="ok-dot">✓</span>{c}<em /></div>
               ))}
             </div>
-            <h3>"Can AU invest?"</h3>
+            <h3>"Policy checks"</h3>
             <p className="muted small">Each policy rule passes or fails, with how much room is left and why.</p>
           </div>
           <div className="out card lift" data-reveal style={d(240)}>
