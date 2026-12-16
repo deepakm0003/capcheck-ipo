@@ -4,12 +4,16 @@ production deployment."""
 
 from __future__ import annotations
 
+import logging
 import re
 
 import pymupdf
 
 from capcheck.pdf.model import BBox, HiddenReason, HiddenSpan, Page, Word
+from capcheck.pdf.ocr import OCREngine, OCRUnavailable, mean_confidence, ocr_dpi, words_from_ocr
 from capcheck.pdf.text import clean
+
+log = logging.getLogger(__name__)
 
 _PAGE_NUMBER = re.compile(r"^\d{1,4}$")
 _BAND = 0.08  # top/bottom share of the page where printed page numbers sit
@@ -41,11 +45,13 @@ def _style_of(bbox: BBox, styles: list[tuple[BBox, float, bool]]) -> tuple[float
 
 
 class PyMuPDFBackend:
-    def __init__(self, source: str | bytes):
+    def __init__(self, source: str | bytes, ocr: OCREngine | None = None):
+        """`ocr`: a local engine for pages that have no text layer; None leaves such pages unread."""
         if isinstance(source, bytes):
             self.doc = pymupdf.open(stream=source, filetype="pdf")
         else:
             self.doc = pymupdf.open(source)
+        self.ocr = ocr
 
     def close(self) -> None:
         self.doc.close()
@@ -132,7 +138,7 @@ class PyMuPDFBackend:
             line_no = line_ids.setdefault((block, line), len(line_ids))
             words.append(Word(text, bbox, line_no, *_style_of(bbox, styles)))
 
-        return Page(
+        result = Page(
             index=index,
             width=page.rect.width,
             height=page.rect.height,
@@ -142,3 +148,20 @@ class PyMuPDFBackend:
             hidden=hidden,
             ocr_layer=ocr_layer,
         )
+        if result.needs_ocr and self.ocr is not None:
+            self._read_by_ocr(page, result)
+        return result
+
+    def _read_by_ocr(self, page: pymupdf.Page, result: Page) -> None:
+        """A scan: render the page and let the local engine read it. Its words replace the (empty)
+        text layer and the page is marked as OCR, with the engine's confidence."""
+        dpi = ocr_dpi(page.rect.width)
+        png = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY).tobytes("png")
+        try:
+            found = self.ocr.read(png)
+        except OCRUnavailable as exc:
+            log.warning("page %d: OCR failed, left unread: %s", result.number, exc)
+            return
+        result.words = words_from_ocr(found, 72.0 / dpi)
+        result.printed_number = self._printed_number(result.words, result.height)
+        result.ocr, result.ocr_engine, result.ocr_confidence = True, self.ocr.name, mean_confidence(found)

@@ -55,8 +55,10 @@ def anchor_ok(c: Candidate, pages: dict[int, Page]) -> bool:
         return False
     pieces = c.printed.split()
     if len(pieces) > 1:  # a date, a name or a sentence spans several words: all sit inside the cited box
+        # In reading order: by line, then left to right. (Not by the box's middle: OCR boxes a
+        # word with a comma or a descender taller than its neighbours, which put "15," after "2026".)
         inside = sorted((w for w in page.words if _overlap(w.bbox, c.bbox) > 0.8),
-                        key=lambda w: (round((w.bbox[1] + w.bbox[3]) / 2), w.bbox[0]))
+                        key=lambda w: (w.line_no, w.bbox[0]))
         # The box of a passage that wraps over lines also holds the rest of its first and last
         # lines, so the printed words must appear in it as one run, not fill it.
         joined = f" {' '.join(bare(w.text) for w in inside)} "
@@ -107,10 +109,39 @@ class FieldResult:
     checks_failed: list[str] = field(default_factory=list)
     note: str | None = None
     basis: Basis = Basis.NOT_APPLICABLE
+    ocr: bool = False  # every source is a page read by OCR: never GREEN until another document agrees
 
     @property
     def key(self) -> tuple[str, str | None]:
         return self.field, self.period
+
+
+OCR_ONLY = "ocr: read by OCR of a scan; needs a document with a text layer to agree"
+
+
+def mark_ocr(results: Sequence[FieldResult], pages: Sequence[Page]) -> None:
+    """A value whose every source is an OCR page is marked and held at AMBER. OCR confuses
+    glyphs (a rupee sign for a 7), so its reading is evidence only once a text-layer document,
+    or a person, agrees. The cross-document check lifts the hold (pipeline/extraction.py)."""
+    scanned = {p.number: p for p in pages if p.ocr}
+    if not scanned:
+        return
+    for r in results:
+        if r.sources and all(c.page in scanned for c in r.sources):
+            r.ocr = True
+            if r.value is not None and r.confidence is not Confidence.RED:
+                engine = scanned[r.sources[0].page].ocr_engine or "OCR"
+                r.checks_passed.append(f"ocr: {engine}, word confidence {_word_confidence(r.sources, scanned)}")
+                r.checks_failed.append(OCR_ONLY)
+                if r.confidence is Confidence.GREEN:
+                    r.confidence, r.status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW
+
+
+def _word_confidence(sources: Sequence[Candidate], pages: dict[int, Page]) -> str:
+    """The engine's confidence in the cited words, averaged, for the reviewer: "86%"."""
+    confs = [w.conf for c in sources for w in pages[c.page].words
+             if w.conf is not None and _overlap(w.bbox, c.bbox) > 0.8]
+    return f"{sum(confs) / len(confs):.0f}%" if confs else "not reported"
 
 
 @dataclass(frozen=True)
@@ -361,7 +392,7 @@ def to_records(results: Sequence[FieldResult], specs: Sequence[FieldSpec], ipo_i
             unit=r.unit.value if r.unit else None,
             source=SourceRef(document_id=document_id, file_name=file_name, page=src.page, bbox=src.bbox,
                              quote=src.quote) if src else None,
-            extractors=("rules",), confidence=r.confidence, status=r.status,
+            extractors=("rules", "ocr") if r.ocr else ("rules",), confidence=r.confidence, status=r.status,
             criticality=Criticality(crit.get(r.field, "critical")), checks_passed=tuple(r.checks_passed),
             checks_failed=tuple(r.checks_failed), note=r.note,
         ))

@@ -208,6 +208,11 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
               <div className="d-source-head small">
                 <span className="page-chip num">Page {f.source.page}</span>
                 <span className="muted" title={f.source.file_name}>{f.source.file_name}</span>
+                {f.extractors.includes("ocr") && (
+                  <span className="chip warn" title="This page is a scan, read by OCR on this machine. The value stays amber until a document with a text layer prints the same figure, or a person confirms it.">
+                    Read by OCR
+                  </span>
+                )}
               </div>
               <blockquote><Quote quote={f.source.quote} value={f.value} unit={f.unit} /></blockquote>
             </div>

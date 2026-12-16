@@ -47,11 +47,23 @@ function JobChip({ job }: { job: Job | undefined }) {
   if (job.status === "failed") return <span className="chip bad" title={job.error ?? ""}>✕ Could not read</span>;
   if (job.status !== "done") return <span className="chip warn">Reading…</span>;
   const s = (job.summary ?? {}) as Record<string, unknown>;
+  const ocrPages = Array.isArray(s.pages_read_by_ocr) ? s.pages_read_by_ocr.length : 0;
+  const unread = Array.isArray(s.pages_needing_ocr) ? s.pages_needing_ocr.length : 0;
   return (
     <span className="rowflex small" style={{ gap: 6, flexWrap: "wrap" }}>
       <span className="chip ok">✓ {String(s.GREEN ?? 0)} verified</span>
       {Number(s.AMBER) > 0 && <span className="chip warn">! {String(s.AMBER)} to review</span>}
       {Number(s.RED) > 0 && <span className="chip bad">✕ {String(s.RED)} unresolved</span>}
+      {ocrPages > 0 && (
+        <span className="chip" title={`Scanned pages read on this machine by ${String(s.ocr_engine ?? "local OCR")}; a value read this way waits for a text-layer document to agree`}>
+          OCR {ocrPages} {ocrPages === 1 ? "page" : "pages"}
+        </span>
+      )}
+      {unread > 0 && (
+        <span className="chip warn" title="Scanned pages with no text layer were not read: OCR is off or Tesseract is not installed (CONTEXT.md section 5)">
+          ! {unread} scanned {unread === 1 ? "page" : "pages"} unread
+        </span>
+      )}
     </span>
   );
 }

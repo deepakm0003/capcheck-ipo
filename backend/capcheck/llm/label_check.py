@@ -86,6 +86,8 @@ def label_map_for(results: Sequence[FieldResult], specs: Sequence[FieldSpec]) ->
     table_fields = {s.id for s in specs if s.kind == "table" and s.id in DEFINITIONS}
     out = []
     for r in results:
+        if r.ocr:
+            continue  # text read from a scan is never sent to a model
         labels = sorted({c.label.strip()[:160] for c in r.sources if c.label.strip()})
         if r.field in table_fields and labels:
             out.append([r.field, r.period, labels])

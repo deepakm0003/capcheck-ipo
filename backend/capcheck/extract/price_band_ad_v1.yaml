@@ -109,3 +109,25 @@ fields:
     patterns: ['WEIGHTED AVERAGE RETURN ON NET WORTH FOR LAST THREE FISCAL YEARS IS (?P<value>\d+\.\d+)%']
     unit: percent
     criticality: non_critical
+
+  # The timetable in the headline block, "BID/OFFER OPENS ON : THURSDAY, OCTOBER 15, 2026". The
+  # colon keeps the indicative timetable table on the last page out: its cells are read in
+  # column order, so a label there can sit next to another row's date. Cross-checked against
+  # the RHP's cover and the exchange's post-anchor sheet.
+  - id: anchor_bidding_date
+    kind: text
+    patterns: ['ANCHOR INVESTOR BIDDING DATE\s*:\s*(?:[A-Z]+DAY,\s*)?(?P<value>[A-Z]+ \d{1,2}, \d{4})']
+    unit: date
+    criticality: non_critical
+
+  - id: offer_open_date
+    kind: text
+    patterns: ['BID/\s?OFFER OPENS ON\s*:\s*(?:[A-Z]+DAY,\s*)?(?P<value>[A-Z]+ \d{1,2}, \d{4})']
+    unit: date
+    criticality: critical
+
+  - id: offer_close_date
+    kind: text
+    patterns: ['BID/\s?OFFER CLOSES ON\s*:\s*(?:[A-Z]+DAY,\s*)?(?P<value>[A-Z]+ \d{1,2}, \d{4})']
+    unit: date
+    criticality: critical

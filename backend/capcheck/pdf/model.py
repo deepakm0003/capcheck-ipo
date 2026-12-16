@@ -26,6 +26,7 @@ class Word:
     line_no: int  # (block, line) collapsed into a per-page line index
     size: float = 0.0
     bold: bool = False
+    conf: float | None = None  # OCR confidence, 0 to 100; None for a word from a text layer
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,9 @@ class Page:
     image_coverage: float = 0.0  # share of page area covered by images
     hidden: list[HiddenSpan] = field(default_factory=list)
     ocr_layer: bool = False  # invisible text over a scan: a legitimate OCR layer, kept
+    ocr: bool = False  # the words were read by local OCR of the page image, not from a text layer
+    ocr_engine: str | None = None  # which engine read them, e.g. "tesseract 5.5.4"
+    ocr_confidence: float | None = None  # the engine's mean word confidence, 0 to 100
 
     @property
     def number(self) -> int:
