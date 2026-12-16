@@ -17,9 +17,14 @@ analyst's inputs:
   of net worth, of paid-up capital and reserves, or of capital funds), with the current
   exposure, the room left, and whether this application fits.
 
-The oversubscription multiples are scenarios the analyst chooses, not forecasts. Nothing here
-suggests an amount to bid: the application amount is the analyst's input, and each limit is
-reported as the room it leaves.
+- Actual subscription: when the analyst uploads the NSE bid details page (saved while the
+  issue is open), the QIB times subscribed it prints, once checked against shares bid / shares
+  offered, gives one more row, "actual, as of" the page's time stamp, next to the scenarios.
+
+The oversubscription multiples are scenarios the analyst chooses, not forecasts; the actual row
+is the book as it stood when the page was saved, and changes until the issue closes. Nothing
+here suggests an amount to bid: the application amount is the analyst's input, and each limit
+is reported as the room it leaves.
 """
 
 from __future__ import annotations
@@ -32,10 +37,10 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from capcheck.domain.records import CalculatedMetric
+from capcheck.domain.records import CalculatedMetric, ExtractedField, SourceRef
 from capcheck.engine import metrics as m
 from capcheck.engine.metrics import Input
-from capcheck.engine.working import Working
+from capcheck.engine.working import Working, usable
 
 LAKH = Decimal(10) ** 5
 DAYS_IN_YEAR = Decimal(365)
@@ -62,6 +67,70 @@ class Scenario(BaseModel):
     metrics: list[CalculatedMetric] = []
 
 
+class CategorySubscription(BaseModel):
+    category: str
+    offered_shares: Decimal | None
+    bid_shares: Decimal | None
+    times: Decimal | None
+    confirmed: bool  # the times figure is verified (checked against bid / offered) or reviewed
+    source: SourceRef | None = None
+
+
+class SubscriptionStatus(BaseModel):
+    """The book as the NSE bid details page showed it when it was saved."""
+
+    as_of: str | None  # the page's own stamp, else the browser's print time
+    as_of_basis: str | None
+    file_name: str | None
+    categories: list[CategorySubscription]
+    qib_times: Decimal | None  # confirmed only: what the actual allotment row uses
+    qib_times_record_id: UUID | None = None
+
+
+# (category, offered field, bid field, times field), in the order NSE prints them
+SUBSCRIPTION_FIELDS = (
+    ("QIB (net of anchor)", "qib_shares_net_of_anchor", "qib_shares_bid", "subscription_times_qib"),
+    ("NII", "nii_shares", "nii_shares_bid", "subscription_times_nii"),
+    ("NII above 10 lakh", "nii_big_shares", "nii_big_shares_bid", "subscription_times_nii_big"),
+    ("NII 2 to 10 lakh", "nii_small_shares", "nii_small_shares_bid", "subscription_times_nii_small"),
+    ("Retail", "retail_shares", "retail_shares_bid", "subscription_times_retail"),
+    ("Employees", "employee_reservation_shares", "employee_shares_bid", "subscription_times_employee"),
+    ("Total", "total_issue_shares_ex_anchor", "total_shares_bid", "subscription_times_total"),
+)
+
+
+def subscription_status(fields: Sequence[ExtractedField]) -> SubscriptionStatus | None:
+    """None until a bid details page has been read. A times figure no check confirmed is shown,
+    marked unconfirmed, but never used for the actual allotment row."""
+    by = {f.field: f for f in fields if f.period is None}
+    if not any(t in by for *_, t in SUBSCRIPTION_FIELDS):
+        return None
+
+    def num(name: str) -> Decimal | None:
+        f = by.get(name)
+        return f.value if f is not None and isinstance(f.value, Decimal) else None
+
+    cats = []
+    for category, offered, bid, times in SUBSCRIPTION_FIELDS:
+        t = by.get(times)
+        if t is None:
+            continue
+        cats.append(CategorySubscription(category=category, offered_shares=num(offered), bid_shares=num(bid),
+                                         times=num(times), confirmed=usable(t), source=t.source))
+    as_of = basis = None
+    for name, label in (("subscription_as_of", "the page's own time stamp"),
+                        ("page_saved_at", "the time the page was saved (browser print header)")):
+        f = by.get(name)
+        if f is not None and isinstance(f.value, str):
+            as_of, basis = f.value, label + ("" if usable(f) else ", not yet confirmed")
+            break
+    qib = by.get("subscription_times_qib")
+    ok = qib is not None and usable(qib) and isinstance(qib.value, Decimal) and qib.value > 0
+    return SubscriptionStatus(
+        as_of=as_of, as_of_basis=basis, file_name=qib.source.file_name if qib and qib.source else None,
+        categories=cats, qib_times=qib.value if ok else None, qib_times_record_id=qib.id if ok else None)
+
+
 class AllotmentPlan(BaseModel):
     application_crore: Decimal | None
     full_book_crore: Decimal | None
@@ -85,6 +154,8 @@ class AllotmentPlan(BaseModel):
     cost_of_funds_crore: Decimal | None = None  # application x rate x days / 365
     gaps: list[str]
     metrics: list[CalculatedMetric] = []
+    subscription: SubscriptionStatus | None = None
+    actual: Scenario | None = None  # the allotment at the QIB times NSE showed, as of its time stamp
 
 
 def _metric(w: Working, name: str) -> CalculatedMetric | None:
@@ -101,7 +172,8 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
                    existing_shares: Decimal | None,
                    bank_capital_and_reserves_crore: Decimal | None = None,
                    days_blocked: Decimal | None = None,
-                   cost_of_funds_pct: Decimal | None = None) -> AllotmentPlan:
+                   cost_of_funds_pct: Decimal | None = None,
+                   subscription: SubscriptionStatus | None = None) -> AllotmentPlan:
     price, post = w.inputs.get("price"), w.inputs.get("post_offer_shares")
     lot, fv = w.inputs.get("min_bid_lot"), w.inputs.get("face_value")
     full_book = _metric(w, "full_book")
@@ -170,15 +242,12 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
         if within is None:
             gaps.append("full book: not available, so the application cannot be checked against it")
 
-    scenarios: list[Scenario] = []
-    for t in (times or DEFAULT_TIMES):
-        if application_crore is None:
-            break
-        t = Decimal(t)
+    def scenario(t: Decimal, times_input: Input) -> Scenario:
         allot = m.calculate(ipo_id=ipo_id, metric="expected_allotment", unit="INR crore",
-                            formula="application_crore / times_subscribed",
-                            inputs={"application_crore": Input(application_crore), "times_subscribed": Input(t)},
-                            fn=lambda v: m._div(v["application_crore"], v["times_subscribed"]))
+                            # an undersubscribed book (under 1x) allots the application in full
+                            formula="application_crore / max(times_subscribed, 1)",
+                            inputs={"application_crore": Input(application_crore), "times_subscribed": times_input},
+                            fn=lambda v: m._div(v["application_crore"], max(v["times_subscribed"], Decimal(1))))
         s = Scenario(times=t, expected_allotment_crore=allot.result, shares=None, lots=None, value_crore=None,
                      face_value_lakh=None, pct_of_post_issue=None, holding_pct=None, holding_ok=None,
                      metrics=[allot])
@@ -203,10 +272,21 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
             if fv and existing_shares is not None and stat_limit is not None:
                 s.paid_up_value_crore = (existing_shares + shares) * fv.value / m.CRORE
                 s.statutory_ok = s.paid_up_value_crore <= stat_limit
-        scenarios.append(s)
+        return s
 
-    # Limits are tested on the largest expected allotment: the lowest oversubscription multiple.
-    largest = min(scenarios, key=lambda s: s.times).value_crore if scenarios else None
+    scenarios: list[Scenario] = []
+    if application_crore is not None:
+        scenarios = [scenario(Decimal(t), Input(Decimal(t))) for t in (times or DEFAULT_TIMES)]
+    actual = None
+    if application_crore is not None and subscription is not None and subscription.qib_times is not None:
+        actual = scenario(subscription.qib_times, Input(subscription.qib_times, subscription.qib_times_record_id))
+    elif subscription is not None and subscription.qib_times is None:
+        gaps.append("actual subscription: the QIB times on the bid details page is not confirmed yet")
+
+    # Limits are tested on the largest expected allotment: the lowest multiple, the actual
+    # subscription included when it is lower than every scenario.
+    rows = [*scenarios, *([actual] if actual else [])]
+    largest = min(rows, key=lambda s: s.times).value_crore if rows else None
     return AllotmentPlan(
         application_crore=application_crore, full_book_crore=full_book_crore, within_full_book=within,
         application_shares=app_shares, application_pct_of_post_issue=app_pct,
@@ -215,7 +295,7 @@ def plan_allotment(ipo_id: UUID, w: Working, policy_rules: Sequence[dict], *,
         scenarios=scenarios, largest_expected_allotment_crore=largest,
         company_paid_up_crore=paid_up, statutory_limit_crore=stat_limit, statutory_limit_basis=stat_basis,
         days_blocked=days_blocked, cost_of_funds_pct=cost_of_funds_pct, cost_of_funds_crore=cof,
-        gaps=gaps, metrics=out,
+        gaps=gaps, metrics=out, subscription=subscription, actual=actual,
     )
 
 

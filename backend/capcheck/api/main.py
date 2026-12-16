@@ -58,7 +58,14 @@ from capcheck.domain.records import (
     ExtractedField,
     ValidationStatus,
 )
-from capcheck.engine.allotment import AllotmentPlan, LimitResult, LimitsBook, evaluate_limits, plan_allotment
+from capcheck.engine.allotment import (
+    AllotmentPlan,
+    LimitResult,
+    LimitsBook,
+    evaluate_limits,
+    plan_allotment,
+    subscription_status,
+)
 from capcheck.engine.anchor import AnchorAnalysis, analyse_anchor
 from capcheck.engine.band import PriceBand, build_band
 from capcheck.engine.valuation import Valuation, analyse_valuation
@@ -297,6 +304,7 @@ class DocType(StrEnum):
     NSE_POST_ANCHOR = "nse_post_anchor"  # NSE security parameters (post anchor) or issue information snapshot
     NSE_PRE_ANCHOR = "nse_pre_anchor"  # NSE security parameters (pre anchor): kept as evidence
     NSE_RATIOS = "nse_ratios"  # NSE ratios / basis of issue price: kept as evidence
+    NSE_BID_DETAILS = "nse_bid_details"  # NSE bid details page saved while the issue is open: subscription
     POLICY = "investment_policy"
     EXPOSURE = "exposure_summary"
     MARKET_SNAPSHOT = "market_snapshot"
@@ -406,6 +414,18 @@ async def classify_document(ipo_id: UUID, file: Annotated[UploadFile, File()], r
     """What type a PDF is, from its opening pages, without storing it. Stored documents cannot be
     changed, so an unsure guess is put to the person before the upload, not after."""
     repo.get_ipo(ipo_id)
+    return await _classify_upload(file)
+
+
+@app.post("/api/documents/classify", response_model=Classification)
+async def classify_before_ipo(file: Annotated[UploadFile, File()], _user: MakerDep) -> Classification:
+    """The quick check: what type a PDF is and which company it names, before any IPO exists.
+    Nothing is stored; the IPO is created, named from the offer document, when the maker asks
+    for the results."""
+    return await _classify_upload(file)
+
+
+async def _classify_upload(file: UploadFile) -> Classification:
     max_bytes = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(max_bytes + 1)
     if len(data) > max_bytes or not data.startswith(b"%PDF-"):
@@ -511,7 +531,7 @@ def get_job(job_id: UUID, repo: RepoDep, _user: UserDep) -> JobOut:
 
 # The order documents are read in. Each is cross-checked against those read before it, so the
 # RHP comes first and the exchange's sheets last.
-RUN_ORDER = ("rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor")
+RUN_ORDER = ("rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor", "nse_bid_details")
 ACTIVE = ("queued", "running", "done")
 
 
@@ -588,6 +608,9 @@ NEEDED_DOCS: list[tuple[str, str, bool, str]] = [
      "NSE issue page, 'Security Parameters (Pre Anchor)': download in a browser and upload"),
     ("nse_ratios", "NSE ratios / basis of issue price", False,
      "NSE issue page: download in a browser and upload"),
+    ("nse_bid_details", "NSE bid details (subscription so far)", False,
+     "NSE issue page, Bid Details tab, while the issue is open: print it to PDF and upload it with the link; "
+     "upload a newer copy to update the actual subscription"),
 ]
 
 
@@ -751,11 +774,16 @@ def get_working(ipo_id: UUID, repo: RepoDep, _user: UserDep, price_point: PriceP
                       policy_facts=vars(w.facts), gaps=w.gaps)
 
 
+def _valuation(repo: Repository, ipo_id: UUID) -> Valuation:
+    return analyse_valuation(ipo_id, repo.latest_fields(ipo_id),
+                             expected_pat_next_fy_crore=_stored_inputs(repo, ipo_id).expected_pat_next_fy_crore)
+
+
 @app.get("/api/ipos/{ipo_id}/valuation", response_model=Valuation)
 def get_valuation(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> Valuation:
     """Multiples at both ends of the band, the RHP's peer table, CAGR and the printed figures recomputed."""
     repo.get_ipo(ipo_id)
-    return analyse_valuation(ipo_id, repo.latest_fields(ipo_id))
+    return _valuation(repo, ipo_id)
 
 
 class AnalystInputs(BaseModel):
@@ -783,6 +811,8 @@ class AnalystInputs(BaseModel):
     # never computed or guessed; the RBI defaulter list is a check a person makes and records.
     sector_industry: str | None = Field(default=None, max_length=120)
     expected_listing_premium: Decimal | None = Field(default=None, ge=0)  # INR per share
+    # The bank's forward price to book adds the year's expected profit to the book: an analyst figure.
+    expected_pat_next_fy_crore: Decimal | None = Field(default=None, ge=-100_000, le=1_000_000)
     tentative_listing_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     rbi_defaulter_check: Literal["not on the list", "on the list"] | None = None
     rbi_defaulter_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -792,7 +822,7 @@ class AnalystInputs(BaseModel):
 PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "cost_of_funds_pct", "days_blocked"}
 # Analyst inputs that appear only in the IC note.
 NOTE_INPUTS = {"sector_industry", "expected_listing_premium", "tentative_listing_date", "rbi_defaulter_check",
-               "rbi_defaulter_checked_on"}
+               "rbi_defaulter_checked_on", "expected_pat_next_fy_crore"}
 
 
 class PolicyResultOut(BaseModel):
@@ -879,12 +909,14 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_
                           times=inputs.oversubscription_times, existing_shares=inputs.bank_existing_shares,
                           bank_capital_and_reserves_crore=(inputs.limits_book.capital_and_reserves_crore
                                                            if inputs.limits_book else None),
-                          days_blocked=inputs.days_blocked, cost_of_funds_pct=inputs.cost_of_funds_pct)
+                          days_blocked=inputs.days_blocked, cost_of_funds_pct=inputs.cost_of_funds_pct,
+                          subscription=subscription_status(repo.latest_fields(ipo_id)))
     values = inputs.model_dump(exclude=PLAN_INPUTS | NOTE_INPUTS)
     source = "typed" if values.get("proposed_allotment_crore") is not None else None
     if source is None and plan.largest_expected_allotment_crore is not None:
         values["proposed_allotment_crore"] = plan.largest_expected_allotment_crore
-        source = "lowest oversubscription scenario"
+        actual = plan.actual is not None and plan.actual.value_crore == plan.largest_expected_allotment_crore
+        source = ("actual QIB subscription (NSE bid details)" if actual else "lowest oversubscription scenario")
     facts = replace(w.facts, **values)
     limits = evaluate_limits(inputs.limits_book, inputs.application_crore, ipo.board)
     return _Evaluation(w, facts, policy, evaluate(ipo_id, facts, policy), plan, source, limits)
@@ -933,7 +965,7 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
                                   oversubscription_times=_stored_inputs(repo, ipo_id).oversubscription_times,
                                   anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)),
                                   band=build_band(ipo_id, repo.latest_fields(ipo_id)),
-                                  valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
+                                  valuation=_valuation(repo, ipo_id))
     digest = hashlib.sha256(data).hexdigest()
     key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-working.xlsx"
     store.put(key, data)
@@ -965,7 +997,7 @@ def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
         approval=current_approval(repo, ipo_id), generated_by=user_name, generated_at=datetime.now(UTC),
         allotment=ev.allotment, limits=ev.limits, anchor=analyse_anchor(ipo_id, repo.latest_fields(ipo_id)),
         band=build_band(ipo_id, repo.latest_fields(ipo_id)),
-        valuation=analyse_valuation(ipo_id, repo.latest_fields(ipo_id)))
+        valuation=_valuation(repo, ipo_id))
 
 
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)

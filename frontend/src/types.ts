@@ -12,7 +12,7 @@ export interface Doc {
 }
 
 /** CapCheck's reading of a document's type from its own opening pages. */
-export interface Classification { doc_type: string; sure: boolean; reason: string }
+export interface Classification { doc_type: string; sure: boolean; reason: string; issuer: string | null }
 
 export interface RunOut { jobs: Job[]; skipped: { document_id: string; file_name: string; why: string }[] }
 
@@ -152,6 +152,17 @@ export interface AllotmentPlan {
   company_paid_up_crore: string | null; statutory_limit_pct: string; statutory_limit_crore: string | null;
   statutory_limit_basis: string | null; statutory_clause: string;
   days_blocked: string | null; cost_of_funds_pct: string | null; cost_of_funds_crore: string | null;
+  subscription?: SubscriptionStatus | null; actual?: Scenario | null;
+}
+
+export interface CategorySubscription {
+  category: string; offered_shares: string | null; bid_shares: string | null; times: string | null;
+  confirmed: boolean; source?: { file_name: string; page: number } | null;
+}
+
+export interface SubscriptionStatus {
+  as_of: string | null; as_of_basis: string | null; file_name: string | null;
+  categories: CategorySubscription[]; qib_times: string | null;
 }
 
 export interface LimitLine {
@@ -179,6 +190,7 @@ export interface AnalystInputs {
   application_crore?: string | null; oversubscription_times?: string[] | null; limits_book?: LimitsBook | null;
   cost_of_funds_pct?: string | null; days_blocked?: string | null;
   sector_industry?: string | null; expected_listing_premium?: string | null; tentative_listing_date?: string | null;
+  expected_pat_next_fy_crore?: string | null;
   rbi_defaulter_check?: "not on the list" | "on the list" | null; rbi_defaulter_checked_on?: string | null;
 }
 

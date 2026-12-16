@@ -79,6 +79,7 @@ SPEC_FILES = {
     "rhp": "fields_v1.yaml", "drhp": "fields_v1.yaml", "price_band_ad": "price_band_ad_v1.yaml",
     "anchor_letter": "anchor_letter_v1.yaml",  # the issuer's anchor allocation letter to the exchanges
     "nse_post_anchor": "nse_post_anchor_v1.yaml",  # NSE security parameters (post anchor) / issue information
+    "nse_bid_details": "nse_bid_details_v1.yaml",  # NSE bid details page: subscription by category, a snapshot
 }
 
 

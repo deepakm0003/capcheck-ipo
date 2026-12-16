@@ -29,6 +29,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
       <header className="topbar">
         <Link to="/ipos" className="brand">Cap<span>Check</span></Link>
         <Link to="/ipos" className="small muted">IPOs</Link>
+        <Link to="/quick" className="small muted">Quick check</Link>
         <Link to="/learning" className="small muted">Learning</Link>
         <div className="spacer" />
         <AiBadge />

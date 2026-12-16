@@ -434,3 +434,34 @@ def test_tonbo_basis_for_offer_price():
     assert r[("roce_reported", "FY26")].confidence is Confidence.AMBER  # printed once in the KPI table
     na = [f for (f, p), x in r.items() if f.startswith("peer_") and x.status is ValidationStatus.MISSING]
     assert sorted(na) == ["peer_01_ronw", "peer_03_ronw", "peer_04_ronw", "peer_05_ronw"]
+
+
+def test_forward_price_to_book_the_banks_way(tmp_path):
+    """Market cap / (total equity + fresh issue proceeds + the analyst's expected PAT). An offer
+    for sale raises nothing for the company, so the fresh issue adds zero."""
+    fields = valuation_fields(fld("total_equity", "5385.37", "Jun-2026", "INR million", basis=C),
+                              fld("issued_capital_shares", "57282100", unit="count"))
+    v = analyse_valuation(IPO, fields, expected_pat_next_fy_crore=Decimal("50"))
+    book, pb = v.metric("forward_book", "cap"), v.metric("pb_forward", "cap")
+    assert book.period == "Jun-2026" and same(book.result, Decimal("538.537") + 50)
+    assert book.inputs["fresh_issue_shares"] == 0
+    assert same(pb.result, Decimal("4009.747") / (Decimal("538.537") + 50))
+    assert same(v.metric("pb_forward", "floor").result, Decimal("3809.25965") / (Decimal("538.537") + 50))
+    # without the analyst's figure there is no forward multiple, and the gap says why
+    bare = analyse_valuation(IPO, fields)
+    assert bare.metric("pb_forward", "cap") is None
+    assert any("expected PAT" in g for g in bare.gaps)
+
+    ipo = IPORecord(issuer_name="Tonbo Imaging India Limited", board="mainboard", created_by="analyst", id=IPO)
+    w = build_working(IPO, fields)
+    policy = load_policy()
+    data = build_ipo_working_xlsx(ipo=ipo, documents=[], fields=fields, working=w, policy=policy,
+                                  result=evaluate(IPO, w.facts, policy), facts=w.facts, generated_by="maker.1",
+                                  generated_at=datetime(2026, 12, 16, tzinfo=UTC), valuation=v)
+    wb, xl = compile_book(data, tmp_path)
+    assert xl.evaluate("Reconciliation!B3") == 0  # the sheet's formulas agree with the engine
+    ws = wb["Valuation"]
+    r = find_row(ws, "Price to forward book")
+    assert xl.evaluate(f"Valuation!C{r}") == pytest.approx(float(pb.result))
+    labels = [wb["Reconciliation"].cell(i, 1).value for i in range(6, wb["Reconciliation"].max_row + 1)]
+    assert "pb_forward (cap price)" in labels

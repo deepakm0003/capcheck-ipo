@@ -63,6 +63,17 @@ def test_classifies_the_real_tonbo_documents():
         if os.path.exists(path):
             c = classify(open(path, "rb").read(), name)
             assert (name, c.doc_type, c.sure) == (name, kind, True)
+            assert c.issuer == ("Tonbo Imaging India Limited" if kind in ("rhp", "price_band_ad",
+                                                                         "abridged_prospectus") else None)
+
+
+def test_the_company_is_named_from_the_offer_documents_cover():
+    rhp = _pdf("RED HERRING PROSPECTUS Dated October 10, 2026", "EXAMPLE PRECISION (INDIA) LIMITED",
+               "Our Company was incorporated as Example Precision Private Limited", pages=120)
+    assert classify(rhp).issuer == "Example Precision (India) Limited"
+    numbered = _pdf("RED HERRING PROSPECTUS", "1. SOME FUND MANAGEMENT LIMITED", pages=120)
+    assert classify(numbered).issuer is None  # a numbered list entry is not the issuer
+    assert classify(letter_pdf()).issuer is None  # only offer documents name the IPO
 
 
 # --- links -------------------------------------------------------------------------------
@@ -177,7 +188,18 @@ def test_classify_without_storing(env):
                     files={"file": ("letter.pdf", letter_pdf(), "application/pdf")})
     assert r.status_code == 200 and r.json() == {"doc_type": "anchor_letter", "sure": True,
                                                  "reason": "reads as the issuer's letter to the exchanges on the "
-                                                           "anchor allocation"}
+                                                           "anchor allocation", "issuer": None}
     assert client.get(f"/api/ipos/{ipo_id}/documents").json() == []
     bad = client.post(f"/api/ipos/{ipo_id}/documents/classify", files={"file": ("x.pdf", b"hello", "application/pdf")})
+    assert bad.status_code == 422
+
+
+def test_quick_check_classifies_before_any_ipo_exists(env):
+    client, repo, *_ = env
+    before = len(repo.list_ipos())
+    rhp = _pdf("RED HERRING PROSPECTUS Dated October 10, 2026", "EXAMPLE PRECISION LIMITED", pages=120)
+    r = client.post("/api/documents/classify", files={"file": ("rhp.pdf", rhp, "application/pdf")})
+    assert r.status_code == 200 and r.json()["doc_type"] == "rhp" and r.json()["issuer"] == "Example Precision Limited"
+    assert len(repo.list_ipos()) == before  # nothing is created or stored until the maker asks for results
+    bad = client.post("/api/documents/classify", files={"file": ("x.pdf", b"hello", "application/pdf")})
     assert bad.status_code == 422

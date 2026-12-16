@@ -72,6 +72,8 @@ FINANCIAL_ROWS = [
 METRICS_WORDS = {
     "market_cap": "price x post-offer shares / 1 crore",
     "pe": "price / diluted EPS of the latest full year",
+    "forward_book": "total equity + (post-offer - pre-offer shares) x price / 1 crore + expected PAT next year",
+    "pb_forward": "market cap / forward book (the bank's method)",
     "pe_annualised": "price / (stub diluted EPS x 12 / months); not meaningful when the stub is a loss",
     "pb": "price / NAV per share",
     "ev": "market capitalisation + long-term and short-term borrowings - cash and bank balances",
@@ -650,6 +652,11 @@ class _Book:
         nav_period = pb_cap.period if pb_cap else None
         if nav_period:
             inputs.insert(5, ("nav_per_share", nav_period, f"NAV per share {nav_period} (INR)", "rupee", "INR"))
+        fwd = v.metric("forward_book", "cap") or v.metric("forward_book", "floor")
+        eq_period = fwd.period if fwd else None
+        if fwd:  # the bank's forward book: total equity, the fresh issue and the analyst's expected PAT
+            inputs += [("total_equity", eq_period, f"Total equity {eq_period}", "crore", "INR crore"),
+                       ("issued_capital_shares", None, "Pre-offer equity shares", "count", "shares")]
         for name, period, label, kind, unit in inputs:
             if period is None and name in ("eps_diluted",):
                 continue
@@ -668,6 +675,14 @@ class _Book:
             cell["months"] = None
         ws.write(r, 2, "months", f.text)
         ws.write(r, 14, "from the stub period label; the financial year ends in March", f.note)
+        cell["pat_next"] = None
+        if fwd:
+            r += 1
+            ws.write(r, 0, "Expected PAT for the next year (analyst)", f.label)
+            ws.write_number(r, 1, float(fwd.inputs["expected_pat_next_fy"]), f.input("crore"))
+            ws.write(r, 2, "INR crore", f.text)
+            ws.write(r, 14, "an analyst's figure, typed in the inputs; never computed", f.note)
+            cell["pat_next"] = xl_rowcol_to_cell(r, 1)
 
         # Peers
         r += 2
@@ -805,11 +820,16 @@ class _Book:
             ("ev", "Enterprise value (INR crore)", "{mcap}+{lt}+{st}-{cash}", ["mcap", "lt", "st", "cash"], "crore",
              ()),
             ("ev_ebitda", f"EV / EBITDA {latest}", "{ev}/{ebitda}", ["ev", "ebitda"], "multiple", ("ebitda",)),
+            ("forward_book", f"Forward book (equity {eq_period} + fresh issue + expected PAT)",
+             "{eq}+({post}-{pre})*{p}/10^7+{pat}", ["eq", "post", "pre", "p", "pat"], "crore", ()),
+            ("pb_forward", "Price to forward book", "{mcap}/{fb}", ["mcap", "fb"], "multiple", ("fb",)),
             ("pe_vs_peer_median", "P/E premium (discount) to the peer median", "({pe}/{med}-1)", ["pe", "med"],
              "percent", ("med",)),
             ("pe_vs_peer_average", "P/E premium (discount) to the RHP's peer average", "({pe}/{avg}-1)",
              ["pe", "avg"], "percent", ("avg",)),
         ]
+        if not fwd:
+            rows_ = [x for x in rows_ if x[0] not in ("forward_book", "pb_forward")]
         for metric, label, expr, needs, kind, positive in rows_:
             r += 1
             ws.write(r, 0, label, f.label)
@@ -819,7 +839,9 @@ class _Book:
                     "p": cell.get(f"{PRICE_POINTS[point]}|None"), "post": post, "eps": eps_l, "ann": ann_c, "nav": nav,
                     "lt": lt, "st": st_, "cash": cash, "ebitda": ebitda, "med": med, "avg": avg,
                     "mcap": cell.get(f"market_cap@{point}"), "ev": cell.get(f"ev@{point}"),
-                    "pe": cell.get(f"pe@{point}")}
+                    "pe": cell.get(f"pe@{point}"), "eq": cell.get(f"total_equity|{eq_period}"),
+                    "pre": cell.get("issued_capital_shares|None"), "pat": cell.get("pat_next"),
+                    "fb": cell.get(f"forward_book@{point}")}
                 refs = [refs_.get(n) for n in needs]
                 m = v.metric(metric, point)
                 cached = (None if m is None else m.exception if m.result is None else
@@ -1023,6 +1045,41 @@ class _Book:
 
     # --- Allotment and limits ----------------------------------------------------------
 
+    def _write_subscription(self, ws, r: int, sub) -> int:
+        """The book as the NSE bid details page showed it, with times recomputed live."""
+        f = self.f
+        ws.write(r, 0, "Subscription so far (NSE bid details)", f.section)
+        ws.write(r + 1, 0, f"As of {sub.as_of or 'time not stated'} ({sub.as_of_basis or 'no time stamp'}); "
+                           f"{sub.file_name or ''}. It changes until the issue closes: upload a newer copy to update.",
+                 f.note)
+        for c, h in enumerate(["Category", "Shares offered", "Shares bid for", "Times (printed)",
+                               "Times (bid / offered)", "Agrees", "Confirmed", "Page"]):
+            ws.write(r + 2, c, h, f.header)
+        for i, cat in enumerate(sub.categories):
+            row = r + 3 + i
+            ws.write(row, 0, cat.category, f.text)
+            for col, v in ((1, cat.offered_shares), (2, cat.bid_shares)):
+                if v is None:
+                    ws.write(row, col, "not read", f.missing)
+                else:
+                    ws.write_number(row, col, float(v), f.num("count", "blue"))
+            if cat.times is None:
+                ws.write(row, 3, "not read", f.missing)
+            else:
+                ws.write_number(row, 3, float(cat.times), f.num("raw", "blue"))
+            b, o, t, x = (xl_rowcol_to_cell(row, c) for c in (2, 1, 3, 4))
+            live = (cat.bid_shares / cat.offered_shares if cat.bid_shares is not None and cat.offered_shares
+                    else None)
+            ws.write_formula(row, 4, _guard(f"{b}/{o}", [b, o], positive=[o]), f.num("raw"), num(live))
+            agrees = ("" if live is None or cat.times is None
+                      else ("yes" if abs(live.quantize(Decimal("0.01")) - cat.times) <= Decimal("0.01") else "NO"))
+            ws.write_formula(row, 5, f'=IF(AND(ISNUMBER({x}),ISNUMBER({t})),IF(ABS(ROUND({x},2)-{t})<=0.01,'
+                                     f'"yes","NO"),"")', f.status(agrees or "manual_review"), agrees)
+            ws.write(row, 6, "yes" if cat.confirmed else "awaiting review",
+                     f.status("yes" if cat.confirmed else "manual_review"))
+            ws.write(row, 7, cat.source.page if cat.source else "", f.text)
+        return r + 3 + len(sub.categories)
+
     def write_allotment(self) -> None:
         ws, f, plan = self.ws["Allotment"], self.f, self.allotment
         ws.set_column(0, 0, 40)
@@ -1135,16 +1192,27 @@ class _Book:
         for c, h in enumerate(headers):
             ws.write(top + 1, c, h, f.header)
         scen = {s.times: s for s in (plan.scenarios if plan else [])}
-        for i, t in enumerate(self.times):
+        sub = plan.subscription if plan else None
+        rows = [(Decimal(t), scen.get(Decimal(t)), None) for t in self.times]
+        if plan and plan.actual:
+            label = (f"actual QIB subscription, as of {sub.as_of or 'time not stated'} "
+                     f"({sub.file_name or 'NSE bid details'})" if sub else "actual QIB subscription")
+            rows.append((plan.actual.times, plan.actual, label))
+        ws.write(top + 1, 13, "Row", f.header)
+        for i, (t, s_, actual_label) in enumerate(rows):
             r = top + 2 + i
-            s_ = scen.get(Decimal(t))
-            ws.write_number(r, 0, float(t), f.input("raw"))
+            if actual_label:  # from the NSE page, not an input
+                ws.write_number(r, 0, float(t), f.num("raw", "green"))
+                ws.write(r, 13, actual_label, f.note)
+            else:
+                ws.write_number(r, 0, float(t), f.input("raw"))
+                ws.write(r, 13, "scenario", f.note)
             a0 = xl_rowcol_to_cell(r, 0)
             cells = [xl_rowcol_to_cell(r, c) for c in range(13)]
             if None in (price, lot, post):
                 ws.write(r, 1, f"input {NOT_VERIFIED}", f.missing)
                 continue
-            ws.write_formula(r, 1, _guard(f"{app}/{a0}", [app, a0], positive=[a0]), f.num("crore"),
+            ws.write_formula(r, 1, _guard(f"{app}/MAX({a0},1)", [app, a0], positive=[a0]), f.num("crore"),
                              num(s_.expected_allotment_crore) if s_ else "")
             ws.write_formula(r, 2, _guard(f"ROUNDDOWN({cells[1]}*10^7/{price}/{lot},0)", [cells[1], price, lot],
                                           positive=[price, lot]), f.num("count"), num(s_.lots) if s_ else "")
@@ -1178,9 +1246,12 @@ class _Book:
                 st = "" if not s_ or s_.statutory_ok is None else ("yes" if s_.statutory_ok else "NO")
                 ws.write_formula(r, 12, f'=IF(ISNUMBER({cells[11]}),IF({cells[11]}<={stat},"yes","NO"),"")',
                                  f.status(st or "manual_review"), st)
-        r = top + 2 + len(self.times)
+        r = top + 2 + len(rows)
         ws.write(r, 0, "The policy's holding and group-exposure checks use the largest expected allotment "
-                       "(the lowest multiple) unless the analyst types an allotment.", f.note)
+                       "(the lowest multiple, the actual subscription included) unless the analyst types an "
+                       "allotment. A book under 1x allots the application in full.", f.note)
+        if sub:
+            r = self._write_subscription(ws, r + 2, sub)
 
         r += 2
         ws.write(r, 0, "Exposure limits (the bank's limits book)", f.section)

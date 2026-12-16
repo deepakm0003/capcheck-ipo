@@ -5,12 +5,15 @@ words ("Security Parameters", "Anchor Investor Allocation Price", "price band ad
 so a few phrases decide it, offline, and the same file always gets the same answer. When the
 text says nothing recognisable (a scanned page, an unfamiliar file) the file name is used as a
 hint and the result is marked unsure, so the person is asked to confirm the type.
+
+An offer document's cover names the issuer in capitals on its first page, so the company's name
+is read from there too: the quick check names the IPO from it before anything is stored.
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import pymupdf
 
@@ -22,12 +25,16 @@ class Classification:
     doc_type: str
     sure: bool
     reason: str
+    issuer: str | None = None  # the company named on an offer document's cover, if it reads clearly
 
 
 # (doc_type, pattern on the opening text, extra condition on page count, why). Checked in order:
 # the abridged prospectus cites "Red Herring Prospectus" on every page, so it comes before the RHP,
 # and the price band ad discusses the basis for the offer price, so it comes before NSE ratios.
 _RULES: list[tuple[str, str, int | None, str]] = [
+    # Before the issue information rule: the bid details page carries the same menu.
+    ("nse_bid_details", r"shares bid for|times of total meant|no\.? ?of times (subscribed|of total)",
+     20, "NSE bid details page (subscription by category)"),
     ("nse_post_anchor", r"market watch.{0,800}issue information|issue information.{0,400}bid details",
      None, "NSE issue information page"),
     ("anchor_letter", r"anchor investor allocation price|allocation to anchor investors",
@@ -46,6 +53,7 @@ _RULES: list[tuple[str, str, int | None, str]] = [
 
 # A hint from the file name when the text is silent. Never "sure".
 _NAME_HINTS: list[tuple[str, str]] = [
+    ("nse_bid_details", r"bid.?details|subscription"),
     ("nse_pre_anchor", r"pre.?anchor"),
     ("nse_post_anchor", r"post.?anchor|issue.?information"),
     ("nse_ratios", r"ratio|basis.?of.?issue"),
@@ -78,7 +86,33 @@ def _nse_parameters(text: str) -> Classification | None:
                                                     "probably the pre-anchor edition")
 
 
+# Offer documents print the issuer's name on its own line in capitals on the cover.
+OFFER_DOCS = {"rhp", "drhp", "abridged_prospectus", "price_band_ad"}
+_COVER_NAME = re.compile(r"[A-Z0-9][A-Z0-9 &().,'\u2019\-]{3,90}\b(LIMITED|LTD\.?)")
+
+
+def issuer_name(pdf: bytes) -> str | None:
+    """The first line of the cover page that is a company name in capitals ("TONBO IMAGING INDIA
+    LIMITED"), in title case. None when the cover has no such line (a scan, an unusual layout):
+    the person then types the name."""
+    with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+        if not doc.page_count:
+            return None
+        for line in doc[0].get_text().splitlines():
+            line = " ".join(line.split())
+            if _COVER_NAME.fullmatch(line) and not line[0].isdigit():
+                return re.sub(r"[A-Za-z][A-Za-z'\u2019]*", lambda m: m.group(0).capitalize(), line)
+    return None
+
+
 def classify(pdf: bytes, file_name: str = "") -> Classification:
+    c = _classify(pdf, file_name)
+    if c.doc_type in OFFER_DOCS:
+        return replace(c, issuer=issuer_name(pdf))
+    return c
+
+
+def _classify(pdf: bytes, file_name: str) -> Classification:
     text, page_count = opening_text(pdf)
     nse = _nse_parameters(text)
     if nse:

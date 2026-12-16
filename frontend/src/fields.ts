@@ -131,6 +131,23 @@ const NAMES: Record<string, string> = {
   total_issue_shares_ex_anchor: "Issue size after anchor, shares",
   qib_max_bid_shares: "Maximum QIB bid, shares",
   nii_max_bid_shares: "Maximum non-institutional bid, shares",
+  // NSE bid details (subscription so far)
+  qib_shares_bid: "QIB shares bid for",
+  nii_shares_bid: "Non-institutional shares bid for",
+  nii_big_shares_bid: "Non-institutional above ₹10 lakh, shares bid for",
+  nii_small_shares_bid: "Non-institutional ₹2 to 10 lakh, shares bid for",
+  retail_shares_bid: "Retail shares bid for",
+  employee_shares_bid: "Employee shares bid for",
+  total_shares_bid: "Total shares bid for",
+  subscription_times_qib: "QIB times subscribed",
+  subscription_times_nii: "Non-institutional times subscribed",
+  subscription_times_nii_big: "Non-institutional above ₹10 lakh, times subscribed",
+  subscription_times_nii_small: "Non-institutional ₹2 to 10 lakh, times subscribed",
+  subscription_times_retail: "Retail times subscribed",
+  subscription_times_employee: "Employee times subscribed",
+  subscription_times_total: "Total times subscribed",
+  subscription_as_of: "Bid details as of",
+  page_saved_at: "Page saved at",
 };
 
 const ROW_CELLS: Record<string, string> = {
@@ -158,6 +175,7 @@ export const DOC_TYPES: [string, string][] = [
   ["nse_post_anchor", "NSE security parameters (post anchor) or issue information"],
   ["nse_pre_anchor", "NSE security parameters (pre anchor)"],
   ["nse_ratios", "NSE ratios / basis of issue price"],
+  ["nse_bid_details", "NSE bid details (subscription so far)"],
   ["investment_policy", "Investment policy"],
   ["exposure_summary", "Exposure summary"],
   ["market_snapshot", "Market snapshot"],
@@ -165,4 +183,4 @@ export const DOC_TYPES: [string, string][] = [
   ["other", "Other"],
 ];
 
-export const EXTRACTABLE = new Set(["rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor"]);
+export const EXTRACTABLE = new Set(["rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor", "nse_bid_details"]);

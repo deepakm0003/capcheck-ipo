@@ -1,0 +1,136 @@
+# Field specifications for the NSE "Bid Details" page of an issue (version 1), saved from a
+# browser as PDF while the issue is open: the consolidated bid details by category, with the
+# shares offered or reserved, the shares bid for, and the number of times subscribed.
+#
+# NSE has no API and blocks automated downloads, so the analyst saves the page and uploads it
+# with its link; each upload is a snapshot, and a later snapshot replaces an earlier one rather
+# than conflicting with it (capcheck.pipeline.extraction.cross_check_documents).
+#
+# The shares offered per category share their field ids with the NSE security parameters
+# (post anchor) sheet, so the two exchange documents confirm each other. Each "times" figure
+# is checked against shares bid / shares offered (capcheck.extract.verify), which is what
+# turns a figure printed once into a confirmed one. No contents page: every pattern searches
+# the whole document. Each row prints offered, bid for and times in that order.
+# unit: money | percent | rupee | count | multiple | date | text
+
+version: nse_bid_details_v1
+
+fields:
+  - id: qib_shares_net_of_anchor  # QIB (net of anchor)
+    kind: text
+    pattern: '(?:Qualified Institutional (?:Buyers|Bidders)\s*(?:\(QIBs?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: critical
+  - id: qib_shares_bid  # QIB (net of anchor)
+    kind: text
+    pattern: '(?:Qualified Institutional (?:Buyers|Bidders)\s*(?:\(QIBs?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_qib  # QIB (net of anchor)
+    kind: text
+    pattern: '(?:Qualified Institutional (?:Buyers|Bidders)\s*(?:\(QIBs?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: critical
+  - id: nii_shares  # NII
+    kind: text
+    pattern: '(?:Non[- ]?Institutional (?:Investors|Bidders)\s*(?:\(NI[IB]s?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: nii_shares_bid  # NII
+    kind: text
+    pattern: '(?:Non[- ]?Institutional (?:Investors|Bidders)\s*(?:\(NI[IB]s?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_nii  # NII
+    kind: text
+    pattern: '(?:Non[- ]?Institutional (?:Investors|Bidders)\s*(?:\(NI[IB]s?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: non_critical
+  - id: nii_big_shares  # NII above 10 lakh
+    kind: text
+    pattern: '(?:more than (?:Ten|10|Rs\.? ?10) Lakhs?(?: Rupees)?)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: nii_big_shares_bid  # NII above 10 lakh
+    kind: text
+    pattern: '(?:more than (?:Ten|10|Rs\.? ?10) Lakhs?(?: Rupees)?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_nii_big  # NII above 10 lakh
+    kind: text
+    pattern: '(?:more than (?:Ten|10|Rs\.? ?10) Lakhs?(?: Rupees)?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: non_critical
+  - id: nii_small_shares  # NII 2 to 10 lakh
+    kind: text
+    pattern: '(?:more than (?:Two|2|Rs\.? ?2) Lakhs?(?: Rupees)? and up to (?:Ten|10|Rs\.? ?10) Lakhs?(?: Rupees)?)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: nii_small_shares_bid  # NII 2 to 10 lakh
+    kind: text
+    pattern: '(?:more than (?:Two|2|Rs\.? ?2) Lakhs?(?: Rupees)? and up to (?:Ten|10|Rs\.? ?10) Lakhs?(?: Rupees)?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_nii_small  # NII 2 to 10 lakh
+    kind: text
+    pattern: '(?:more than (?:Two|2|Rs\.? ?2) Lakhs?(?: Rupees)? and up to (?:Ten|10|Rs\.? ?10) Lakhs?(?: Rupees)?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: non_critical
+  - id: retail_shares  # retail
+    kind: text
+    pattern: '(?:Retail Individual (?:Investors|Bidders)\s*(?:\(RI[IB]s?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: retail_shares_bid  # retail
+    kind: text
+    pattern: '(?:Retail Individual (?:Investors|Bidders)\s*(?:\(RI[IB]s?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_retail  # retail
+    kind: text
+    pattern: '(?:Retail Individual (?:Investors|Bidders)\s*(?:\(RI[IB]s?\))?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: non_critical
+  - id: employee_reservation_shares  # employees
+    kind: text
+    pattern: '(?:(?<!ligible.)\bEmployees?(?: Reservation(?: Portion)?)?)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: employee_shares_bid  # employees
+    kind: text
+    pattern: '(?:(?<!ligible.)\bEmployees?(?: Reservation(?: Portion)?)?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_employee  # employees
+    kind: text
+    pattern: '(?:(?<!ligible.)\bEmployees?(?: Reservation(?: Portion)?)?)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: non_critical
+  - id: total_issue_shares_ex_anchor  # total
+    kind: text
+    pattern: '(?:\bTotal)\)?\s*(?:\([A-Za-z.]+\))?\s+(?P<value>\d[\d,]*)\s+\d[\d,]*\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: critical
+  - id: total_shares_bid  # total
+    kind: text
+    pattern: '(?:\bTotal)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+(?P<value>\d[\d,]*)\s+\d+(?:\.\d+)?\b'
+    unit: count
+    criticality: non_critical
+  - id: subscription_times_total  # total
+    kind: text
+    pattern: '(?:\bTotal)\)?\s*(?:\([A-Za-z.]+\))?\s+\d[\d,]*\s+\d[\d,]*\s+(?P<value>\d+(?:\.\d+)?)\b'
+    unit: multiple
+    criticality: critical
+  # When the bid figures stand. The page's own stamp, then the browser's print header, which
+  # repeats on every page of the saved copy.
+  - id: subscription_as_of
+    kind: text
+    pattern: '(?:Updated|Last updated|Bid details?|Data)\s+(?:as on|as of|as at)\s*:?\s*(?P<value>\d{1,2}[- ][A-Z][a-z]{2}[- ]\d{4}\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:IST|hrs))?)'
+    unit: text
+    criticality: non_critical
+
+  - id: page_saved_at
+    kind: text
+    pattern: '(?P<value>\d{1,2}/\d{1,2}/\d{2}, \d{1,2}:\d{2} [AP]M)'
+    unit: text
+    criticality: non_critical

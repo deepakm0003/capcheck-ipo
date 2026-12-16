@@ -169,7 +169,8 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
     new reading (a single-location AMBER becomes GREEN); a different value is a conflict: the
     field is left blank and sent to the conflict register until a person resolves it. A conflict
     keeps every source's reading, ranked (exchange first, aggregators last), so the register can
-    suggest one; a third document joins the conflict rather than replacing it."""
+    suggest one; a third document joins the conflict rather than replacing it. A snapshot that
+    changes while the issue is open (NSE bid details) is replaced by the next one read."""
     latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
     docs: dict[UUID, object | None] = {}
 
@@ -213,6 +214,11 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
             out.append(r)  # the same file uploaded twice is not a second source
             continue
         where = f"{prev.source.file_name} p{prev.source.page}"
+        if _snapshot(doc(prev.source.document_id)) and _snapshot(doc(r.source.document_id)):
+            # Bid details change through the day: a later snapshot replaces the earlier one.
+            out.append(r.model_copy(update={
+                "checks_passed": (*r.checks_passed, f"snapshot: replaces the earlier bid details in {where}")}))
+            continue
         if _same_value(r, prev):
             out.append(_confirmed(r, prev, where))
         else:
@@ -238,6 +244,13 @@ def _confirmed(r: ExtractedField, prev: ExtractedField, where: str) -> Extracted
     if r.confidence is Confidence.AMBER and not failed and r.checks_failed:
         changes.update(confidence=Confidence.GREEN, status=ValidationStatus.VERIFIED)
     return r.model_copy(update=changes)
+
+
+SNAPSHOT_TYPES = {"nse_bid_details"}  # documents whose figures change while the issue is open
+
+
+def _snapshot(d) -> bool:
+    return d is not None and d.doc_type in SNAPSHOT_TYPES
 
 
 def _conflict(r: ExtractedField, readings: tuple[SourceReading, ...]) -> ExtractedField:

@@ -16,7 +16,7 @@ from uuid import UUID
 
 from capcheck.domain.dates import long_date
 from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ComplianceTest, ExtractedField
-from capcheck.engine.allotment import AllotmentPlan, LimitResult
+from capcheck.engine.allotment import SUBSCRIPTION_FIELDS, AllotmentPlan, LimitResult, SubscriptionStatus
 from capcheck.engine.anchor import AnchorAnalysis
 from capcheck.engine.band import PriceBand
 from capcheck.engine.valuation import Valuation
@@ -922,14 +922,38 @@ def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str
         ok = None if s.holding_ok is None else Part(text="✓ below" if s.holding_ok else "✕ above")
         r = row(f"{t} times", allot, shares, fvl, pct)
         s_rows.append(r.model_copy(update={"cells": [*r.cells, ok]}))
+    sub, actual = plan.subscription, plan.actual
+    if actual is not None and sub is not None:
+        times = b.fact("subscription_times_qib")
+        allot = b.derived("C-allot-actual", "Expected allotment at the actual QIB subscription",
+                          actual.expected_allotment_crore, "INR crore", 2,
+                          "application ÷ max(actual QIB times subscribed, 1)", [app, times])
+        shares = b.derived("C-allot-shares-actual", "Shares allotted at the actual QIB subscription (whole lots)",
+                           actual.shares, "count", 0,
+                           "expected allotment × 1 crore ÷ price, rounded down to whole lots × lot",
+                           [allot, price, lot])
+        fvl = b.derived("C-allot-fv-actual", "Face value of shares allotted at the actual subscription",
+                        actual.face_value_lakh, "INR lakh", 2, "shares × face value ÷ 1 lakh", [shares, fv])
+        pct = b.derived("C-allot-pct-actual", "Shares allotted at the actual subscription, % of post-issue shares",
+                        actual.pct_of_post_issue, "percent", 4, "shares ÷ post-issue shares × 100", [shares, post])
+        ok = None if actual.holding_ok is None else Part(text="✓ below" if actual.holding_ok else "✕ above")
+        r = row(f"{actual.times.normalize():f} times: actual, NSE as of {sub.as_of or 'time not stated'}",
+                times, allot, shares, fvl, pct)
+        s_rows.append(r.model_copy(update={"cells": [*r.cells[1:], ok]}))
     if s_rows:
         limit_pct = f"{plan.holding_limit_pct.normalize():f}%" if plan.holding_limit_pct is not None else "limit"
+        actual_note = (f" The actual row is the QIB times subscribed on the NSE bid details page as of "
+                       f"{sub.as_of or 'a time not stated'}; it changes until the issue closes."
+                       if actual is not None and sub is not None else "")
         blocks.append(Table(
             columns=["QIB book subscribed", "Expected allotment (₹ cr)", "Shares (whole lots)",
                      "Face value (₹ lakh)", "% of post-issue shares", f"Holding vs {limit_pct}"],
             rows=s_rows,
             caption="Subscription multiples are scenarios chosen by the analyst, not forecasts. The policy checks "
-                    "use the largest expected allotment (the lowest multiple) unless an allotment is entered."))
+                    "use the largest expected allotment (the lowest multiple, the actual subscription included) "
+                    "unless an allotment is entered." + actual_note))
+    if sub is not None:
+        blocks += _subscription(b, sub)
     if plan.stop_loss_per_share is not None and plan.stop_loss_pct is not None:
         loss = b.derived("C-sl-pct", "Stop-loss threshold in the policy", plan.stop_loss_pct, "percent", 0,
                          f"policy {policy.version}", [])
@@ -952,6 +976,27 @@ def _proposal(b: _Builder, w: Working, plan: AllotmentPlan | None, inp: dict[str
             "Cost of funds not worked out: enter the cost of funds and the days the bid money is blocked "
             "(issue close to refund)."))]))
     return blocks
+
+
+def _subscription(b: _Builder, sub: SubscriptionStatus) -> list[Any]:
+    """The book by category as the NSE bid details page showed it. Each times figure is cited;
+    one no check confirmed is cited all the same, and its reference says so."""
+    names = {"QIB (net of anchor)": ("qib_shares_net_of_anchor", "qib_shares_bid", "subscription_times_qib")}
+    names.update({c: (o, bd, t) for c, o, bd, t in SUBSCRIPTION_FIELDS})
+    rows = []
+    for cat in sub.categories:
+        offered, bid, times = names[cat.category]
+        cells = [b.fact(offered) or b.fact_any(offered), b.fact(bid) or b.fact_any(bid),
+                 b.fact(times) or b.fact_any(times)]
+        rows.append(Row(label=cat.category, labels=b.labels(cells),
+                        cells=[*(Part(ref=c) if c else None for c in cells),
+                               Part(text="✓ checked" if cat.confirmed else "awaiting review")]))
+    if not rows:
+        return []
+    return [Table(columns=["Category", "Shares offered", "Shares bid for", "Times subscribed", "Check"], rows=rows,
+                  caption=f"Subscription so far, from the NSE bid details page as of {sub.as_of or 'a time not stated'}"
+                          f" ({sub.as_of_basis or 'no time stamp'}). Each times figure is checked against shares bid "
+                          "÷ shares offered.")]
 
 
 def _band(b: _Builder, band: PriceBand | None) -> list[Section]:
@@ -1090,6 +1135,13 @@ def _valuation(b: _Builder, v: Valuation | None, w: Working) -> Section | None:
     if pb_c is not None and pb_c.result is not None:
         blocks.append(b.para(f"Price to book on the NAV per share at {pb_c.period} is ", R(at("cap", "pb")),
                              " at the cap price and ", R(at("floor", "pb")), " at the floor."))
+    fwd_c = v.metric("pb_forward", "cap")
+    if fwd_c is not None and fwd_c.result is not None:
+        blocks.append(b.para("On the forward book, as the bank's working builds it (total equity at "
+                             f"{fwd_c.period}, plus fresh issue proceeds, plus the analyst's expected PAT for the "
+                             "next year), price to book is ", R(at("cap", "pb_forward")), " at the cap price and ",
+                             R(at("floor", "pb_forward")), " at the floor. An offer for sale adds nothing to the "
+                             "company's book, so its fresh issue proceeds are zero."))
     ev_c, eve_c = v.metric("ev", "cap"), v.metric("ev_ebitda", "cap")
     if ev_c is not None and ev_c.result is not None:
         if eve_c is not None and eve_c.result is not None:
@@ -1126,6 +1178,7 @@ def _valuation(b: _Builder, v: Valuation | None, w: Working) -> Section | None:
         row(f"P/E on {latest} diluted EPS (x)", pe_f, pe_c),
         row(f"P/E on annualised {v.stub} EPS (x)", at("floor", "pe_annualised"), at("cap", "pe_annualised")),
         row("Price to book (x)", at("floor", "pb"), at("cap", "pb")),
+        row("Price to forward book (x)", at("floor", "pb_forward"), at("cap", "pb_forward")),
         row("Enterprise value (₹ cr)", at("floor", "ev"), at("cap", "ev")),
         row("EV / EBITDA (x)", at("floor", "ev_ebitda"), at("cap", "ev_ebitda")),
         row("P/E premium (discount) to the peer median (%)", at("floor", "pe_vs_peer_median"),

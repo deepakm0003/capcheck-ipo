@@ -19,6 +19,7 @@ RANKS: dict[str, tuple[int, str]] = {
     "nse_post_anchor": (1, "stock exchange"),
     "nse_pre_anchor": (1, "stock exchange"),
     "nse_ratios": (1, "stock exchange"),
+    "nse_bid_details": (1, "stock exchange"),
     "rhp": (2, "offer document"),
     "price_band_ad": (2, "offer document"),
     "abridged_prospectus": (2, "offer document"),

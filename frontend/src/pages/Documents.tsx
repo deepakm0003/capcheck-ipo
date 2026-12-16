@@ -229,8 +229,25 @@ function Intake({ ipoId }: { ipoId: string }) {
   );
 }
 
+/** The results of one IPO, polled while its documents are being read. */
+export function useResults(ipoId: string) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ["results", ipoId],
+    queryFn: async () => {
+      const r = await api.get<Results>(`/api/ipos/${ipoId}/results`);
+      if (r.running === 0) {
+        qc.invalidateQueries({ queryKey: ["fields", ipoId] });
+        qc.invalidateQueries({ queryKey: ["approval", ipoId] });
+      }
+      return r;
+    },
+    refetchInterval: (q) => ((q.state.data?.running ?? 0) > 0 ? 1500 : false),
+  });
+}
+
 /** The answer and the to-do list, refreshed while documents are being read. */
-function ResultsPanel({ ipoId, r }: { ipoId: string; r: Results }) {
+export function ResultsPanel({ ipoId, r }: { ipoId: string; r: Results }) {
   const [err, setErr] = useState<string | null>(null);
   const missingRequired = r.needed.filter((n) => n.required && !n.have);
   const read = r.jobs.filter((j) => j.status === "done").length;
@@ -302,18 +319,7 @@ function ResultsPanel({ ipoId, r }: { ipoId: string; r: Results }) {
 export function Documents({ ipoId }: { ipoId: string }) {
   const me = useUser();
   const qc = useQueryClient();
-  const results = useQuery({
-    queryKey: ["results", ipoId],
-    queryFn: async () => {
-      const r = await api.get<Results>(`/api/ipos/${ipoId}/results`);
-      if (r.running === 0) {
-        qc.invalidateQueries({ queryKey: ["fields", ipoId] });
-        qc.invalidateQueries({ queryKey: ["approval", ipoId] });
-      }
-      return r;
-    },
-    refetchInterval: (q) => ((q.state.data?.running ?? 0) > 0 ? 1500 : false),
-  });
+  const results = useResults(ipoId);
   const run = useMutation({
     mutationFn: (again: boolean) => api.post<RunOut>(`/api/ipos/${ipoId}/run`, { again }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["results", ipoId] }),

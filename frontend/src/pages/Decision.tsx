@@ -33,6 +33,7 @@ const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: st
   // lines of the IC note the documents do not state
   { key: "sector_industry", label: "Sector / industry (for the note)", hint: "e.g. Defence electronics", type: "text" },
   { key: "expected_listing_premium", label: "Expected listing premium per share (₹)", hint: "your figure; never computed" },
+  { key: "expected_pat_next_fy_crore", label: "Expected PAT next year (₹ cr)", hint: "for the bank's forward price to book" },
   { key: "tentative_listing_date", label: "Tentative listing date (analyst)", hint: "YYYY-MM-DD", type: "text" },
   { key: "rbi_defaulter_check", label: "RBI defaulter list check", hint: "a person checks and records it",
     type: "select", options: ["not on the list", "on the list"] },
@@ -333,7 +334,7 @@ function PeerStrip({ v }: { v: Valuation }) {
 
 const VL_ROWS: [string, string][] = [
   ["pe", "P/E on {fy} diluted EPS"], ["pe_annualised", "P/E on annualised {stub} EPS"], ["pb", "Price to book"],
-  ["ev", "Enterprise value (₹ cr)"], ["ev_ebitda", "EV / EBITDA {fy}"], ["pe_vs_peer_median", "P/E vs the peer median"],
+  ["pb_forward", "Price to forward book (bank's method)"], ["ev", "Enterprise value (₹ cr)"], ["ev_ebitda", "EV / EBITDA {fy}"], ["pe_vs_peer_median", "P/E vs the peer median"],
 ];
 
 /** Compact valuation card: multiples at both ends of the band against the RHP's peer table. */
@@ -371,7 +372,7 @@ function ValuationCard({ ipoId }: { ipoId: string }) {
         <table className="vl-table">
           <thead><tr><th /><th className="num">Floor</th><th className="num">Cap</th></tr></thead>
           <tbody>
-            {VL_ROWS.map(([name, text]) => (
+            {VL_ROWS.filter(([name]) => name !== "pb_forward" || at("cap", name)).map(([name, text]) => (
               <tr key={name}>
                 <td>{label(text)}</td>
                 <td className="num">{valText(at("floor", name), suffix(name))}</td>
@@ -455,7 +456,11 @@ function Allotment({ r, values, set, editable }: {
           </>
         )}
       </div>
-      {a && a.scenarios.length > 0 ? (
+      {a && a.scenarios.length > 0 ? (() => {
+        const rows = [...a.scenarios.map((s) => ({ s, actual: false })),
+          ...(a.actual ? [{ s: a.actual, actual: true }] : [])];
+        const lowest = Math.min(...rows.map((x) => Number(x.s.times)));
+        return (
         <table className="al-table">
           <thead>
             <tr><th>QIB book subscribed</th><th>Expected allotment</th><th>Shares (whole lots)</th>
@@ -463,9 +468,12 @@ function Allotment({ r, values, set, editable }: {
               <th>Statutory {fmt(a.statutory_limit_pct, 0)}% limit</th></tr>
           </thead>
           <tbody>
-            {a.scenarios.map((s, i) => (
-              <tr key={s.times} className={i === 0 && r.allotment_source !== "typed" ? "al-tested" : ""}>
-                <td className="num">{Number(s.times)}×</td>
+            {rows.map(({ s, actual }) => (
+              <tr key={(actual ? "a" : "s") + s.times}
+                className={[Number(s.times) === lowest && r.allotment_source !== "typed" ? "al-tested" : "",
+                  actual ? "al-actual" : ""].join(" ").trim()}>
+                <td className="num">{Number(s.times)}×{actual && (
+                  <span className="al-actual-tag">actual, NSE {a.subscription?.as_of ?? ""}</span>)}</td>
                 <td className="num">₹{fmt(s.value_crore)} cr</td>
                 <td className="num">{fmt(s.shares, 0)}</td>
                 <td className="num">₹{fmt(s.face_value_lakh)} lakh</td>
@@ -478,8 +486,27 @@ function Allotment({ r, values, set, editable }: {
             ))}
           </tbody>
         </table>
-      ) : (
+        );
+      })() : (
         <p className="small muted">Enter an application amount to see the expected allotment at each subscription level.</p>
+      )}
+      {a?.subscription && a.subscription.categories.length > 0 && (
+        <div className="al-sub small">
+          <div className="dk-label">Subscription so far (NSE bid details)</div>
+          <div className="al-sub-row">
+            {a.subscription.categories.map((c) => (
+              <span key={c.category} className={`chip ${c.confirmed ? "" : "al-unconfirmed"}`}
+                title={c.confirmed ? "checked: shares bid ÷ shares offered" : "awaiting review: no check confirmed it"}>
+                {c.category} <strong className="num">{c.times ? `${fmt(c.times)}×` : "not read"}</strong>
+                {!c.confirmed && " ?"}
+              </span>
+            ))}
+          </div>
+          <p className="muted">As of {a.subscription.as_of ?? "a time not stated"}
+            {a.subscription.as_of_basis ? ` (${a.subscription.as_of_basis})` : ""}. It changes until the issue
+            closes: upload a newer copy of the page to update.
+            {a.subscription.qib_times === null && " The QIB figure is not confirmed yet, so there is no actual row."}</p>
+        </div>
       )}
       {a && (
         <div className="al-extra">
@@ -519,7 +546,7 @@ function Allotment({ r, values, set, editable }: {
           {r.allotment_source === "typed"
             ? "The policy checks use the allotment you typed."
             : r.allotment_source
-              ? "The policy checks use the largest expected allotment (the lowest multiple, highlighted)."
+              ? "The policy checks use the largest expected allotment (the lowest multiple, actual included, highlighted)."
               : "Subscription multiples are scenarios, not forecasts."}
         </span>
       </div>
@@ -781,6 +808,7 @@ export function Decision({ ipoId }: { ipoId: string }) {
       qc.setQueryData(["inputs", ipoId], out);
       qc.invalidateQueries({ queryKey: ["note", ipoId] });
       qc.invalidateQueries({ queryKey: ["approval", ipoId] });
+      qc.invalidateQueries({ queryKey: ["valuation", ipoId] });
       setReason("");
     },
   });

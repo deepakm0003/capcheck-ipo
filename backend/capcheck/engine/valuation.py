@@ -143,7 +143,8 @@ def _same_basis_run(fs: _Fields, annual: Sequence[str]) -> list[str]:
     return run
 
 
-def analyse_valuation(ipo_id: UUID, fields: Iterable[ExtractedField]) -> Valuation:
+def analyse_valuation(ipo_id: UUID, fields: Iterable[ExtractedField], *,
+                      expected_pat_next_fy_crore: Decimal | None = None) -> Valuation:
     fields = list(fields)
     fs = _Fields(fields)
     annual, stubs = fs.periods()
@@ -243,6 +244,20 @@ def analyse_valuation(ipo_id: UUID, fields: Iterable[ExtractedField]) -> Valuati
     cash = fs.input("cash_and_bank_balances", latest, crore=True) if latest else None
     ebitda = fs.input("ebitda_reported", latest, crore=True) if latest else None
     peer_avg = fs.input("peer_average_pe")
+    # Forward book, as the bank's own working builds it: net worth now, plus what a fresh issue
+    # raises, plus the analyst's expected profit for the next year. An offer for sale raises
+    # nothing for the company, so its fresh issue proceeds are zero.
+    eq_period = next((p for p in (stub, latest) if p and (f := by.get(("total_equity", p))) and usable(f)), None)
+    equity = fs.input("total_equity", eq_period, crore=True) if eq_period else None
+    pre = fs.input("issued_capital_shares")
+    fresh_shares = (Input(post.value - pre.value, None) if post and pre and post.value >= pre.value else None)
+    forward_gaps = [g for g, missing in (
+        ("total equity for the stub or the latest full year", equity is None),
+        ("pre- and post-offer shares (for the fresh issue)", fresh_shares is None),
+        ("the expected PAT for the next financial year (analyst input)", expected_pat_next_fy_crore is None))
+        if missing]
+    if forward_gaps:
+        fs.gaps.append("forward price to book: needs " + ", ".join(forward_gaps))
     points: list[PricePoint] = []
     for point, field_name in PRICE_POINTS.items():
         price = fs.input(field_name)
@@ -271,6 +286,25 @@ def analyse_valuation(ipo_id: UUID, fields: Iterable[ExtractedField]) -> Valuati
                     fn=lambda v: v["price"] / v["eps_annualised"]).model_copy(update={"period": stub}))
         if nav is not None:
             out.append(m.price_to_book(ipo_id, price, nav).model_copy(update={"period": nav_period}))
+        if not forward_gaps and mcap.result is not None:
+            book = m.calculate(
+                ipo_id=ipo_id, metric="forward_book", unit="INR crore",
+                formula="total equity + fresh issue shares × price / 1e7 + expected PAT next FY",
+                inputs={"total_equity": equity, "fresh_issue_shares": fresh_shares, "price": price,
+                        "expected_pat_next_fy": Input(expected_pat_next_fy_crore, None)},
+                fn=lambda v: v["total_equity"] + v["fresh_issue_shares"] * v["price"] / m.CRORE
+                + v["expected_pat_next_fy"]).model_copy(update={"period": eq_period})
+            out.append(book)
+            if book.result is not None and book.result > 0:
+                out.append(m.calculate(
+                    ipo_id=ipo_id, metric="pb_forward", unit="x", formula="market cap / forward book",
+                    inputs={"market_cap": Input(mcap.result, None), "forward_book": Input(book.result, None)},
+                    fn=lambda v: v["market_cap"] / v["forward_book"]).model_copy(update={"period": eq_period}))
+            else:
+                out.append(CalculatedMetric(
+                    ipo_id=ipo_id, metric="pb_forward", result=None, formula="market cap / forward book",
+                    inputs={}, input_record_ids=(), period=eq_period, unit="x",
+                    exception="forward price to book not meaningful: the forward book is zero or negative"))
         if mcap.result is not None and lt is not None and st is not None and cash is not None:
             ev = m.calculate(
                 ipo_id=ipo_id, metric="ev", unit="INR crore",

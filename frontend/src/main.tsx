@@ -11,6 +11,7 @@ import { Home } from "./pages/Home";
 import { IpoWorkspace } from "./pages/IpoWorkspace";
 import { Landing } from "./pages/Landing";
 import { Learning } from "./pages/Learning";
+import { QuickCheck } from "./pages/QuickCheck";
 import { SignIn } from "./pages/SignIn";
 import { ApiError } from "./api";
 
@@ -33,6 +34,8 @@ createRoot(document.getElementById("root")!).render(
           <Route element={<RequireUser />}>
             <Route path="/ipos" element={<Home />} />
             <Route path="/ipos/:ipoId/*" element={<IpoWorkspace />} />
+            <Route path="/quick" element={<QuickCheck />} />
+            <Route path="/quick/:ipoId" element={<QuickCheck />} />
             <Route path="/learning" element={<Learning />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

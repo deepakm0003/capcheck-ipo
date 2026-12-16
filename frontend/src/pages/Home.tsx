@@ -205,7 +205,7 @@ function StartIpo() {
     e.preventDefault();
     if (name.trim().length >= 2) create.mutate(name.trim());
   }
-  if (!open) return <button className="btn primary" onClick={() => setOpen(true)}>+ Start an IPO</button>;
+  if (!open) return <button className="btn" onClick={() => setOpen(true)}>+ Start an IPO step by step</button>;
   return (
     <form className="start-form" onSubmit={submit}>
       <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Issuer name, as on the RHP cover"
@@ -251,7 +251,12 @@ export function Home() {
               : "You can see every IPO and the full audit log."}</p>
         </div>
         <span className="spacer" />
-        {me.role === "maker" && <StartIpo />}
+        {me.role === "maker" && (
+          <div className="rowflex home-start">
+            <Link to="/quick" className="btn primary">Quick check: upload and get results</Link>
+            <StartIpo />
+          </div>
+        )}
       </div>
 
       <div data-reveal style={{ "--d": "60ms" } as React.CSSProperties}><NeedsYou data={data} me={me} /></div>

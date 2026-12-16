@@ -172,6 +172,12 @@ IDENTITIES = [
              ((1, "nii_big_shares"), (1, "nii_small_shares")), applies_to_periods=False),
     Identity("offer for sale = issue size after anchor + anchor allocation", "offer_for_sale_shares",
              ((1, "total_issue_shares_ex_anchor"), (1, "anchor_shares_allocated")), applies_to_periods=False),
+    # NSE bid details: the bids by category must add up.
+    Identity("shares bid, total = QIB + NII + retail + employees", "total_shares_bid",
+             ((1, "qib_shares_bid"), (1, "nii_shares_bid"), (1, "retail_shares_bid"), (1, "employee_shares_bid")),
+             applies_to_periods=False),
+    Identity("shares bid, NII = NII above 10 lakh + NII 2 to 10 lakh", "nii_shares_bid",
+             ((1, "nii_big_shares_bid"), (1, "nii_small_shares_bid")), applies_to_periods=False),
     # The pre-offer shareholding pattern must add up to the issued capital.
     Identity("issued shares = promoter and promoter group + public + employee trust shares", "issued_capital_shares",
              ((1, "promoter_group_shares_pre"), (1, "public_shares_pre"), (1, "employee_trust_shares_pre")),
@@ -213,6 +219,22 @@ CHECKS = [
           lambda v: v["public_shares_pre"] / v["issued_capital_shares"] * 100, "public_pct_pre"),
     Check("promoters' % = promoters' shares / issued shares x 100", ("promoters_shares_pre", "issued_capital_shares"),
           lambda v: v["promoters_shares_pre"] / v["issued_capital_shares"] * 100, "promoters_pct_pre"),
+]
+
+# NSE bid details: the times subscribed NSE prints, against shares bid / shares offered.
+_SUBSCRIPTION = (
+    ("QIB", "qib_shares_bid", "qib_shares_net_of_anchor", "subscription_times_qib"),
+    ("NII", "nii_shares_bid", "nii_shares", "subscription_times_nii"),
+    ("NII above 10 lakh", "nii_big_shares_bid", "nii_big_shares", "subscription_times_nii_big"),
+    ("NII 2 to 10 lakh", "nii_small_shares_bid", "nii_small_shares", "subscription_times_nii_small"),
+    ("retail", "retail_shares_bid", "retail_shares", "subscription_times_retail"),
+    ("employees", "employee_shares_bid", "employee_reservation_shares", "subscription_times_employee"),
+    ("total", "total_shares_bid", "total_issue_shares_ex_anchor", "subscription_times_total"),
+)
+CHECKS += [
+    Check(f"times subscribed, {name} = shares bid / shares offered", (bid, offered),
+          lambda v, bid=bid, offered=offered: v[bid] / v[offered], times, applies_to_periods=False)
+    for name, bid, offered, times in _SUBSCRIPTION
 ]
 
 

@@ -117,6 +117,10 @@
 .al-table td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .al-table tr.al-tested td { background: #fffbe6; }
 .al-table tr.al-tested td:first-child { box-shadow: inset 3px 0 0 var(--navy); }
+.al-actual-tag { display: block; font-size: 11px; color: #6b7385; font-weight: 400; white-space: nowrap; }
+.al-sub { margin-top: 12px; }
+.al-sub-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.al-sub .al-unconfirmed { border-style: dashed; }
 .al-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-top: 4px;
   border-top: 1px solid var(--rule); }
 .al-extra { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding-top: 4px; }
