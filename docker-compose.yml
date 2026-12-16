@@ -1,5 +1,6 @@
 # CapCheck IPO — local stack. Same images deploy to AWS (EC2 + RDS + S3).
-# Security defaults: non-root containers, read-only filesystems, all capabilities dropped,
+# Documents are kept on the shared `documents` volume here; on AWS set CAPCHECK_STORAGE_BACKEND=s3
+# (a bucket with SSE-KMS and the instance role). Security defaults: non-root containers, read-only filesystems, all capabilities dropped,
 # parsing worker on an internal network with no internet access.
 
 x-hardening: &hardening
@@ -30,34 +31,9 @@ services:
   redis:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
+    user: "999:1000"  # the image's redis user from the start: no privilege drop needed with no capabilities
     networks: [internal]
     <<: *hardening
-
-  minio:
-    image: minio/minio:latest
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set in .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set in .env}
-    volumes:
-      - miniodata:/data
-    networks: [internal]
-    restart: unless-stopped
-
-  # One-off: the document bucket and a least-privilege key for the app (not the root key).
-  minio-init:
-    image: minio/mc:latest
-    env_file: .env
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - >-
-        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 2; done &&
-        mc mb --ignore-existing "local/$$CAPCHECK_S3_BUCKET" &&
-        mc admin user add local "$$CAPCHECK_S3_ACCESS_KEY" "$$CAPCHECK_S3_SECRET_KEY" &&
-        (mc admin policy attach local readwrite --user "$$CAPCHECK_S3_ACCESS_KEY" || true)
-    depends_on: [minio]
-    networks: [internal]
-    restart: "no"
 
   # One-off: database schema, run as the schema owner. The app itself connects as capcheck_app,
   # which can only insert and read evidence and audit rows.
@@ -102,13 +78,14 @@ services:
     environment:
       CAPCHECK_USERS_FILE: /users/users.json
       CAPCHECK_CLAMD_HOST: clamav
+      CAPCHECK_LOCAL_STORAGE_DIR: /documents
     volumes:
       - ./local/users:/users:ro
+      - documents:/documents
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
       migrate: { condition: service_completed_successfully }
-      minio-init: { condition: service_completed_successfully }
       clamav: { condition: service_healthy }
     networks: [internal, edge]
     mem_limit: 2g
@@ -124,6 +101,10 @@ services:
     build: ./backend
     command: ["rq", "worker", "--url", "redis://redis:6379/0", "parse"]
     env_file: .env
+    environment:
+      CAPCHECK_LOCAL_STORAGE_DIR: /documents
+    volumes:
+      - documents:/documents
     depends_on:
       redis: { condition: service_started }
       migrate: { condition: service_completed_successfully }
@@ -137,6 +118,10 @@ services:
     build: ./backend
     command: ["rq", "worker", "--url", "redis://redis:6379/0", "llm"]
     env_file: .env
+    environment:
+      CAPCHECK_LOCAL_STORAGE_DIR: /documents
+    volumes:
+      - documents:/documents
     depends_on:
       redis: { condition: service_started }
       migrate: { condition: service_completed_successfully }
@@ -162,5 +147,5 @@ networks:
 
 volumes:
   pgdata:
-  miniodata:
+  documents:
   caddydata:

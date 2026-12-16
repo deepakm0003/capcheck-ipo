@@ -101,9 +101,13 @@ docker compose run --rm manage python -m capcheck.auth add-user checker.1 checke
 docker compose up --build
 ```
 
-On start, one-off services create the database schema (as the schema owner) and the document
-bucket with its own key; the API waits for both and for the virus scanner. The API is served
-behind Caddy at `https://localhost` (health check: `/health`).
+On start, a one-off service creates the database schema (as the schema owner); the API waits
+for it and for the virus scanner. Documents are kept on the shared `documents` volume; on AWS set
+`CAPCHECK_STORAGE_BACKEND=s3` for a bucket with SSE-KMS reached through the instance role. The
+app is served behind Caddy at `https://localhost` (health check: `/health`). Tested end to end on
+16 Dec 2026: sign-in, five Tonbo documents uploaded, scanned and read by the Redis workers into
+PostgreSQL, the EICAR test file refused by ClamAV, Excel and Word exports, audit chain intact. The
+idle stack uses about 1.4 GB of memory, 1 GB of it ClamAV.
 
 To show the conflict register in a demonstration, add the synthetic market data snapshot. It is
 labelled as synthetic on its face and states a lot size one share off the offer documents:

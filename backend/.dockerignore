@@ -1,0 +1,14 @@
+# Only pyproject.toml, alembic.ini and capcheck/ go into the image; keep the build context small
+# and free of local data, credentials and caches.
+.venv
+venv
+data
+eval
+tests
+scripts
+*.egg-info
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.env*

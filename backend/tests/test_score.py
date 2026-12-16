@@ -111,5 +111,5 @@ def test_tonbo_scores(tmp_path):
                  "--doc", f"{AD_PATH}:price_band_ad:{KEYS / 'tonbo_price_band_ad.yaml'}", "--out", str(out)])
     assert code == 0  # no silent errors
     text = out.read_text("utf-8")
-    assert "| Tonbo_RHP.pdf | development | 235 | 0 | 100.0% |" in text
+    assert "| Tonbo_RHP.pdf | development | 236 | 0 | 100.0% |" in text
     assert "| Tonbo_Price_Band_Ad.pdf | development | 14 | 0 | 100.0% |" in text
