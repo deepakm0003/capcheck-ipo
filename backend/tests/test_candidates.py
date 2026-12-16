@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from capcheck.domain.numbers import Unit
+from capcheck.domain.records import Confidence
 from capcheck.extract.candidates import clean_label, extract_candidates, load_specs
 from capcheck.pdf.model import Page, Word
 from capcheck.pdf.sections import Section, SectionMap
@@ -122,3 +123,58 @@ def test_text_values_keep_their_words_and_dates_become_iso():
     assert loose_key("ANKIT KUMAR, ARVIND LAKSHMIKUMAR") == loose_key("Ankit Kumar, Arvind Lakshmikumar")
     assert loose_key("No. 12, Industrial Area, Bengaluru") == loose_key("No 12 Industrial Area Bengaluru")
     assert bare("\"Sarnoff,") == "Sarnoff" and bare("(Limited)") == "Limited" and bare("India.") == "India"
+
+
+def test_fresh_issue_shares_is_zero_when_the_offer_is_stated_to_be_only_an_offer_for_sale():
+    from capcheck.extract.basis import BasisStatement
+    from capcheck.extract.verify import verify
+
+    stated = BasisStatement(standalone_periods=frozenset(), page=5, quote="Restated Consolidated")
+    pure_ofs = [text_page(88, ["The following table summarises details of the Offer:",
+                               "Offer(1)(2) The Offer comprises: Offer for Sale (2) Up to 12,174,046 Equity Shares",
+                               "of face value of ₹2 each, aggregating to ₹[●] million"]),
+                text_page(475, ["The Offer comprises of an Offer for Sale by the Selling Shareholders."])]
+    sections = SectionMap([section("THE OFFER", 89, 90), section("TERMS OF THE OFFER", 476, 477)], 2, 0)
+    cands = extract_candidates(pure_ofs, sections, [SPEC["fresh_issue_shares"], SPEC["offer_for_sale_shares"]])
+    assert [(c.page, c.printed, c.value, c.stated_zero) for c in cands["fresh_issue_shares"]] == [
+        (89, "Offer for Sale", Decimal(0), True), (476, "Offer for Sale", Decimal(0), True)]
+    assert [c.value for c in cands["offer_for_sale_shares"]] == [Decimal("12174046")]
+    r = {x.field: x for x in verify([SPEC["fresh_issue_shares"]], cands, pure_ofs, stated)}["fresh_issue_shares"]
+    assert r.value == 0 and r.confidence is Confidence.GREEN and r.sources[0].page == 89
+
+    # A fresh issue: its count, and never a stated zero from the sentence that names both.
+    both = [text_page(88, ["The Issue comprises of a Fresh Issue of up to 5,000,000 Equity Shares and an Offer",
+                           "for Sale of up to 1,000,000 Equity Shares. Fresh Issue(1) Up to 5,000,000 Equity Shares",
+                           "of face value of ₹2 each"])]
+    sections = SectionMap([section("THE ISSUE", 89, 89)], 2, 0)
+    cands = extract_candidates(both, sections, [SPEC["fresh_issue_shares"]])
+    assert [(c.value, c.stated_zero) for c in cands["fresh_issue_shares"]] == [(Decimal("5000000"), False)] * 2
+
+    # Sized in rupees: [●], not disclosed; and nothing stated at all: nothing extracted.
+    placeholder = [text_page(88, ["Fresh Issue(1) Up to [●] Equity Shares of face value of ₹2 each"])]
+    cands = extract_candidates(placeholder, SectionMap([section("THE OFFER", 89, 89)], 2, 0),
+                               [SPEC["fresh_issue_shares"]])
+    assert [c.placeholder for c in cands["fresh_issue_shares"]] == [True]
+    silent = [text_page(88, ["The Offer comprises of 1,000,000 Equity Shares offered by the Selling Shareholders"])]
+    assert extract_candidates(silent, SectionMap([section("THE OFFER", 89, 89)], 2, 0),
+                              [SPEC["fresh_issue_shares"]])["fresh_issue_shares"] == []
+
+
+def test_issue_wording_matches_the_offer_patterns():
+    """An RHP with a fresh issue says "Issue" where Tonbo says "Offer"."""
+    pages = [text_page(0, ["Bid/Issue opens on Wednesday, October 14, 2026",
+                           "Bid/Issue closes on Friday, October 16, 2026",
+                           "Registrar to the Issue KFin Technologies Limited"]),
+             text_page(88, ["Equity Shares outstanding after the Issue 57,282,100 Equity Shares",
+                            "not less than 75% of the Net Issue shall be available for allocation on a proportionate",
+                            "basis to Qualified Institutional Buyers"]),
+             text_page(142, ["The Issue Price is 350 times the face value of the Equity Shares"])]
+    sections = SectionMap([section("THE ISSUE", 89, 89), section("BASIS FOR ISSUE PRICE", 143, 143),
+                           section("ISSUE STRUCTURE", 89, 89)], 2, 0)
+    fields = ["offer_open_date", "offer_close_date", "post_offer_shares", "qib_portion_pct",
+              "cap_price_times_face_value"]
+    cands = extract_candidates(pages, sections, [SPEC[f] for f in fields])
+    got = {f: [c.value for c in cands[f]] for f in fields}
+    assert got["offer_open_date"] == ["2026-10-14"] and got["offer_close_date"] == ["2026-10-16"]
+    assert got["post_offer_shares"] == [Decimal("57282100")] and got["qib_portion_pct"] == [Decimal("75")]
+    assert got["cap_price_times_face_value"] == [Decimal("350")]

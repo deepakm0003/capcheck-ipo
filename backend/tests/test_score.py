@@ -59,7 +59,7 @@ def test_answer_keys_load_and_are_internally_consistent():
     a misread figure shows up here."""
     rhp = load_key(KEYS / "tonbo_rhp.yaml")
     ad = load_key(KEYS / "tonbo_price_band_ad.yaml")
-    assert len(rhp.values) == 235 and len(ad.values) == 14
+    assert len(rhp.values) == 236 and len(ad.values) == 14
     v = {(x.field, x.period): x.value for x in rhp.values}
     for p in ("Jun-2026", "FY26", "FY25", "FY24"):
         assert v[("total_income", p)] == v[("revenue_from_operations", p)] + v[("other_income", p)]

@@ -69,6 +69,8 @@ def anchor_ok(c: Candidate, pages: dict[int, Page]) -> bool:
 def round_trip_ok(c: Candidate) -> bool:
     if c.placeholder:
         return True
+    if c.stated_zero:  # the printed words state that the amount is nil
+        return c.value == 0
     text = c.printed.strip().strip("\"“”").rstrip("#*^,.;")
     if text.startswith("(") and text.endswith("%)"):
         text = f"({text[1:-2]})"
@@ -299,6 +301,8 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
         return -c.value.as_tuple().exponent if isinstance(c.value, Decimal) else -1
 
     best = max(good, key=decimals)
+    # The record cites the printing whose text holds the stored value: the precise one first.
+    good = [best, *(c for c in good if c is not best)]
     locations = len({(c.page, c.bbox) for c in good})
     if locations >= 2:
         where = ", ".join(map(str, pages_seen))

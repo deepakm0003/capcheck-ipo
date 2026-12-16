@@ -51,6 +51,9 @@ class FieldSpec:
     whole_line: bool = False  # match each printed line on its own (a value that runs to the end of its line)
     primary_source: str | None = None
     note: str | None = None
+    # Statements that the value is nil ("The Offer comprises of an Offer for Sale": no fresh
+    # issue). The field is 0, cited at the statement; never assumed when nothing is stated.
+    zero_when: tuple[re.Pattern[str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,7 @@ class Candidate:
     quote: str  # the whole row or sentence the token sits in
     section: str
     label: str
+    stated_zero: bool = False  # printed is a statement that the amount is nil; value is 0
 
 
 def _flexible_spaces(pattern: str) -> str:
@@ -110,6 +114,7 @@ def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
             cover=bool(f.get("cover")), front_pages=int(f.get("front_pages", 0)),
             whole_line=bool(f.get("whole_line")),
             primary_source=f.get("primary_source"), note=f.get("note"), cell=f.get("cell"),
+            zero_when=tuple(re.compile(_flexible_spaces(p), re.I | re.S) for p in f.get("zero_when", ())),
         ))
     version = raw["version"]
     if extra_labels and learned_version is not None:
@@ -312,6 +317,19 @@ def _matches(spec: FieldSpec, page: Page, section: str, joined: str, offset: int
                 placeholder=token == PLACEHOLDER, unit=_text_unit(spec, joined),
                 printed=token if " " in token else word.text,
                 page=page.number, bbox=bbox, quote=quote, section=section, label=m.group(0)[:120],
+            ))
+    for pattern in spec.zero_when:
+        for m in pattern.finditer(joined):
+            token = " ".join(m.group("value").split())
+            value_start = offset + joined[: m.start("value")].count(" ")
+            word, bbox = _locate(page, token, value_start)
+            if word is None or bbox is None:
+                continue
+            quote = joined[max(0, m.start() - 40): m.end() + 40].strip()
+            out.append(Candidate(
+                id=_candidate_id(spec.id, page.number, bbox, None), field=spec.id, period=None, value=Decimal(0),
+                placeholder=False, unit=_text_unit(spec, joined), printed=token,
+                page=page.number, bbox=bbox, quote=quote, section=section, label=m.group(0)[:120], stated_zero=True,
             ))
     return out
 

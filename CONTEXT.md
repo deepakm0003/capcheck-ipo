@@ -121,10 +121,10 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Numbers | `domain/numbers.py` | Parses Indian number formats: lakh/crore grouping, brackets for negatives, ₹ million / lakh / crore, nil dashes |
 | Records | `domain/records.py` | The brief's 5 record types |
 | Upload safety | `ingest/validate.py`, `ingest/scan.py`, `ingest/storage.py` | PDF checks, active-content removal, ClamAV scan, content-addressed storage |
-| PDF reading | `pdf/` | Word positions, hidden-text removal, table reader, section locator from the RHP table of contents (43/43 Tonbo sections found) |
+| PDF reading | `pdf/` | Word positions, hidden-text removal (a minus printed a space before its figure, "- 63.22", is joined to it), table reader ("Fiscal 2026", "FY 2026" and "Financial Year 2026" headers are FY26), section locator from the RHP table of contents (43/43 Tonbo sections found; contents pages without dot leaders are read; "THE ISSUE" is found for "THE OFFER"; an empty map is a warning on the Documents page) |
 | OCR | `pdf/ocr.py` | Tesseract on this machine reads pages that have no text layer (the newspaper scans, the policy extract): words with boxes and a confidence, the same `Page` model. A value read this way is AMBER until a document with a text layer prints the same figure; nothing read from a scan is sent to a model |
-| Extraction | `extract/candidates.py`, `extract/fields_v1.yaml`, `extract/price_band_ad_v1.yaml` | Rules extractor for 27 RHP fields plus the price band ad; each value carries page, box and quote |
-| Verification | `extract/verify.py` | GREEN / AMBER / RED tiers: anchor, round trip, agreement across pages, accounting identities |
+| Extraction | `extract/candidates.py`, `extract/fields_v1.yaml`, `extract/price_band_ad_v1.yaml` | Rules extractor for the RHP fields plus the price band ad; each value carries page, box and quote. Patterns accept "Issue" where an RHP with a fresh issue says it instead of "Offer"; `fresh_issue_shares` is the fresh-issue count, 0 when the RHP states the offer is only an offer for sale (`zero_when` in the YAML), blank otherwise |
+| Verification | `extract/verify.py` | GREEN / AMBER / RED tiers: anchor, round trip, agreement across pages, accounting identities; the record cites the printing whose text holds the stored value (the precise one) |
 | Learning | `extract/learning.py`, `api/learning.py` | When a maker corrects a value, CapCheck proposes the row name as a new label. A different checker approves it; no model training is involved |
 | Pipeline | `pipeline/` | Extraction jobs and the job runner |
 | Metrics | `engine/metrics.py`, `engine/working.py` | Decimal metrics with lineage; document figures are recomputed and matched |
@@ -138,7 +138,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Review | `review.py`, `api/review.py` | Field review (accept, correct, reject), versioned analyst inputs, hashed submission, independent approval, stale detection |
 | Audit | `audit/chain.py`, `db/audit_store.py` | Hash-chained events with signed checkpoints; `/api/audit/verify` checks the chain |
 | Storage | `store/repo.py` (memory), `store/sql.py` + `db/` (Postgres + Alembic) | Append-only evidence; the database role cannot update or delete audit rows |
-| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 249 of 249 right (RHP 235: 194 GREEN, 35 correct and sent to review, 6 [●] recognised; price band ad 14; each newspaper scan 12 of 17, all sent to review, 0 wrong), 0 silent errors |
+| Evaluation | `evaluation/score.py`, `eval/answer_keys/` | Scores extraction against hand-built answer keys. Tonbo: 250 of 250 right (RHP 236: 195 GREEN, 35 correct and sent to review, 6 [●] recognised; price band ad 14; each newspaper scan 12 of 17, all sent to review, 0 wrong), 0 silent errors |
 
 ### API (all under `/api`; POSTs need the header `X-Requested-With: capcheck`)
 
