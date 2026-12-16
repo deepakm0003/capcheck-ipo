@@ -1,13 +1,18 @@
 """Policy-as-code engine.
 
 Loads versioned YAML rules and evaluates them against verified facts. Each rule returns a
-ComplianceTest record with pass / fail / conditional / manual_review. Missing inputs never
-pass: they produce manual_review. Headroom is a formula, never a bid suggestion.
+ComplianceTest record with pass / fail / conditional / manual_review / monitoring. Missing inputs
+never pass: they produce manual_review. A rule with nothing to test before listing (the stop-loss)
+is a monitoring item: shown with its trigger, never a pass, never a block. Headroom is a formula,
+never a bid suggestion. The conclusion stays blocked until a checker confirms the policy version
+(a repository record; the YAML is never edited at run time).
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
+from datetime import datetime
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
@@ -20,6 +25,7 @@ from capcheck.domain.records import ComplianceStatus, ComplianceTest
 
 HUNDRED = Decimal(100)
 CRORE = Decimal(10) ** 7
+_FY = re.compile(r"^FY\s?(\d{2}|\d{4})$", re.IGNORECASE)
 
 # Long-term rating scale, best to worst (CRISIL / ICRA / CARE / India Ratings use the same
 # letter grades; agency prefixes such as "CRISIL" are stripped before lookup).
@@ -55,6 +61,7 @@ class Policy:
     confirmed_by: str | None
     rules: list[dict[str, Any]]
     limits: list[dict[str, Any]]
+    confirmed_at: datetime | None = None
 
     @property
     def confirmed(self) -> bool:
@@ -95,6 +102,21 @@ def load_policy(path: str | Path | None = None) -> Policy:
         rules=raw["rules"],
         limits=raw.get("limits", []),
     )
+
+
+def confirm(policy: Policy, by: str, at: datetime) -> Policy:
+    """The policy as a checker confirmed it. The confirmation is a record in the repository
+    (who, which version, when); the YAML is never edited at run time."""
+    return replace(policy, confirmed_by=by, confirmed_at=at)
+
+
+def fy_number(label: str) -> int | None:
+    """FY24 or FY2024 -> 2024; anything else (a stub such as Jun-2026) -> None."""
+    m = _FY.match(label.strip())
+    if not m:
+        return None
+    n = int(m.group(1))
+    return n + 2000 if n < 100 else n
 
 
 def _fmt(value: Decimal | None, places: int = 2) -> str | None:
@@ -161,10 +183,17 @@ class _Evaluator:
     def profitability(self, rule: dict) -> ComplianceTest:
         years = int(rule["params"]["years"])
         threshold = f"PAT > 0 in each of the last {years} financial years"
-        annual = list(self.f.annual_pat_crore.items())
+        annual = sorted(((fy_number(p), p, v) for p, v in self.f.annual_pat_crore.items()
+                         if fy_number(p) is not None), key=lambda x: x[0])
         if len(annual) < years:
-            return self.missing(rule, threshold, f"PAT for {years} years (have {len(annual)})")
+            have = ", ".join(p for _, p, _ in annual) or "none"
+            return self.missing(rule, threshold, f"PAT for {years} financial years (have {have})")
         last = annual[-years:]
+        # The last `years` financial years must run without a gap: FY23, FY25, FY26 is not three years.
+        if any(b[0] - a[0] != 1 for a, b in zip(last, last[1:], strict=False)):
+            have = ", ".join(p for _, p, _ in last)
+            return self.missing(rule, threshold, f"PAT for {years} consecutive financial years (have {have})")
+        last = [(p, v) for _, p, v in last]
         actual = "; ".join(f"{period}: {_fmt(v)}" for period, v in last)
         if any(v <= 0 for _, v in last):
             return self.record(rule, ComplianceStatus.FAIL, actual, threshold, "loss in a required year")
@@ -212,8 +241,10 @@ class _Evaluator:
             return self.missing(rule, threshold, "acquisition price")
         trigger = self.f.acquisition_price * (HUNDRED - loss) / HUNDRED
         if self.f.current_price is None:
-            return self.record(rule, ComplianceStatus.CONDITIONAL, f"trigger price {_fmt(trigger)}", threshold,
-                               "monitoring parameter until listing")
+            # Before listing there is no price to test: a monitoring item, shown with its trigger,
+            # that neither passes nor holds back the conclusion.
+            return self.record(rule, ComplianceStatus.MONITORING, f"trigger price {_fmt(trigger)}", threshold,
+                               "monitoring item: tested against the market price after listing")
         status = ComplianceStatus.FAIL if self.f.current_price <= trigger else ComplianceStatus.PASS
         return self.record(rule, status, f"price {_fmt(self.f.current_price)} vs trigger {_fmt(trigger)}",
                            threshold, "stop-loss triggered" if status is ComplianceStatus.FAIL else "above trigger")
@@ -222,8 +253,9 @@ class _Evaluator:
 @dataclass(frozen=True)
 class PolicyResult:
     tests: list[ComplianceTest]
-    conclusion: str  # "all checks passed" | "breach" | "blocked: ..."
+    conclusion: str  # "all checks passed" | "breach" | "conditional: ..." | "blocked: ..."
     binding_rule: str | None
+    monitoring: tuple[str, ...] = ()  # rules with nothing to test before listing (stop-loss)
 
 
 def evaluate(ipo_id: UUID, facts: PolicyFacts, policy: Policy | None = None) -> PolicyResult:
@@ -238,6 +270,7 @@ def evaluate(ipo_id: UUID, facts: PolicyFacts, policy: Policy | None = None) -> 
         tests = [t.model_copy(update={"binding": t.id == binding.id}) for t in tests]
 
     statuses = {t.status for t in tests}
+    monitoring = tuple(t.rule_id for t in tests if t.status is ComplianceStatus.MONITORING)
     if not policy.confirmed:
         conclusion = "blocked: policy rules not yet confirmed by a checker"
     elif ComplianceStatus.MANUAL_REVIEW in statuses:
@@ -247,8 +280,8 @@ def evaluate(ipo_id: UUID, facts: PolicyFacts, policy: Policy | None = None) -> 
     elif ComplianceStatus.CONDITIONAL in statuses:
         conclusion = "conditional: reviewer decision required"
     else:
-        conclusion = "all checks passed"
-    return PolicyResult(tests, conclusion, binding.rule_id if binding else None)
+        conclusion = "all checks passed"  # monitoring items are listed, not counted against it
+    return PolicyResult(tests, conclusion, binding.rule_id if binding else None, monitoring)
 
 
 LIMIT_KINDS = {"holding_limit", "exposure_cap"}

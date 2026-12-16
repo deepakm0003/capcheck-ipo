@@ -235,6 +235,7 @@ STATUS_WORDS: dict[str, str] = {
     "fail": "✕ Fail",
     "conditional": "! Reviewer decides",
     "manual_review": "? Input needed",
+    "monitoring": "◷ Monitoring item",
 }
 
 INPUT_NAMES: dict[str, tuple[str, str]] = {  # key -> (name, unit)

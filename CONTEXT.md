@@ -130,7 +130,7 @@ Set `CAPCHECK_AI_MODE` to one of:
 | Metrics | `engine/metrics.py`, `engine/working.py` | Decimal metrics with lineage; document figures are recomputed and matched |
 | Valuation | `extract/basis_tables.py`, `engine/valuation.py` | Reads the Basis for Offer Price chapter cell by cell (peer table, EPS / RoNW / NAV by date with weights, stated P/E statistics); P/E, annualised stub EPS, price-to-book, EV, EV/EBITDA, same-basis CAGR, peer median and premium/discount at the floor and the cap. Decision-page card, Excel "Valuation" sheet (live formulas) and IC note section |
 | Allotment and limits | `engine/allotment.py` | Full book (offer less anchor and employee portions, from cited QIB/anchor % in the RHP); expected allotment per QIB-subscription scenario rounded to whole lots; stop-loss per share; limits table from the bank's limits book (an analyst input, loaded as JSON). Shown on the decision page, in the Excel "Allotment" sheet (live formulas) and in the IC note |
-| Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit. Each rule carries a clause reference (section and page of the bank's policy extract, never its wording), linked with `policy/clauses.py` on the machine that holds the extract |
+| Policy | `policy/engine.py`, `policy/rules/policy_v1.yaml` | 7 checks: BBB- rating, ₹2,000 cr market cap, 3-year profit, 10% free float, <1% bank holding, ₹50 cr group cap, 5% stop-loss. Also computes headroom and the binding limit. Before listing the stop-loss is a `monitoring` item (shown with its trigger, never a pass, never a block); profitability needs consecutive financial years. The policy file's capital-market limits (40% / 20% of Tier 1) are tested from analyst inputs in `policy/limits.py` and join the limits table. The conclusion stays "blocked" until a checker confirms the policy version (`POST /api/policy/confirm`, a repository record and an audit event; the YAML is never edited at run time). Each rule carries a clause reference (section and page of the bank's policy extract, never its wording), linked with `policy/clauses.py` on the machine that holds the extract |
 | Excel | `exports/excel.py` | IPO Working with live formulas reconciled to the engine, exception report and conflict register |
 | IC note | `note/`, `extract/passages.py`, `llm/background.py` | Note model, builder and DOCX export in the bank's order: header, executive summary, background, points, limits, proposal, policy guidelines, deviation and regulatory limits, committee decision with sign-off, annexure (directors, share capital, shareholding, P/E, financials, peers). Each line is labelled FACT, CALC, INPUT or AI TEXT. Background prose is written by a model over verbatim, cited RHP passages only, refused if it carries a figure or a word of advice, stored AMBER until a person reviews it |
 | LLM | `llm/gateway.py`, `llm/label_check.py`, `llm/safety.py` | One gateway for every model call: routing by data class, JSON schema output, token and USD caps, number guard, audit |
@@ -159,6 +159,8 @@ Set `CAPCHECK_AI_MODE` to one of:
 - `GET ipos/{id}/working`
 - `GET|PUT ipos/{id}/inputs`: analyst inputs such as the proposed allotment and the exposure book
 - `POST ipos/{id}/policy/evaluate`
+- `GET policy`: the rules in use, their clause references and who confirmed the version
+- `POST policy/confirm` (checker): confirms the policy version once; recorded in the repository and the audit log
 - `POST ipos/{id}/exports/working.xlsx`
 - `GET ipos/{id}/note`, `POST ipos/{id}/exports/note.docx`
 
@@ -186,7 +188,7 @@ Interactive docs are at `http://127.0.0.1:8000/docs` while the API runs.
 | `/ipos` | `Home.tsx` | Dashboard: IPOs, their state, open work |
 | `/ipos/:id/documents` | `Documents.tsx` | Drag-and-drop upload (guesses the document type) and a "What CapCheck needs" checklist |
 | `/ipos/:id/review` | `Review.tsx` | Every value with its status. Filters: all / open / auto / confirmed. The cited quote sits beside the PDF with the box highlighted. Keys: `j`/`k` move, `a` accept, `e` correct |
-| `/ipos/:id/decision` | `Decision.tsx` | "Can AU invest?": results ring, verdict, capacity gauge (proposed allotment against the limit), key facts, rules sorted fail-first |
+| `/ipos/:id/decision` | `Decision.tsx` | "Policy checks": results ring, verdict, capacity gauge (proposed allotment against the limit), key facts, rules sorted fail-first |
 | `/ipos/:id/note` | `Note.tsx` | IC note with a table of contents. Click a figure to see its fact or calculation; download XLSX or DOCX |
 | `/learning` | `Learning.tsx` | Proposed and approved learned labels |
 
@@ -347,8 +349,8 @@ These are honest; say them if a judge asks.
 
 - **Policy clauses are not linked yet.** The decision page and the IC note say "not yet linked
   to the policy extract" on every rule until the clause tool (section 5) has been run on the
-  bank's extract. Rules are marked draft until a checker confirms them (`confirmed_by: null`
-  in `policy_v1.yaml`).
+  bank's extract. Every conclusion is "blocked" until a checker presses "Confirm policy" on
+  the decision page (once per policy version, recorded in the audit log); do that before the demo.
 - **Scanned ads give the headline only.** OCR reads the price band, lot size, dates and ratios
   from the newspaper scans; the offer-size table misreads at the scans' resolution and is left
   blank. Every OCR value waits for a text-layer document or a person.

@@ -144,7 +144,8 @@ class _Formats:
 
     def status(self, value: str) -> Any:
         fill = {"GREEN": "#C6EFCE", "pass": "#C6EFCE", "yes": "#C6EFCE", "AMBER": "#FFEB9C", "conditional": "#FFEB9C",
-                "manual_review": "#FFEB9C", "Medium": "#FFEB9C", "RED": "#FFC7CE", "fail": "#FFC7CE",
+                "manual_review": "#FFEB9C", "Medium": "#FFEB9C", "monitoring": "#DDEBF7", "RED": "#FFC7CE",
+                "fail": "#FFC7CE",
                 "NO": "#FFC7CE", "High": "#FFC7CE"}.get(value)  # nosec B105 - cell colours, not passwords
         key = ("status", str(fill))
         if key not in self.cache:
@@ -1316,7 +1317,11 @@ class _Book:
                 bases[key] = xl_rowcol_to_cell(r + 2 + j, 1)
                 continue
             bases[key] = inp(r + 2 + j, label, getattr(book, f"{key}_crore") if book else None, "crore")
-        top = r + 6
+        # The regulatory capital-market limits in the policy file are a percentage of Tier 1 capital,
+        # an analyst input rather than a limits-book figure.
+        tier1 = next((x.base_crore for x in self.limits if x.basis == "Tier 1 capital"), None)
+        bases["tier1"] = inp(r + 5, "Tier 1 capital (INR crore)", tier1, "crore")
+        top = r + 7
         headers = ["Limit", "Kind", "Applies to", "Basis", "% of basis", "Limit (INR cr)", "Current exposure",
                    "Available", "This application", "Room after", "Status (live)", "Status (engine)", "Clause"]
         for c, h in enumerate(headers):
@@ -1331,9 +1336,12 @@ class _Book:
             ws.write(r, 2, ln.applies_to if ln else "all", f.text)
             ws.write(r, 3, res.basis, f.text)
             ws.write_number(r, 4, float(res.pct), f.input("raw"))
-            base = bases[ln.basis] if ln else None
-            ws.write_formula(r, 5, _guard(f"{base}*{c[4]}/100", [base, c[4]]), f.num("crore"),
-                             num(res.limit_crore) if res.limit_crore is not None else "")
+            base = bases[ln.basis] if ln else bases["tier1"] if res.basis == "Tier 1 capital" else None
+            if base is None:  # a limit whose base is not on this sheet: the engine's figure, no formula
+                ws.write(r, 5, num(res.limit_crore) if res.limit_crore is not None else "", f.num("crore"))
+            else:
+                ws.write_formula(r, 5, _guard(f"{base}*{c[4]}/100", [base, c[4]]), f.num("crore"),
+                                 num(res.limit_crore) if res.limit_crore is not None else "")
             if res.current_exposure_crore is None:
                 ws.write_blank(r, 6, None, f.input("crore"))
             else:

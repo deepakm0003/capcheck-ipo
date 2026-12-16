@@ -136,3 +136,17 @@ def test_postgres_audit_chain_round_trip(engines):
                    reason="RHP is the primary source", version=2)
     result = verify_chain(log.store.all())
     assert result.ok, result.reason
+
+
+def test_policy_confirmation_is_once_per_version_and_append_only(engines):
+    from capcheck.db.models import PolicyConfirmation
+
+    owner, app = engines
+    version = f"policy_test-{uuid.uuid4().hex[:8]}"
+    with app.begin() as conn:
+        conn.execute(insert(PolicyConfirmation).values(id=uuid.uuid4(), policy_version=version, confirmed_by="c1"))
+    with pytest.raises(IntegrityError), app.begin() as conn:  # one confirmation per policy version
+        conn.execute(insert(PolicyConfirmation).values(id=uuid.uuid4(), policy_version=version, confirmed_by="c2"))
+    for engine in (app, owner):  # never withdrawn, not even by the owner
+        with pytest.raises(DBAPIError), engine.begin() as conn:
+            conn.execute(text("DELETE FROM policy_confirmations WHERE policy_version = :v"), {"v": version})

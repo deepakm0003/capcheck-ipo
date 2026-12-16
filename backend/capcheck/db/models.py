@@ -60,6 +60,7 @@ APPEND_ONLY_TABLES = (
     "audit_checkpoints",
     "analyst_inputs",
     "submissions",
+    "policy_confirmations",
 )
 
 
@@ -174,7 +175,7 @@ class ComplianceTestRow(Base):
     created_at: Mapped[datetime] = _created()
 
     __table_args__ = (
-        CheckConstraint("status IN ('pass', 'fail', 'conditional', 'manual_review')", name="status"),
+        CheckConstraint("status IN ('pass', 'fail', 'conditional', 'manual_review', 'monitoring')", name="status"),
     )
 
 
@@ -244,6 +245,19 @@ class AnalystInputs(Base):
     created_at: Mapped[datetime] = _created()
 
     __table_args__ = (UniqueConstraint("ipo_id", "version", name="uq_analyst_inputs_version"),)
+
+
+class PolicyConfirmation(Base):
+    """A checker's confirmation of one version of the policy rules. One row per version;
+    append-only, so a confirmation is never silently withdrawn."""
+
+    __tablename__ = "policy_confirmations"
+
+    id: Mapped[uuid.UUID] = _pk()
+    policy_version: Mapped[str] = mapped_column(String(40), unique=True)
+    confirmed_by: Mapped[str] = mapped_column(String(100))
+    reason: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
 
 
 class Submission(Base):

@@ -115,6 +115,18 @@ class DecisionRecord:
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
 
+@dataclass(frozen=True)
+class PolicyConfirmationRecord:
+    """A checker's confirmation of one version of the policy rules: who, which version, when.
+    The YAML itself is never edited at run time; this record is what unblocks the conclusion."""
+
+    policy_version: str
+    confirmed_by: str
+    reason: str | None = None
+    id: UUID = field(default_factory=uuid4)
+    created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+
+
 class Repository(Protocol):
     def create_ipo(self, ipo: IPORecord) -> IPORecord: ...
     def get_ipo(self, ipo_id: UUID) -> IPORecord: ...
@@ -136,6 +148,8 @@ class Repository(Protocol):
     def latest_submission(self, ipo_id: UUID) -> SubmissionRecord | None: ...
     def add_decision(self, dec: DecisionRecord) -> DecisionRecord: ...
     def decision_for(self, submission_id: UUID) -> DecisionRecord | None: ...
+    def add_policy_confirmation(self, rec: PolicyConfirmationRecord) -> PolicyConfirmationRecord: ...
+    def policy_confirmation(self, policy_version: str) -> PolicyConfirmationRecord | None: ...
 
 
 def chain_versions(new: list[ExtractedField], latest: dict[tuple[str, str | None], ExtractedField],
@@ -162,6 +176,7 @@ class InMemoryRepository:
         self.inputs: list[AnalystInputsRecord] = []
         self.submissions: list[SubmissionRecord] = []
         self.decisions: dict[UUID, DecisionRecord] = {}
+        self.policy_confirmations: list[PolicyConfirmationRecord] = []
 
     def create_ipo(self, ipo: IPORecord) -> IPORecord:
         self.ipos[ipo.id] = ipo
@@ -272,3 +287,14 @@ class InMemoryRepository:
 
     def decision_for(self, submission_id: UUID) -> DecisionRecord | None:
         return self.decisions.get(submission_id)
+
+    def add_policy_confirmation(self, rec: PolicyConfirmationRecord) -> PolicyConfirmationRecord:
+        with self._lock:
+            if self.policy_confirmation(rec.policy_version) is not None:
+                raise AlreadyDecided(f"policy {rec.policy_version} is already confirmed")
+            self.policy_confirmations.append(rec)
+        return rec
+
+    def policy_confirmation(self, policy_version: str) -> PolicyConfirmationRecord | None:
+        mine = [c for c in self.policy_confirmations if c.policy_version == policy_version]
+        return mine[0] if mine else None

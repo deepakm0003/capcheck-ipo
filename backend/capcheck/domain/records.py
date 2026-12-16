@@ -49,6 +49,7 @@ class ComplianceStatus(StrEnum):
     FAIL = "fail"
     CONDITIONAL = "conditional"
     MANUAL_REVIEW = "manual_review"
+    MONITORING = "monitoring"  # a post-listing rule with nothing to test yet: shown, never a pass, never a block
 
 
 class Provenance(StrEnum):
