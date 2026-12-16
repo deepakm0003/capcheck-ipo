@@ -35,6 +35,7 @@ from capcheck.api.deps import (
     SESSION_COOKIE,
     AdminDep,
     AuditDep,
+    CheckerDep,
     MakerDep,
     PreparerOrCheckerDep,
     RepoDep,
@@ -82,16 +83,19 @@ from capcheck.note.names import METRICS
 from capcheck.pipeline.classify import Classification, classify
 from capcheck.pipeline.jobs import dispatch, dispatch_many
 from capcheck.pipeline.links import LinkRefused, fetch_pdf
-from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult, capacity, evaluate, load_policy
+from capcheck.policy.engine import Policy, PolicyFacts, PolicyResult, capacity, confirm, evaluate, load_policy
+from capcheck.policy.limits import cme_limits
 from capcheck.review import open_items, reviewed_by_person
 from capcheck.services import get_audit_log, get_repo, get_scanner, get_store  # noqa: F401  (tests override these)
 from capcheck.store.repo import (
+    AlreadyDecided,
     AnalystInputsRecord,
     DocumentRecord,
     DuplicateDocument,
     IPORecord,
     JobRecord,
     NotFound,
+    PolicyConfirmationRecord,
     Repository,
 )
 
@@ -820,6 +824,11 @@ class AnalystInputs(BaseModel):
     # Cost of funds while the bid money is blocked: annual rate, and days from issue close to refund.
     cost_of_funds_pct: Decimal | None = Field(default=None, gt=0, le=30)
     days_blocked: Decimal | None = Field(default=None, gt=0, le=60)
+    # The bank's Tier 1 capital and its capital-market exposures today, for the regulatory limits
+    # in the policy file (a percentage of Tier 1). The bank's own figures: typed, never in the repo.
+    tier1_capital_crore: Decimal | None = Field(default=None, gt=0)
+    cme_aggregate_exposure_crore: Decimal | None = Field(default=None, ge=0)
+    cme_direct_exposure_crore: Decimal | None = Field(default=None, ge=0)
     # IC note lines the documents do not state. The listing premium is an analyst's figure,
     # never computed or guessed; the RBI defaulter list is a check a person makes and records.
     sector_industry: str | None = Field(default=None, max_length=120)
@@ -832,7 +841,8 @@ class AnalystInputs(BaseModel):
 
 
 # Analyst inputs that feed the allotment plan and limits table, not the policy facts directly.
-PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "cost_of_funds_pct", "days_blocked"}
+PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "cost_of_funds_pct", "days_blocked",
+               "tier1_capital_crore", "cme_aggregate_exposure_crore", "cme_direct_exposure_crore"}
 # Analyst inputs that appear only in the IC note.
 NOTE_INPUTS = {"sector_industry", "expected_listing_premium", "tentative_listing_date", "rbi_defaulter_check",
                "rbi_defaulter_checked_on", "expected_pat_next_fy_crore"}
@@ -840,9 +850,12 @@ NOTE_INPUTS = {"sector_industry", "expected_listing_premium", "tentative_listing
 
 class PolicyResultOut(BaseModel):
     policy_version: str
+    policy_confirmed_by: str | None = None  # the checker who confirmed this policy version, if any
+    policy_confirmed_at: datetime | None = None
     price_point: str
     conclusion: str
     binding_rule: str | None
+    monitoring: list[str] = []  # rules with nothing to test before listing, shown but not counted
     tests: list[ComplianceTest]
     gaps: list[str]
     max_allotment_crore: Decimal | None = None  # largest allotment every limit rule allows
@@ -909,6 +922,13 @@ class _Evaluation:
     limits: list[LimitResult]
 
 
+def _current_policy(repo: Repository) -> Policy:
+    """The packaged policy rules, confirmed if a checker has confirmed this version."""
+    policy = load_policy()
+    rec = repo.policy_confirmation(policy.version)
+    return confirm(policy, rec.confirmed_by, rec.created_at) if rec else policy
+
+
 def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_point: str) -> _Evaluation:
     """Policy on verified document facts plus analyst inputs: the saved ones, or a what-if set.
 
@@ -917,7 +937,7 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_
     w = _working(repo, ipo_id, price_point)
     ipo = repo.get_ipo(ipo_id)
     inputs = inputs if inputs is not None else _stored_inputs(repo, ipo_id)
-    policy = load_policy()
+    policy = _current_policy(repo)
     plan = plan_allotment(ipo_id, w, policy.rules, application_crore=inputs.application_crore,
                           times=inputs.oversubscription_times, existing_shares=inputs.bank_existing_shares,
                           bank_capital_and_reserves_crore=(inputs.limits_book.capital_and_reserves_crore
@@ -931,7 +951,10 @@ def _policy(repo: Repository, ipo_id: UUID, inputs: AnalystInputs | None, price_
         actual = plan.actual is not None and plan.actual.value_crore == plan.largest_expected_allotment_crore
         source = ("actual QIB subscription (NSE bid details)" if actual else "lowest oversubscription scenario")
     facts = replace(w.facts, **values)
-    limits = evaluate_limits(inputs.limits_book, inputs.application_crore, ipo.board)
+    exposures = {lim["exposure_input"]: getattr(inputs, lim["exposure_input"], None)
+                 for lim in policy.limits if lim.get("exposure_input")}
+    limits = (evaluate_limits(inputs.limits_book, inputs.application_crore, ipo.board)
+              + cme_limits(policy, inputs.tier1_capital_crore, exposures, inputs.application_crore))
     return _Evaluation(w, facts, policy, evaluate(ipo_id, facts, policy), plan, source, limits)
 
 
@@ -947,11 +970,67 @@ def evaluate_policy(ipo_id: UUID, repo: RepoDep, audit: AuditDep, user: Preparer
     audit.record(actor=user.name, role=user.role.value, action="policy_evaluated", entity="ipo", entity_id=str(ipo_id),
                  after={"conclusion": result.conclusion, "price_point": price_point, "what_if": inputs is not None,
                         "analyst_inputs": used.model_dump(mode="json", exclude_none=True)}, version=1)
-    return PolicyResultOut(policy_version=policy.version, price_point=price_point, conclusion=result.conclusion,
-                           binding_rule=result.binding_rule, tests=result.tests, gaps=w.gaps,
+    return PolicyResultOut(policy_version=policy.version, policy_confirmed_by=policy.confirmed_by,
+                           policy_confirmed_at=policy.confirmed_at, price_point=price_point,
+                           conclusion=result.conclusion, binding_rule=result.binding_rule,
+                           monitoring=list(result.monitoring), tests=result.tests, gaps=w.gaps,
                            max_allotment_crore=cap.max_allotment_crore, capacity_rule=cap.binding_rule,
                            capacity_reason=cap.reason, facts=vars(facts), allotment=ev.allotment,
                            allotment_source=ev.allotment_source, limits=ev.limits)
+
+
+# --- The policy itself: its version, and a checker's confirmation of it -------------------
+
+
+class PolicyOut(BaseModel):
+    version: str
+    source: str
+    confirmed_by: str | None
+    confirmed_at: datetime | None
+    rules: list[dict[str, Any]]  # id, description, clause (section and page only, never the policy's text)
+    limits: list[dict[str, Any]]
+
+
+def _policy_out(policy: Policy) -> PolicyOut:
+    rules = [{"id": r["id"], "description": r["description"], "clause": r.get("clause")} for r in policy.rules]
+    limits = [{"id": x["id"], "description": x["description"], "max_pct_of_tier1": x["max_pct_of_tier1"],
+               "source": x["source"], "status": x.get("status")} for x in policy.limits]
+    return PolicyOut(version=policy.version, source=policy.source, confirmed_by=policy.confirmed_by,
+                     confirmed_at=policy.confirmed_at, rules=rules, limits=limits)
+
+
+@app.get("/api/policy", response_model=PolicyOut)
+def get_policy(repo: RepoDep, _user: UserDep) -> PolicyOut:
+    return _policy_out(_current_policy(repo))
+
+
+class ConfirmPolicyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    policy_version: str = Field(min_length=1, max_length=40)
+    reason: str | None = Field(default=None, max_length=1000)
+
+
+@app.post("/api/policy/confirm", response_model=PolicyOut, status_code=201)
+def confirm_policy(body: ConfirmPolicyIn, repo: RepoDep, audit: AuditDep, user: CheckerDep) -> PolicyOut:
+    """A checker confirms that the packaged rules match the bank's policy. Until then every
+    conclusion is blocked. Recorded once per version, in the repository and the audit log; the
+    rules file is never edited at run time."""
+    policy = load_policy()
+    if body.policy_version != policy.version:
+        raise HTTPException(409, f"the policy in use is {policy.version}, not {body.policy_version}; reload the page")
+    rec = PolicyConfirmationRecord(policy_version=policy.version, confirmed_by=user.name,
+                                   reason=(body.reason or "").strip() or None)
+    try:
+        rec = repo.add_policy_confirmation(rec)
+    except AlreadyDecided as exc:
+        raise HTTPException(409, str(exc)) from exc
+    audit.record(actor=user.name, role=user.role.value, action="policy_confirmed", entity="policy",
+                 entity_id=policy.version, after={"policy_version": policy.version, "confirmed_by": user.name,
+                                                  "rules": [r["id"] for r in policy.rules],
+                                                  "limits": [x["id"] for x in policy.limits]},
+                 reason=rec.reason, version=1)
+    return _policy_out(confirm(policy, rec.confirmed_by, rec.created_at))
 
 
 # --- Exports -------------------------------------------------------------------------------

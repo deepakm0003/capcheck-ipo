@@ -23,6 +23,7 @@ from capcheck.store.repo import (
     IPORecord,
     JobRecord,
     NotFound,
+    PolicyConfirmationRecord,
     SubmissionRecord,
     chain_versions,
 )
@@ -103,6 +104,11 @@ def _decision(row: m.Approval) -> DecisionRecord:
     return DecisionRecord(submission_id=row.entity_id, ipo_id=row.ipo_id, maker_id=row.maker_id,
                           checker_id=row.checker_id, decision=row.decision, reason=row.reason, id=row.id,
                           created_at=row.created_at)
+
+
+def _confirmation(row: m.PolicyConfirmation) -> PolicyConfirmationRecord:
+    return PolicyConfirmationRecord(policy_version=row.policy_version, confirmed_by=row.confirmed_by,
+                                    reason=row.reason, id=row.id, created_at=row.created_at)
 
 
 class SqlRepository:
@@ -258,3 +264,17 @@ class SqlRepository:
             row = s.scalars(select(m.Approval).where(m.Approval.entity == "submission",
                                                      m.Approval.entity_id == submission_id)).first()
             return _decision(row) if row else None
+
+    def add_policy_confirmation(self, rec: PolicyConfirmationRecord) -> PolicyConfirmationRecord:
+        try:
+            with Session(self.engine) as s, s.begin():
+                s.add(m.PolicyConfirmation(**asdict(rec)))
+        except IntegrityError as exc:  # one confirmation per policy version, enforced by the unique index
+            raise AlreadyDecided(f"policy {rec.policy_version} is already confirmed") from exc
+        return rec
+
+    def policy_confirmation(self, policy_version: str) -> PolicyConfirmationRecord | None:
+        with Session(self.engine) as s:
+            row = s.scalars(select(m.PolicyConfirmation)
+                            .where(m.PolicyConfirmation.policy_version == policy_version)).first()
+            return _confirmation(row) if row else None
