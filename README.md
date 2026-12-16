@@ -109,11 +109,16 @@ app is served behind Caddy at `https://localhost` (health check: `/health`). Tes
 PostgreSQL, the EICAR test file refused by ClamAV, Excel and Word exports, audit chain intact. The
 idle stack uses about 1.4 GB of memory, 1 GB of it ClamAV.
 
-To show the conflict register in a demonstration, add the synthetic market data snapshot. It is
-labelled as synthetic on its face and states a lot size one share off the offer documents:
+To set up the Tonbo demonstration, put the public Tonbo PDFs in a folder outside the repository and
+run the setup script. It uploads and reads them through the API, and `--conflict` adds a synthetic
+market data snapshot (labelled as synthetic on its face, with a lot size one share off) so the
+conflict register has something to show. It never accepts a value; a person does that. The bank's
+own figures (application amount, limits book) are passed from files outside the repository.
 
 ```bash
-cd backend && python -m capcheck.demo.snapshot ../local/synthetic_market_snapshot.pdf
+cd backend
+python scripts/demo_setup.py --url https://localhost --insecure --docs ../../data_pack/public \
+    --conflict --rating "CRISIL BBB+" --outlook Stable     # asks for maker.1's password
 ```
 
 ## Security notes
