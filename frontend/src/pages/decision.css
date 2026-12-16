@@ -23,6 +23,7 @@
 .ring-seg.pass { stroke: var(--fax); }
 .ring-seg.conditional { stroke: var(--hl2); }
 .ring-seg.manual_review { stroke: #aab3c7; }
+.ring-seg.monitoring { stroke: #8fb3d9; }
 .ring-seg.fail { stroke: var(--cap); }
 @keyframes ring-in { from { opacity: 0; } }
 .ring text { transform: rotate(90deg); transform-origin: 50px 50px; text-anchor: middle; fill: var(--ink); }
@@ -78,6 +79,10 @@
 .rule.pass .rule-icon { background: var(--faxbg); color: var(--fax); }
 .rule.conditional .rule-icon { background: var(--warnbg); color: var(--warn); }
 .rule.manual_review .rule-icon { background: var(--chip); color: var(--ink2); }
+.rule.monitoring .rule-icon { background: #e4eef8; color: #2f5d8a; }
+.chip.dk-monitor { background: #e4eef8; color: #2f5d8a; }
+.dk-confirm { display: grid; gap: 8px; }
+.dk-confirmed { margin: 0; }
 .rule.fail .rule-icon { background: var(--cap); color: #fff; }
 .rule.conditional { border-color: #f2d38a; }
 .rule.fail { border-color: #f0bcbc; }

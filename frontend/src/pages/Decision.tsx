@@ -21,6 +21,7 @@ const STATUS: Record<RuleStatus, [string, string]> = {
   fail: ["chip bad", "✕ Fail"],
   conditional: ["chip warn", "! A person decides"],
   manual_review: ["chip", "? Input needed"],
+  monitoring: ["chip dk-monitor", "◷ Monitoring item"],
 };
 
 const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: string; options?: string[] }[] = [
@@ -30,6 +31,10 @@ const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: st
   { key: "bank_existing_shares", label: "Shares AU already holds", hint: "from the exposure book" },
   { key: "group_existing_exposure_crore", label: "Existing group / industry exposure (₹ cr)", hint: "from the exposure book" },
   { key: "acquisition_price", label: "Acquisition price (₹)", hint: "for the stop-loss trigger" },
+  // the regulatory capital-market limits in the policy file: a percentage of Tier 1 capital
+  { key: "tier1_capital_crore", label: "Tier 1 capital (₹ cr)", hint: "from the latest capital adequacy return" },
+  { key: "cme_aggregate_exposure_crore", label: "Capital market exposure today (₹ cr)", hint: "aggregate, from the exposure book" },
+  { key: "cme_direct_exposure_crore", label: "Direct investment exposure today (₹ cr)", hint: "from the exposure book" },
   // lines of the IC note the documents do not state
   { key: "sector_industry", label: "Sector / industry (for the note)", hint: "e.g. Defence electronics", type: "text" },
   { key: "expected_listing_premium", label: "Expected listing premium per share (₹)", hint: "your figure; never computed" },
@@ -75,8 +80,8 @@ function pctText(v: string): string {
   return `${Number(v).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`;
 }
 
-const ORDER: Record<RuleStatus, number> = { fail: 0, conditional: 1, manual_review: 2, pass: 3 };
-const ICON: Record<RuleStatus, string> = { pass: "✓", fail: "✕", conditional: "!", manual_review: "?" };
+const ORDER: Record<RuleStatus, number> = { fail: 0, conditional: 1, manual_review: 2, monitoring: 3, pass: 4 };
+const ICON: Record<RuleStatus, string> = { pass: "✓", fail: "✕", conditional: "!", manual_review: "?", monitoring: "◷" };
 
 /** Ring of the rule results: one arc per rule, coloured by its status. */
 function Ring({ tests }: { tests: ComplianceTest[] }) {
@@ -98,10 +103,51 @@ function Ring({ tests }: { tests: ComplianceTest[] }) {
   );
 }
 
-function Verdict({ r }: { r: PolicyResult }) {
+/** A checker confirms that the packaged rules match the bank's policy; until then every
+ *  conclusion is blocked. Recorded once per policy version, in the repository and the audit log. */
+function ConfirmPolicy({ r, ipoId }: { r: PolicyResult; ipoId: string }) {
+  const me = useUser();
+  const qc = useQueryClient();
+  const [reason, setReason] = useState("");
+  const confirmPolicy = useMutation({
+    mutationFn: () => api.post<unknown>("/api/policy/confirm", { policy_version: r.policy_version, reason: reason || null }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["policy", ipoId] });
+      qc.invalidateQueries({ queryKey: ["note", ipoId] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+  if (r.policy_confirmed_by) {
+    return (
+      <p className="small muted dk-confirmed">Policy {r.policy_version} confirmed by {r.policy_confirmed_by}
+        {r.policy_confirmed_at && ` on ${new Date(r.policy_confirmed_at).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })}`}.</p>
+    );
+  }
+  if (me.role !== "checker") {
+    return (
+      <p className="small muted draft-note">These rules are a draft until a checker confirms them, so CapCheck shows
+        each result but gives no automated overall conclusion.</p>
+    );
+  }
+  return (
+    <form className="dk-confirm" onSubmit={(e) => { e.preventDefault(); confirmPolicy.mutate(); }}>
+      <p className="small muted">These rules are a draft until a checker confirms that they match the bank's policy.
+        Confirming records your name, the policy version and the time in the audit log.</p>
+      <div className="rowflex">
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Note (optional)" aria-label="Note"
+          maxLength={1000} style={{ width: 240, padding: "4px 8px" }} />
+        <button className="btn small primary" disabled={confirmPolicy.isPending}>Confirm policy {r.policy_version}</button>
+      </div>
+      {confirmPolicy.error && <span className="error small">{(confirmPolicy.error as ApiError).message}</span>}
+    </form>
+  );
+}
+
+function Verdict({ r, ipoId }: { r: PolicyResult; ipoId: string }) {
   const count = (s: RuleStatus) => r.tests.filter((t) => t.status === s).length;
   const fail = count("fail");
   const open = count("conditional") + count("manual_review");
+  const monitoring = count("monitoring");
   const headline = fail > 0 ? "Outside policy" : open > 0 ? "Within policy, subject to review" : "Within policy";
   const tone = fail > 0 ? "bad" : open > 0 ? "warn" : "ok";
   const sub = fail > 0
@@ -120,12 +166,10 @@ function Verdict({ r }: { r: PolicyResult }) {
           <span className="chip ok num">✓ {count("pass")} pass</span>
           {open > 0 && <span className="chip warn num">! {open} for a person</span>}
           {fail > 0 && <span className="chip bad num">✕ {fail} fail</span>}
+          {monitoring > 0 && <span className="chip dk-monitor num" title="Tested against the market price after listing">◷ {monitoring} monitoring</span>}
           <span className="muted">policy {r.policy_version} · at the {r.price_point} price</span>
         </div>
-        {r.conclusion.startsWith("blocked") && (
-          <p className="small muted draft-note">These rules are a draft until a checker confirms them, so CapCheck shows
-            each result but gives no automated overall conclusion.</p>
-        )}
+        <ConfirmPolicy r={r} ipoId={ipoId} />
       </div>
     </div>
   );
@@ -653,9 +697,7 @@ function RuleCard({ t }: { t: ComplianceTest }) {
               ? <span className="num over-by"><strong>₹{crore(String(-head))} cr over the limit</strong></span>
               : <span className="num"><strong>₹{crore(t.headroom_crore)} cr</strong> left</span>}</>}
         </div>
-        {(t.status === "conditional" || t.status === "manual_review" || t.status === "fail") && (
-          <p className="rule-why small">{t.reason}</p>
-        )}
+        {t.status !== "pass" && <p className="rule-why small">{t.reason}</p>}
       </div>
     </div>
   );
@@ -825,7 +867,7 @@ export function Decision({ ipoId }: { ipoId: string }) {
   return (
     <main className="decision">
       <div className="decision-top">
-        <Verdict r={r} />
+        <Verdict r={r} ipoId={ipoId} />
         <Capacity r={r} derived={!values.proposed_allotment_crore && !!r.allotment?.largest_expected_allotment_crore}
           proposed={values.proposed_allotment_crore
             || (r.allotment?.largest_expected_allotment_crore ? Number(r.allotment.largest_expected_allotment_crore).toFixed(2) : "")}

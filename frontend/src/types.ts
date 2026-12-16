@@ -120,7 +120,7 @@ export interface Valuation {
 }
 
 // --- policy ---------------------------------------------------------------------------
-export type RuleStatus = "pass" | "fail" | "conditional" | "manual_review";
+export type RuleStatus = "pass" | "fail" | "conditional" | "manual_review" | "monitoring";
 
 export interface ComplianceTest {
   rule_id: string; description: string; clause: string; clause_section: string | null; clause_page: number | null;
@@ -129,7 +129,8 @@ export interface ComplianceTest {
 }
 
 export interface PolicyResult {
-  policy_version: string; price_point: string; conclusion: string; binding_rule: string | null;
+  policy_version: string; policy_confirmed_by: string | null; policy_confirmed_at: string | null;
+  price_point: string; conclusion: string; binding_rule: string | null; monitoring: string[];
   tests: ComplianceTest[]; gaps: string[];
   max_allotment_crore: string | null; capacity_rule: string | null; capacity_reason: string;
   facts: Record<string, unknown>;
@@ -189,6 +190,8 @@ export interface AnalystInputs {
   group_existing_exposure_crore?: string | null; acquisition_price?: string | null; current_price?: string | null;
   application_crore?: string | null; oversubscription_times?: string[] | null; limits_book?: LimitsBook | null;
   cost_of_funds_pct?: string | null; days_blocked?: string | null;
+  tier1_capital_crore?: string | null; cme_aggregate_exposure_crore?: string | null;
+  cme_direct_exposure_crore?: string | null;
   sector_industry?: string | null; expected_listing_premium?: string | null; tentative_listing_date?: string | null;
   expected_pat_next_fy_crore?: string | null;
   rbi_defaulter_check?: "not on the list" | "on the list" | null; rbi_defaulter_checked_on?: string | null;
