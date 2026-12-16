@@ -172,6 +172,20 @@ fields:
     sections: [THE OFFER, CAPITAL STRUCTURE]
     cover: true
 
+  - id: fresh_issue_shares
+    kind: text
+    # The count is [●] when the fresh issue is sized in rupees; 0 when the RHP states that the
+    # offer is entirely an offer for sale. Never assumed: an RHP that states neither leaves it blank.
+    # The working reads this field by this name.
+    patterns:
+      - 'Fresh Issue(?:\s*\(\d\))?\s+(?:of\s+)?(?:Up\s+to\s+)?(?P<value>\[●\]|\d[\d,]{4,})\s+Equity\s+Shares'
+    zero_when:
+      - 'The (?:Offer|Issue) comprises(?: only)?(?: of)?:?(?: an?)?\s+(?P<value>Offer for Sale)(?:\s+by\b|\s*\(\d\)|\s+of\s+(?:up\s+to\s+)?\d|\.)'
+    unit: count
+    criticality: critical
+    sections: [THE OFFER, CAPITAL STRUCTURE, BASIS FOR OFFER PRICE, TERMS OF THE OFFER]
+    cover: true
+
   - id: employee_reservation_shares
     kind: text
     # [●] when the offer is sized in rupees: the count is fixed only with the price.
@@ -186,7 +200,7 @@ fields:
   # offer structure and the offer procedure, so they confirm each other.
   - id: qib_portion_pct
     kind: text
-    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net Offer(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net (?:Offer|Issue)(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
     unit: percent
     criticality: critical
     sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
@@ -200,14 +214,14 @@ fields:
 
   - id: nii_portion_pct
     kind: text
-    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net Offer(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Non-Institutional|NIBs)'
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net (?:Offer|Issue)(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Non-Institutional|NIBs)'
     unit: percent
     criticality: non_critical
     sections: [DEFINITIONS AND ABBREVIATIONS, THE OFFER, OFFER STRUCTURE, OFFER PROCEDURE]
 
   - id: retail_portion_pct
     kind: text
-    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net Offer(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Retail|RIBs|RIIs)'
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the Net (?:Offer|Issue)(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Retail|RIBs|RIIs)'
     unit: percent
     criticality: non_critical
     sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
@@ -215,8 +229,8 @@ fields:
   - id: post_offer_shares
     kind: text
     patterns:  # a pure offer for sale states one count for both; with a fresh issue the RHP prints [●]
-      - 'Equity Shares outstanding prior to and after the Offer.{0,120}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
-      - 'Equity Shares outstanding after the Offer\*?\s+(?P<value>\[●\]|\d[\d,]{6,})\s+Equity\s+Shares'
+      - 'Equity Shares outstanding prior to and after the (?:Offer|Issue).{0,120}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+      - 'Equity Shares outstanding after the (?:Offer|Issue)\*?\s+(?P<value>\[●\]|\d[\d,]{6,})\s+Equity\s+Shares'
     unit: count
     criticality: critical
     sections: [THE OFFER]
@@ -224,8 +238,8 @@ fields:
   - id: issued_capital_shares
     kind: text
     patterns:
-      - 'ISSUED, SUBSCRIBED AND PAID-UP SHARE CAPITAL \(?BEFORE THE OFFER\)?.{0,60}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
-      - 'Equity Shares outstanding prior to the Offer.{0,80}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+      - 'ISSUED, SUBSCRIBED AND PAID-UP SHARE CAPITAL \(?BEFORE THE (?:OFFER|ISSUE)\)?.{0,60}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
+      - 'Equity Shares outstanding prior to the (?:Offer|Issue).{0,80}?(?P<value>\d[\d,]{6,})\s+Equity\s+Shares'
     unit: count
     criticality: critical
     sections: [CAPITAL STRUCTURE, THE OFFER]
@@ -242,14 +256,14 @@ fields:
 
   - id: offer_open_date
     kind: text
-    pattern: 'Bid/Offer opens on\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    pattern: 'Bid/(?:Offer|Issue) opens on\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
     unit: date
     criticality: critical
     front_pages: 4
 
   - id: offer_close_date
     kind: text
-    pattern: 'Bid/Offer closes on\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    pattern: 'Bid/(?:Offer|Issue) closes on\s*(?:\(\d\))?\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
     unit: date
     criticality: critical
     front_pages: 4
@@ -264,7 +278,7 @@ fields:
 
   - id: cap_price_times_face_value
     kind: text
-    pattern: 'Offer Price is (?P<value>\[●\]|\d[\d,.]*) times the face value'
+    pattern: '(?:Offer|Issue) Price is (?P<value>\[●\]|\d[\d,.]*) times the face value'
     unit: multiple
     criticality: critical
     sections: [BASIS FOR OFFER PRICE]
@@ -430,7 +444,7 @@ fields:
 
   - id: registrar
     kind: text
-    pattern: '(?-i:Registrar to the Offer)(?: ?/ ?Registrar| or Registrar| /)? (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+    pattern: '(?-i:Registrar to the (?:Offer|Issue))(?: ?/ ?Registrar| or Registrar| /)? (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
     unit: text
     criticality: non_critical
     sections: [GENERAL INFORMATION, DEFINITIONS AND ABBREVIATIONS]
@@ -469,14 +483,14 @@ fields:
   # --- Share capital and shareholding (Capital Structure), for the note's annexure ----------
   - id: paid_up_capital_pre_offer
     kind: text
-    pattern: 'PAID-UP SHARE CAPITAL \(?BEFORE THE OFFER\)?\*? 1\. \d[\d,]* Equity Shares of face value of (?:₹|Rs\.?|INR)\s?\d+(?:\.\d+)? each (?P<value>\d[\d,]*(?:\.\d+)?)'
+    pattern: 'PAID-UP SHARE CAPITAL \(?BEFORE THE (?:OFFER|ISSUE)\)?\*? 1\. \d[\d,]* Equity Shares of face value of (?:₹|Rs\.?|INR)\s?\d+(?:\.\d+)? each (?P<value>\d[\d,]*(?:\.\d+)?)'
     unit: rupee
     criticality: non_critical
     sections: [CAPITAL STRUCTURE]
 
   - id: paid_up_capital_post_offer
     kind: text
-    pattern: 'PAID-UP SHARE CAPITAL \(?AFTER THE OFFER\)?\*? 1\. (?:\[●\]|\d[\d,]*) Equity Shares of face value of (?:₹|Rs\.?|INR)\s?\d+(?:\.\d+)? each (?P<value>\[●\]|\d[\d,]*(?:\.\d+)?)'
+    pattern: 'PAID-UP SHARE CAPITAL \(?AFTER THE (?:OFFER|ISSUE)\)?\*? 1\. (?:\[●\]|\d[\d,]*) Equity Shares of face value of (?:₹|Rs\.?|INR)\s?\d+(?:\.\d+)? each (?P<value>\[●\]|\d[\d,]*(?:\.\d+)?)'
     unit: rupee
     criticality: non_critical
     sections: [CAPITAL STRUCTURE]
@@ -540,7 +554,7 @@ fields:
     kind: text
     patterns:
       - '(?-i:Book Running Lead Managers?) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
-      - 'lead managers? to the Offer, (?:being|namely) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+      - 'lead managers? to the (?:Offer|Issue), (?:being|namely) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
     unit: text
     criticality: non_critical
     sections: [GENERAL INFORMATION, DEFINITIONS AND ABBREVIATIONS]

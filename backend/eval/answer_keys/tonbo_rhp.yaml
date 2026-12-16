@@ -72,6 +72,8 @@ fields:
 
   # Offer terms
   - {field: offer_for_sale_shares, unit: count, page: 89, value: "12174046"}
+  # No fresh issue: page 89 states "The Offer comprises: Offer for Sale", page 60, 147 and 476 say the same.
+  - {field: fresh_issue_shares, unit: count, page: 89, value: "0"}
   - {field: employee_reservation_shares, unit: count, page: 89, value: "14000"}
   - {field: post_offer_shares, unit: count, page: 89, value: "57282100"}
   # Offer structure, % of the Net Offer (definitions p14, offer structure p487, procedure p489)

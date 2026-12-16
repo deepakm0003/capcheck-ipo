@@ -3,7 +3,7 @@ import os
 import pytest
 
 from capcheck.pdf.model import Page, Word
-from capcheck.pdf.sections import locate_sections, parse_toc
+from capcheck.pdf.sections import Section, SectionMap, locate_sections, parse_toc
 
 RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
 
@@ -26,6 +26,56 @@ def test_parse_toc_joins_wrapped_titles():
         ("CERTAIN CONVENTIONS, USE OF FINANCIAL INFORMATION AND CURRENCY OF PRESENTATION", 16),
         ("SECTION II � RISK FACTORS", 21),
     ]
+
+
+def test_parse_toc_without_dot_leaders():
+    """Some contents pages set the page number after a single space and no leader."""
+    lines = ["TABLE OF CONTENTS", "SECTION I - GENERAL 1", "DEFINITIONS AND ABBREVIATIONS 1",
+             "CERTAIN CONVENTIONS, USE OF FINANCIAL INFORMATION AND", "CURRENCY OF PRESENTATION 16",
+             "SECTION II - RISK FACTORS 21"]
+    assert parse_toc(lines) == [("SECTION I - GENERAL", 1), ("DEFINITIONS AND ABBREVIATIONS", 1),
+                                ("CERTAIN CONVENTIONS, USE OF FINANCIAL INFORMATION AND CURRENCY OF PRESENTATION", 16),
+                                ("SECTION II - RISK FACTORS", 21)]
+    # The plain form is only used when the leader form finds almost nothing, and it never takes
+    # a number that is part of the title for a page number.
+    assert parse_toc(["TABLE OF CONTENTS", "RISK FACTORS ........ 21", "THE OFFER 89"]) == [("RISK FACTORS", 21)]
+    assert parse_toc(["TABLE OF CONTENTS", "A 1", "B 2", "SECTION 26 112"]) == [("A", 1), ("B", 2)]
+
+
+def test_contents_without_leaders_locates_sections_and_an_empty_map_warns():
+    toc = ["TABLE OF CONTENTS", "SECTION I - GENERAL 1", "THE OFFER 1", "BASIS FOR OFFER PRICE 3",
+           "SECTION II - FINANCIAL INFORMATION 5", "RESTATED FINANCIAL STATEMENTS 5"]
+    pages = [page(0, ["Cover"]), page(1, toc)]
+    body = {1: ["SECTION I - GENERAL", "THE OFFER"], 3: ["BASIS FOR OFFER PRICE"],
+            5: ["SECTION II - FINANCIAL INFORMATION", "RESTATED FINANCIAL STATEMENTS"]}
+    for printed in range(1, 8):
+        pages.append(page(len(pages), [str(printed), *body.get(printed, ["body text"])], printed))
+    m = locate_sections(pages)
+    assert [s.title for s in m.sections] == [t.rsplit(" ", 1)[0] for t in toc[1:]]
+    assert m.unverified == [] and m.warnings == ()
+    assert (m.find("BASIS FOR OFFER PRICE").start, m.find("BASIS FOR OFFER PRICE").end) == (5, 6)
+
+    # Entries the parser cannot read at all: an empty map, but said out loud.
+    pages[1] = page(1, ["TABLE OF CONTENTS", "SECTION I - GENERAL ... page one", "THE OFFER see page 1"])
+    m = locate_sections(pages)
+    assert m.sections == [] and len(m.warnings) == 1 and "no chapter is located" in m.warnings[0]
+
+
+def test_issue_chapters_are_found_by_their_offer_names():
+    """An RHP with a fresh issue calls it "the Issue": THE ISSUE, BASIS FOR ISSUE PRICE."""
+    def section(title: str, start: int) -> Section:
+        from capcheck.pdf.text import heading_key
+        return Section(title, heading_key(title), 2, start, start, start + 1, True)
+
+    m = SectionMap([section("THE ISSUE", 3), section("BASIS FOR ISSUE PRICE", 5), section("ISSUE STRUCTURE", 7),
+                    section("OBJECTS OF THE ISSUE", 9)], 2, 2)
+    assert m.find("THE OFFER").title == "THE ISSUE"
+    assert m.find("BASIS FOR OFFER PRICE").title == "BASIS FOR ISSUE PRICE"
+    assert m.find("OFFER STRUCTURE").title == "ISSUE STRUCTURE"
+    assert m.find("OBJECTS OF THE OFFER").title == "OBJECTS OF THE ISSUE"
+    assert m.find("CAPITAL STRUCTURE") is None
+    offer = SectionMap([section("THE OFFER", 3)], 2, 2)
+    assert offer.find("THE ISSUE").title == "THE OFFER"
 
 
 def build_doc(heading_on_page: bool = True) -> list[Page]:

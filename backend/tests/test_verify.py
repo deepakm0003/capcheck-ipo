@@ -192,6 +192,44 @@ def test_coarser_printing_agrees_after_rounding():
     assert any("agree at 1 decimal place" in c for c in r.checks_passed)
 
 
+def test_record_cites_the_printing_that_holds_the_stored_value():
+    """63.2 on page 1 and 63.22 on page 5: the record stores 63.22 and cites page 5, where it is printed."""
+    d = Doc()
+    d.add("cap_price_times_face_value", "78.8", 1, period=None, unit=Unit.MULTIPLE)
+    d.add("cap_price_times_face_value", "78.83", 5, period=None, unit=Unit.MULTIPLE)
+    r = d.run(["cap_price_times_face_value"])[("cap_price_times_face_value", None)]
+    assert r.value == Decimal("78.83") and r.sources[0].page == 5 and r.sources[0].printed == "78.83"
+    rec = to_records([r], SPECS, uuid4(), uuid4(), "rhp.pdf")[0]
+    assert rec.source.page == 5 and rec.value == Decimal("78.83")
+
+
+def test_two_spaced_minus_printings_agree_on_the_negative_figure():
+    """"Other income - 63.22" printed twice must give -63.22 GREEN, never 63.22 with the wrong sign."""
+    from capcheck.extract.candidates import extract_candidates
+    from capcheck.pdf.sections import Section, SectionMap
+    from capcheck.pdf.text import heading_key
+    from tests.test_tables import HEADER
+
+    def page(index: int) -> Page:
+        rows = [*HEADER,
+                (130, [("Revenue", 80), ("360.08", 392), ("3,626.48", 450), ("4,690.80", 500), ("4,281.89", 550)]),
+                (145, [("Other", 80), ("income", 120), ("-", 360), ("63.22", 392), ("(12.10)", 450), ("5.00", 500),
+                       ("7.00", 550)]),
+                (160, [("Profit", 80), ("1.00", 392), ("2.00", 450), ("3.00", 500), ("4.00", 550)])]
+        words = [Word(t, (x - 6 * len(t), y, x, y + 10), n) for n, (y, items) in enumerate(rows) for t, x in items]
+        return Page(index=index, width=595, height=842, words=words)
+
+    pages = [page(10), page(20)]  # the summary statements and the restated statements print the row
+    titles = ["SUMMARY FINANCIAL INFORMATION", "RESTATED CONSOLIDATED FINANCIAL STATEMENTS"]
+    sections = SectionMap([Section(t, heading_key(t), 2, n, n, n, True) for t, n in zip(titles, (11, 21), strict=True)],
+                          2, 0)
+    cands = extract_candidates(pages, sections, [SPEC["other_income"]])
+    results = {(r.field, r.period): r for r in verify([SPEC["other_income"]], cands, pages, STATED)}
+    r = results[("other_income", "Jun-2026")]
+    assert r.value == Decimal("-63.22") and r.confidence is Confidence.GREEN
+    assert {c.printed for c in r.sources} == {"-63.22"} and {c.page for c in r.sources} == {11, 21}
+
+
 def test_coarser_printing_that_does_not_round_is_conflict():
     d = Doc()
     d.add("cap_price_times_face_value", "78.83", 1, period=None, unit=Unit.MULTIPLE)

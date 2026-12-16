@@ -18,7 +18,10 @@ from capcheck.pdf.model import BBox, Page, Word
 PLACEHOLDER = "[●]"  # value not yet fixed when the RHP was filed (e.g. price band)
 _PLACEHOLDER_TOKENS = {"[●]", "[•]", "[ ● ]", "●", "•"}
 _DASHES = {"-", "–", "—", "Nil", "nil", "NIL"}
-_YEAR = re.compile(r"^(?:19|20)\d{2}[#*,.]*$")
+_YEAR = re.compile(r"^(?:FY|FISCAL)?(?:19|20)\d{2}[#*,.]*$", re.I)  # "2026", "FY2026"
+_FY_SHORT = re.compile(r"^FY(\d{2})[#*,.]*$", re.I)  # "FY26"
+# "Fiscal 2026", "FY 2026", "Financial Year 2026": a year to March 31 with no month printed.
+_FISCAL_WORDS = {"fiscal", "fiscals", "fy", "f.y.", "f.y"}
 _MONTHS = {m: i for i, m in enumerate(
     ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
      "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"], start=1)}
@@ -128,6 +131,24 @@ def _month(word: Word) -> int | None:
     return _MONTHS.get(word.text.strip(",.#*").upper())
 
 
+def _year_of(word: Word) -> int | None:
+    """The four-digit year a header word states: "2026", "FY2026" or "FY26"."""
+    text = word.text.strip("#*,.")
+    if m := _FY_SHORT.match(text):
+        return 2000 + int(m.group(1))
+    if _YEAR.match(text):
+        return int(re.sub(r"^(?:FY|FISCAL)", "", text, flags=re.I)[:4])
+    return None
+
+
+def _fiscal_words(words: list[Word]) -> bool:
+    """"Fiscal", "FY" or "Financial Year" among the words."""
+    texts = [w.text.strip(",.#*:").lower() for w in words]
+    if any(t in _FISCAL_WORDS for t in texts):
+        return True
+    return any(a == "financial" and b in {"year", "years"} for a, b in zip(texts, texts[1:], strict=False))
+
+
 def _phrases(header: list[Word]) -> list[tuple[list[Word], BBox]]:
     """Split each header line into phrases at large gaps; each phrase gets its x-span."""
     out = []
@@ -145,26 +166,36 @@ def _phrases(header: list[Word]) -> list[tuple[list[Word], BBox]]:
 
 
 def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]]) -> tuple[str | None, bool]:
-    year = int(year_word.text[:4])
+    year = _year_of(year_word)
+    if year is None:
+        return None, False
     yc = (year_word.bbox[0] + year_word.bbox[2]) / 2
     month = None
-    # Same phrase: "June 30, 2026#" or "March 31, 2025".
+    fiscal = year_word.text.strip("#*,.").upper().startswith("F")  # "FY2026", "FY26"
+    # Same phrase: "June 30, 2026#" or "March 31, 2025"; "Fiscal 2026" names the year to March 31.
     for words, _ in phrases:
         if year_word in words:
-            before = [m for w in words if w.bbox[0] < year_word.bbox[0] and (m := _month(w))]
+            earlier = [w for w in words if w.bbox[0] < year_word.bbox[0]]
+            before = [m for w in earlier if (m := _month(w))]
             month = before[-1] if before else None
+            fiscal = fiscal or (month is None and _fiscal_words(earlier))
     if month is None:
         # Month phrase on a line just above, nearest horizontally (0 when its span covers the year):
-        # "For the year ended March 31," is centred over "2026 2025 2024".
+        # "For the year ended March 31," is centred over "2026 2025 2024". "Fiscal" above the
+        # years ("Fiscal" over "2026 2025 2024") names March 31 the same way.
         above = []
         for words, box in phrases:
             gap_y = year_word.bbox[1] - box[3]
             m = next((_month(w) for w in reversed(words) if _month(w)), None)
+            if m is None and _fiscal_words(words):
+                m = 3
             if m and -1 <= gap_y < 40:
                 gap_x = max(box[0] - yc, yc - box[2], 0)
                 if gap_x <= 80:
                     above.append((gap_x, gap_y, m))
         month = min(above)[2] if above else None
+    if month is None and fiscal:
+        month = 3
     if month is None:
         return None, False
     if month == 3:
@@ -178,7 +209,7 @@ def _header_block(header: list[Word]) -> list[Word]:
     years ("for the six months ended September 30, 2026 and ... March 31, 2025") that happen to
     sit over a column; it is separated from the column headings by a wider gap."""
     lines = sorted(group_rows(header), key=lambda line: line[0].bbox[1])
-    with_year = [i for i, line in enumerate(lines) if any(_YEAR.match(w.text) for w in line)]
+    with_year = [i for i, line in enumerate(lines) if any(_year_of(w) is not None for w in line)]
     if not with_year:
         return []
     lowest = with_year[-1]  # the year line; labels such as "ASSETS" may sit between it and the rows
@@ -191,7 +222,7 @@ def _header_block(header: list[Word]) -> list[Word]:
 
 
 def _periods(header: list[Word], rights: list[float]) -> list[Column]:
-    years = [w for w in _header_block(header) if _YEAR.match(w.text)]
+    years = [w for w in _header_block(header) if _year_of(w) is not None]
     phrases = _phrases(header) if header else []
     cols = []
     for right in rights:

@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from capcheck.domain.numbers import Unit
-from capcheck.pdf.model import Page, Word
+from capcheck.pdf.model import Page, Word, join_spaced_minus
 from capcheck.pdf.tables import PLACEHOLDER, read_table
 
 RHP_PATH = os.environ.get("CAPCHECK_TONBO_RHP", "../../data_pack/public/Tonbo_RHP.pdf")
@@ -87,3 +87,53 @@ def test_real_rhp_tables():
     assert total_assets.cells[1].value == Decimal("7824.98")
     pat_margin = kpi.find_rows(re.compile(r"PAT Margin"))[0]
     assert pat_margin.unit is Unit.PERCENT and pat_margin.cells[0].value == Decimal("-47.52")
+
+
+def test_fiscal_year_headers_name_march_years():
+    """"Fiscal 2026", "FY 2025", "Financial Year" over "2024": years to March 31, so FY26, FY25, FY24."""
+    page = layout([(60, [("(in", 470), ("₹", 480), ("million)", 520)]),
+                   (92, [("Financial", 560), ("Year", 590)]),
+                   (104, [("Fiscal", 362), ("2026", 392), ("FY", 420), ("2025", 450), ("2024", 600)]),
+                   (130, [("Revenue", 80), ("360.08", 392), ("3,626.48", 450), ("4,690.80", 600)]),
+                   (145, [("Profit", 80), ("1.00", 392), ("2.00", 450), ("3.00", 600)]),
+                   (160, [("Other", 80), ("income", 120), ("5.00", 392), ("6.00", 450), ("7.00", 600)])])
+    table = read_table(page)
+    assert [c.period for c in table.columns] == ["FY26", "FY25", "FY24"]
+    assert not any(c.is_stub for c in table.columns)
+
+
+def test_fy_year_tokens_name_march_years():
+    page = layout([(104, [("FY2026", 392), ("FY25", 450), ("Fiscal2024", 600)]),
+                   (130, [("Revenue", 80), ("1.0", 392), ("2.0", 450), ("3.0", 600)]),
+                   (145, [("Profit", 80), ("1.0", 392), ("2.0", 450), ("3.0", 600)]),
+                   (160, [("Other", 80), ("1.0", 392), ("2.0", 450), ("3.0", 600)])])
+    assert [c.period for c in read_table(page).columns] == ["FY26", "FY25", "FY24"]
+
+
+def test_spaced_minus_reads_as_a_negative_figure():
+    """"Other income - 63.22": the minus is printed as its own word a space before the figure.
+    It reads -63.22, never a nil dash and 63.22. A dash a column away is still a nil cell."""
+    page = layout([*HEADER,
+                   (130, [("Revenue", 80), ("360.08", 392), ("3,626.48", 450), ("4,690.80", 500), ("4,281.89", 550)]),
+                   (145, [("Other", 80), ("income", 120), ("-", 360), ("63.22", 392), ("(12.10)", 450),
+                          ("5.00", 500), ("7.00", 550)]),
+                   (160, [("Exceptional", 90), ("items", 120), ("-", 392), ("-", 450), ("7.76", 500), ("4.05", 550)])])
+    table = read_table(page)
+    other = table.find_rows(re.compile("Other income"))[0]
+    assert [c.value for c in other.cells] == [Decimal("-63.22"), Decimal("-12.10"), Decimal("5.00"), Decimal("7.00")]
+    assert other.cells[0].text == "-63.22" and other.cells[0].bbox[0] == 354  # the box starts at the minus sign
+    assert [c.value for c in table.find_rows(re.compile("Exceptional"))[0].cells][:2] == [0, 0]
+
+
+def test_spaced_minus_is_not_a_range_dash():
+    def words(texts: list[tuple[str, float]], line: int = 0) -> list[Word]:
+        return [Word(t, (x, 100, x + 6 * len(t), 110), line) for t, x in texts]
+
+    assert [w.text for w in join_spaced_minus(words([("income", 100), ("-", 140), ("63.22", 148)]))] == \
+        ["income", "-63.22"]
+    assert [w.text for w in join_spaced_minus(words([("2024", 100), ("-", 127), ("25", 135)]))] == ["2024", "-", "25"]
+    assert [w.text for w in join_spaced_minus(words([("-", 100), ("63.22", 120)]))] == ["-", "63.22"]  # a column away
+    assert [w.text for w in join_spaced_minus(words([("200,000", 100), ("-", 145), ("-", 154), ("200,000", 163)]))] == \
+        ["200,000", "-", "-", "200,000"]  # two nil cells in running text
+    assert [w.text for w in join_spaced_minus([*words([("-", 100)]), *words([("63.22", 108)], line=1)])] == \
+        ["-", "63.22"]  # not on the same line

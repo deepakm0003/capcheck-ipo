@@ -4,6 +4,7 @@ backend can be swapped (PyMuPDF is AGPL; pdfplumber/pypdfium2 are permissive).""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
@@ -50,6 +51,9 @@ class Page:
     ocr_engine: str | None = None  # which engine read them, e.g. "tesseract 5.5.4"
     ocr_confidence: float | None = None  # the engine's mean word confidence, 0 to 100
 
+    def __post_init__(self) -> None:
+        self.words = join_spaced_minus(self.words)
+
     @property
     def number(self) -> int:
         """1-based physical page number, used for citations and the viewer."""
@@ -69,6 +73,36 @@ class Page:
     @property
     def text(self) -> str:
         return "\n".join(self.lines)
+
+
+_DASH_WORDS = {"-", "–", "—", "−"}
+_FIGURE = re.compile(r"^\d[\d,]*(?:\.\d+)?[#*^]?$")
+_MINUS_GAP = 4.0  # points: a minus printed with a space before its figure ("- 63.22") sits this close
+
+
+def join_spaced_minus(words: list[Word]) -> list[Word]:
+    """"Other income - 63.22" prints the minus sign as a word of its own. Joined to its figure
+    the cell reads -63.22, never a nil dash and 63.22. A dash between two figures ("2024 - 25"),
+    one that follows another dash ("200,000 - - 200,000": two nil cells in running text) or one
+    further from the figure than a space (a nil cell beside the next column) is left alone."""
+    out: list[Word] = []
+    i = 0
+    while i < len(words):
+        w = words[i]
+        nxt = words[i + 1] if i + 1 < len(words) else None
+        prev = out[-1] if out else None
+        if (nxt is not None and w.text in _DASH_WORDS and nxt.line_no == w.line_no and _FIGURE.match(nxt.text)
+                and 0 <= nxt.bbox[0] - w.bbox[2] <= _MINUS_GAP
+                and not (prev is not None and prev.line_no == w.line_no
+                         and (_FIGURE.match(prev.text.strip("#*^")) or prev.text in _DASH_WORDS)
+                         and 0 <= w.bbox[0] - prev.bbox[2] <= _MINUS_GAP)):
+            box = (w.bbox[0], min(w.bbox[1], nxt.bbox[1]), nxt.bbox[2], max(w.bbox[3], nxt.bbox[3]))
+            out.append(Word("-" + nxt.text, box, w.line_no, nxt.size, nxt.bold, nxt.conf))
+            i += 2
+            continue
+        out.append(w)
+        i += 1
+    return out
 
 
 class PdfBackend(Protocol):
