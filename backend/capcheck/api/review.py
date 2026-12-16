@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException
@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from capcheck.api.deps import AuditDep, CheckerDep, MakerDep, RepoDep, UserDep
 from capcheck.domain.records import ExtractedField
 from capcheck.policy.engine import load_policy
-from capcheck.review import ApprovalState, ReviewError, approval_state, decide, make_submission, review_field
+from capcheck.review import MAX_TEXT, ApprovalState, ReviewError, approval_state, decide, make_submission, review_field
 from capcheck.store.repo import AlreadyDecided, DecisionRecord, Repository, SubmissionRecord
 
 router = APIRouter(prefix="/api", tags=["review"])
@@ -42,7 +42,9 @@ class ReviewIn(BaseModel):
     period: str | None = Field(default=None, max_length=40)
     expected_version: int = Field(ge=1)
     action: Literal["accept", "correct", "resolve"]
-    value: Decimal | None = None
+    # A number for a numeric field; the text or the ISO date for a text or date field. The
+    # review rules check the kind against the field's unit.
+    value: Decimal | Annotated[str, Field(max_length=MAX_TEXT)] | None = None
     reading: int | None = Field(default=None, ge=0, le=20)  # for "resolve": which source's reading
     reason: str | None = Field(default=None, max_length=1000)
 

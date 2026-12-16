@@ -12,7 +12,8 @@ from __future__ import annotations
 import hashlib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from decimal import Decimal
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from uuid import uuid4
 
 from capcheck.audit.chain import canonical_json
@@ -40,8 +41,43 @@ def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
     return [f for f in fields if not reviewed_by_person(f) and f.confidence in (Confidence.AMBER, Confidence.RED)]
 
 
+TEXT_UNITS = ("text",)
+DATE_UNITS = ("date",)
+MAX_TEXT = 500
+
+
+def corrected_value(unit: str | None, value: Decimal | str | None) -> Decimal | str:
+    """The corrected value in the field's own kind: text stays text, a date is an ISO date
+    (stored as text, as extraction stores it), anything else must be a number. Never guesses:
+    a value of the wrong kind is refused, not converted."""
+    if value is None:
+        raise ReviewError("a correction needs the value", 422)
+    if unit in TEXT_UNITS:
+        text = str(value).strip()
+        if not text:
+            raise ReviewError("a correction needs the text as the document states it", 422)
+        if len(text) > MAX_TEXT:
+            raise ReviewError(f"the text is longer than {MAX_TEXT} characters", 422)
+        return text
+    if unit in DATE_UNITS:
+        text = str(value).strip()
+        try:
+            parsed = date.fromisoformat(text)
+        except ValueError as exc:
+            raise ReviewError("a date is corrected as YYYY-MM-DD, as the document states it", 422) from exc
+        if parsed.isoformat() != text:
+            raise ReviewError("a date is corrected as YYYY-MM-DD, as the document states it", 422)
+        return text
+    if isinstance(value, Decimal):
+        return value
+    try:
+        return Decimal(str(value).replace(",", "").strip())
+    except InvalidOperation as exc:
+        raise ReviewError("this field holds a number; correct it with the figure the document states", 422) from exc
+
+
 def review_field(latest: ExtractedField, *, user: str, action: str, expected_version: int,
-                 value: Decimal | None, reason: str | None, reading: int | None = None) -> ExtractedField:
+                 value: Decimal | str | None, reason: str | None, reading: int | None = None) -> ExtractedField:
     """A new version of the field recording the person's decision. Never edits the old one."""
     if latest.version != expected_version:
         raise ReviewError(f"this field changed (now version {latest.version}); reload and review again")
@@ -60,8 +96,7 @@ def review_field(latest: ExtractedField, *, user: str, action: str, expected_ver
             "reason": reason or "confirmed against the document",
         })
     if action == "correct":
-        if value is None:
-            raise ReviewError("a correction needs the value", 422)
+        value = corrected_value(latest.unit, value)
         if not reason or len(reason) < 10:
             raise ReviewError("a correction needs a reason of at least 10 characters", 422)
         return latest.model_copy(update={
