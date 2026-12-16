@@ -21,6 +21,7 @@ def tonbo_like(*replacements: ExtractedField):
     rows = [
         fld("price_band_upper", "700.00", unit="INR"), fld("price_band_lower", "665.00", unit="INR"),
         fld("post_offer_shares", "57282100", unit="count"), fld("offer_for_sale_shares", "12174046", unit="count"),
+        fld("issued_capital_shares", "57282100", unit="count"),
         fld("employee_reservation_shares", "14000", unit="count"), fld("employee_discount", "65", unit="INR"),
         fld("face_value", "2", unit="INR"),
         fld("market_cap_at_cap_million", "40097.47", unit="INR million"),
@@ -112,3 +113,58 @@ def test_mismatch_with_stated_figure_is_reported_not_fixed():
 def test_nil_borrowings_give_debt_to_equity():
     w = build_working(IPO, tonbo_like())
     assert metric(w, "debt_to_equity", "FY26").result.quantize(Decimal("0.0001")) == Decimal("0.0542")
+
+
+# --- the offer, for IPOs other than a pure offer for sale -------------------------------------
+
+def fresh_issue_ipo(*, stated: bool = False, employee: bool = True):
+    """Tonbo's figures with a fresh issue of 2,717,900 shares added on top of the offer for sale."""
+    rows = [r for r in tonbo_like(fld("post_offer_shares", "60000000", unit="count"))
+            if employee or r.field not in ("employee_reservation_shares", "employee_discount")]
+    if stated:
+        rows.append(fld("fresh_issue_shares", "2717900", unit="count"))
+    return rows
+
+
+@pytest.mark.parametrize("stated", [False, True])
+def test_the_fresh_issue_is_part_of_the_offer(stated):
+    w = build_working(IPO, fresh_issue_ipo(stated=stated))
+    assert metric(w, "offered_shares").result == Decimal("14891946")  # 2,717,900 fresh + 12,174,046 for sale
+    assert metric(w, "offer_size").result == Decimal("1042.34522")  # (14,891,946 x 700 - 14,000 x 65) / 1e7
+    assert metric(w, "net_offer_shares").result == Decimal("14877946")
+    derived = [m for m in w.metrics if m.metric == "fresh_issue_shares"]
+    assert bool(derived) is not stated  # derived as post - pre only when the documents do not state it
+    if derived:
+        assert derived[0].result == Decimal("2717900") and "not stated" in derived[0].formula
+
+
+def test_a_pure_offer_for_sale_adds_no_fresh_shares():
+    w = build_working(IPO, tonbo_like())
+    assert metric(w, "fresh_issue_shares").result == 0
+    assert metric(w, "offered_shares").result == Decimal("12174046")
+
+
+def test_unknown_fresh_issue_leaves_the_offer_blank_rather_than_guessing():
+    rows = [r for r in tonbo_like() if r.field != "issued_capital_shares"]
+    w = build_working(IPO, rows)
+    assert metric(w, "offered_shares").result is None and metric(w, "offer_size").result is None
+    assert any(g.startswith("fresh issue shares: not stated") for g in w.gaps)
+
+
+def test_no_employee_reservation_is_taken_as_none_and_flagged():
+    w = build_working(IPO, fresh_issue_ipo(employee=False))
+    assert metric(w, "offer_size").result == Decimal("1042.43622")  # 14,891,946 x 700 / 1e7, no discount
+    assert metric(w, "net_offer_shares").result == Decimal("14891946")
+    assert "employee reservation: none found in the documents, taken as 0 (confirm)" in w.gaps
+    printed_as_placeholder = fld("employee_reservation_shares", None, unit="count", confidence=Confidence.RED,
+                                 status=ValidationStatus.MISSING)
+    w2 = build_working(IPO, tonbo_like(printed_as_placeholder))
+    assert metric(w2, "offer_size").result is None  # printed as [●]: blank, never 0
+
+
+def test_stub_periods_are_ordered_by_date():
+    w = build_working(IPO, tonbo_like(fld("pat", "-50.00", "Sep-2025", "INR million", basis=Basis.CONSOLIDATED)))
+    assert list(w.facts.stub_pat_crore) == ["Sep-2025", "Jun-2026"]  # not alphabetical
+    from capcheck.engine.working import _Fields
+    assert _Fields([fld("pat", "1", p, "INR million") for p in ("Sep-2025", "Jun-2026", "Dec-2025")]).periods()[1] \
+        == ["Sep-2025", "Dec-2025", "Jun-2026"]

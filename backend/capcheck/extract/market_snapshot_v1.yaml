@@ -1,0 +1,32 @@
+# Field specifications for a market data snapshot (version 1): an IPO page saved from a market
+# data site, ranked below the exchange and the offer documents. Its figures are read only to be
+# compared with the better sources: when it disagrees, the conflict register suggests the better
+# source's value and a person chooses. It has no contents page, so every pattern searches the
+# whole document.
+
+version: market_snapshot_v1
+
+fields:
+  - id: price_band_lower
+    kind: text
+    patterns: ['Price Band\s*[:|]?\s*(?:₹|Rs\.?)\s?(?P<value>\d[\d,]*(?:\.\d+)?)\s*(?:to|-)\s*(?:₹|Rs\.?)']
+    unit: rupee
+    criticality: non_critical
+
+  - id: price_band_upper
+    kind: text
+    patterns: ['Price Band\s*[:|]?\s*(?:₹|Rs\.?)\s?\d[\d,]*(?:\.\d+)?\s*(?:to|-)\s*(?:₹|Rs\.?)\s?(?P<value>\d[\d,]*(?:\.\d+)?)']
+    unit: rupee
+    criticality: non_critical
+
+  - id: min_bid_lot
+    kind: text
+    patterns: ['Lot Size\s*[:|]?\s*(?P<value>\d[\d,]*) Shares']
+    unit: count
+    criticality: non_critical
+
+  - id: face_value
+    kind: text
+    patterns: ['Face Value\s*[:|]?\s*(?:₹|Rs\.?)\s?(?P<value>\d[\d,]*(?:\.\d+)?) per (?:equity )?share']
+    unit: rupee
+    criticality: non_critical

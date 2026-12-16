@@ -31,7 +31,10 @@ def test_outcomes():
     assert judge(kv("508.80"), None) is Outcome.NOT_EXTRACTED
     missing = fld("x", None, confidence=Confidence.RED, status=ValidationStatus.MISSING)
     assert judge(kv(None, "x", None), missing) is Outcome.PLACEHOLDER_OK
-    assert judge(kv(None, "x", None), fld("x", "350", unit="x")) is Outcome.PLACEHOLDER_MISSED
+    # a figure used without review where the document prints [●] is a silent error
+    assert judge(kv(None, "x", None), fld("x", "350", unit="x")) is Outcome.WRONG_GREEN
+    amber_350 = fld("x", "350", unit="x", confidence=Confidence.AMBER)
+    assert judge(kv(None, "x", None), amber_350) is Outcome.PLACEHOLDER_MISSED  # sent to a person: caught
 
 
 def test_score_summary_and_report():

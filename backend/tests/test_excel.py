@@ -16,7 +16,7 @@ from capcheck.engine.working import build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
 from capcheck.policy.engine import evaluate, load_policy
 from capcheck.store.repo import IPORecord
-from tests.test_working import IPO, fld, tonbo_like
+from tests.test_working import IPO, fld, fresh_issue_ipo, tonbo_like
 
 
 def workbook(fields, **analyst):
@@ -232,3 +232,25 @@ def test_allotment_sheet_formulas_agree_with_the_engine(tmp_path):
     names = [rec.cell(r, 1).value for r in range(6, rec.max_row + 1)]
     assert {"net_offer_shares", "anchor_portion_shares", "full_book"} <= set(names)
     assert set(xl.evaluate(f"Reconciliation!G{r}") for r in range(6, rec.max_row + 1)) == {"yes"}
+
+
+@pytest.mark.parametrize("employee", [True, False])
+def test_fresh_issue_and_no_reservation_agree_with_the_engine(tmp_path, employee):
+    """An IPO with a fresh issue (derived from the share counts) and, in one case, no employee
+    reservation: every formula evaluates and agrees with the engine, anchor sheet included."""
+    data, w = workbook(fresh_issue_ipo(employee=employee), free_float_pct=Decimal("21.25"))
+    wb, xl = compile_book(data, tmp_path)
+    ws = wb["Working"]
+    offered = find_row(ws, "Shares offered (fresh issue + offer for sale)")
+    assert xl.evaluate(f"Working!B{offered}") == 14891946
+    assert xl.evaluate(f"Working!B{find_row(ws, 'Fresh issue (shares)')}") == 2717900
+    formulas = [f"{s.title}!{c.coordinate}" for s in wb.worksheets for row in s.iter_rows() for c in row
+                if isinstance(c.value, str) and c.value.startswith("=")]
+    assert not [(a, v) for a in formulas if isinstance(v := xl.evaluate(a), str) and v.startswith("#")]
+    agrees = [xl.evaluate(f"Reconciliation!G{r}") for r in range(6, wb["Reconciliation"].max_row + 1)]
+    assert set(agrees) == {"yes"}
+    recon = {wb["Reconciliation"].cell(r, 1).value for r in range(6, wb["Reconciliation"].max_row + 1)}
+    assert {"offered_shares", "fresh_issue_shares", "offer_size"} <= recon
+    if not employee:
+        row = find_row(ws, "Employee reservation (shares)")
+        assert ws.cell(row, 2).value == 0 and "taken as 0" in ws.cell(row, 8).value

@@ -293,6 +293,10 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
     mcap = b.calc(_metric(w, "market_cap"), label="Market capitalisation at the cap price")
     offer = b.calc(_metric(w, "offer_size"), label="Offer size at the cap price")
     pe = b.calc(_metric(w, "pe"), label=f"P/E at the cap price on {latest} diluted EPS" if latest else None)
+    fresh_m = _metric(w, "fresh_issue_shares")
+    fresh = b.fact("fresh_issue_shares") or (
+        b.calc(fresh_m, 0, label="Fresh issue (post-offer less pre-offer shares)")
+        if fresh_m is not None and fresh_m.result else None)
     offer_pct = b.calc(_metric(w, "offer_pct_of_post_offer_shares"))
 
     checks: dict[str, tuple[StatedCheck, str | None, str | None]] = {}
@@ -343,6 +347,7 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         row("Promoters", b.fact_any("promoters")),
         row("Registered office", b.fact_any("registered_office")),
         row("Corporate office", b.fact_any("corporate_office")),
+        *([row("Present issue: fresh issue (shares)", fresh)] if fresh else []),
         row("Present issue: shares offered for sale", b.fact("offer_for_sale_shares")),
         row("Present issue: floor price (₹)", b.fact("price_band_lower")),
         row("Present issue: cap price (₹)", b.fact("price_band_upper")),
@@ -361,9 +366,12 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         row("Objects of the issue", b.fact_any("passage_objects")),
     ]
     summary = [
-        b.para(f"{issuer} is offering ", R(b.fact("offer_for_sale_shares")),
-               " through an offer for sale, at a price band of ", R(b.fact("price_band_lower")), " to ",
-               R(b.fact("price_band_upper")), " per share."),
+        b.para(f"{issuer} is offering ",
+               *((R(fresh), " in a fresh issue and ", R(b.fact("offer_for_sale_shares")),
+                  " through an offer for sale") if fresh else
+                 (R(b.fact("offer_for_sale_shares")), " through an offer for sale")),
+               ", at a price band of ", R(b.fact("price_band_lower")), " to ", R(b.fact("price_band_upper")),
+               " per share."),
         b.para("At the cap price the offer is worth ", R(offer), " and the company's market capitalisation is ",
                R(mcap), ". The P/E at the cap price is ", R(pe), ", against a peer average of ",
                R(b.fact("peer_average_pe")), " stated in the RHP."),
@@ -774,8 +782,8 @@ def _deviation(b: _Builder, policy_result: PolicyResult, limits: Sequence[LimitR
         parts += ["."]
     if regulatory:
         words = "; ".join(f"{x.name}: {STATUS_WORDS.get(x.status, x.status.replace('_', ' '))}" for x in regulatory)
-        parts += [" The capital market exposure limits, designed to align with RBI guidance and verified by "
-                  f"Compliance, are tested in the limits table: {words}."]
+        parts += [" The capital market exposure limits, taken from the limits book the analyst loaded (Compliance "
+                  f"to confirm the figures), are tested in the limits table: {words}."]
     if parts:
         p = b.para(*parts, tone="flag" if any(x.status == "fail" for x in regulatory) else "plain")
         blocks += [p] if p else []

@@ -74,6 +74,7 @@ class Settings(BaseSettings):
 
 
 DEV_ENVS = {"dev", "test"}
+DEMO_ENVS = {*DEV_ENVS, "demo"}  # a hosted demonstration: production rules, plus one-click demo accounts
 DEFAULT_SESSION_SECRET = "dev-only-session-secret"  # noqa: S105  # nosec B105 - refused outside dev
 
 
@@ -84,6 +85,9 @@ def check_settings(s: Settings) -> None:
         raise RuntimeError("set CAPCHECK_SESSION_SECRET to a random value of at least 32 characters")
     if s.env not in DEV_ENVS and not s.cookie_secure:
         raise RuntimeError("session cookies must be Secure outside development")
+    if s.demo_users.strip() and s.env not in DEMO_ENVS:
+        raise RuntimeError("one-click demo sign-in (CAPCHECK_DEMO_USERS) is allowed only when CAPCHECK_ENV is "
+                           "dev, test or demo")
 
 
 @lru_cache

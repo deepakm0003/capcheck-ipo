@@ -105,11 +105,14 @@ def _same(key: KeyValue, got: ExtractedField) -> bool:
 def judge(key: KeyValue, got: ExtractedField | None) -> Outcome:
     if got is None:
         return Outcome.NOT_EXTRACTED
+    trusted = got.confidence is Confidence.GREEN or got.created_by != "system"
     if key.placeholder:
-        return Outcome.PLACEHOLDER_OK if got.status is ValidationStatus.MISSING else Outcome.PLACEHOLDER_MISSED
+        if got.status is ValidationStatus.MISSING:
+            return Outcome.PLACEHOLDER_OK
+        # The document prints [●]: a figure that would be used without review was invented.
+        return Outcome.WRONG_GREEN if got.value is not None and trusted else Outcome.PLACEHOLDER_MISSED
     if got.value is None:
         return Outcome.WITHHELD
-    trusted = got.confidence is Confidence.GREEN or got.created_by != "system"
     if _same(key, got):
         return Outcome.CORRECT_GREEN if got.confidence is Confidence.GREEN else Outcome.CORRECT_REVIEW
     return Outcome.WRONG_GREEN if trusted else Outcome.WRONG_REVIEW

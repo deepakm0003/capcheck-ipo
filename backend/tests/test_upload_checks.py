@@ -45,6 +45,27 @@ def test_javascript_and_auto_actions_removed():
         assert "/AA" not in clean.pages[0].obj
 
 
+def test_inline_link_actions_removed():
+    """An annotation whose action is written inline (a direct object) is cleaned too."""
+    pdf = pikepdf.new()
+    pdf.add_blank_page()
+    js = pikepdf.Dictionary(Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link, Rect=[0, 0, 100, 100],
+                            A=pikepdf.Dictionary(S=pikepdf.Name.JavaScript, JS=pikepdf.String("app.alert(1)")))
+    uri = pikepdf.Dictionary(Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link, Rect=[0, 100, 100, 200],
+                             A=pikepdf.Dictionary(S=pikepdf.Name.URI, URI=pikepdf.String("https://evil.example")))
+    launch = pikepdf.Dictionary(Type=pikepdf.Name.Annot, Subtype=pikepdf.Name.Link, Rect=[0, 200, 100, 300],
+                                A=pikepdf.Dictionary(S=pikepdf.Name.Launch, F=pikepdf.String("cmd.exe")))
+    pdf.pages[0].Annots = pdf.make_indirect(pikepdf.Array([js, uri, launch]))
+    out = io.BytesIO()
+    pdf.save(out)
+    result = check_pdf(out.getvalue(), **LIMITS)
+    assert {"/A /JavaScript", "/A /URI", "/A /Launch"} <= set(result.active_content)
+    for needle in (b"app.alert", b"evil.example", b"cmd.exe"):
+        assert needle not in result.sanitised_pdf
+    with pikepdf.open(io.BytesIO(result.sanitised_pdf)) as clean:
+        assert all("/A" not in a for a in clean.pages[0].Annots)
+
+
 def test_embedded_files_removed():
     result = check_pdf(make_pdf(attachment=True), **LIMITS)
     assert "/EmbeddedFiles" in result.active_content

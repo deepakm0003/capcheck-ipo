@@ -3,6 +3,7 @@ aggregator sites. CapCheck suggests the best-ranked reading; a person chooses, w
 
 from decimal import Decimal
 
+import fitz
 import pytest
 
 from capcheck.domain.records import Confidence, ExtractedField, SourceRef, ValidationStatus
@@ -121,3 +122,57 @@ def test_resolving_records_the_chosen_source_and_the_reason():
     with pytest.raises(ReviewError, match="only a conflict"):
         review_field(out, user="maker.1", action="resolve", expected_version=out.version, value=None,
                      reason="exchange data takes precedence", reading=0)
+
+
+# --- the demonstration's synthetic market data snapshot -----------------------------------
+
+def test_the_synthetic_snapshot_is_labelled_classified_and_read():
+    from capcheck.demo.snapshot import LABEL, snapshot_pdf
+    from capcheck.pipeline.classify import classify
+    from capcheck.pipeline.extraction import analyse_pdf
+
+    data = snapshot_pdf(lot=20)
+    text = fitz.open(stream=data, filetype="pdf")[0].get_text()
+    assert text.count(LABEL) == 2  # at the top and the foot of the page
+    assert classify(data, "snapshot.pdf").doc_type == "market_snapshot"
+    got = {r.field: r.value for r in analyse_pdf(data, "market_snapshot", ocr=None).results}
+    assert got == {"price_band_lower": Decimal("665"), "price_band_upper": Decimal("700"),
+                   "min_bid_lot": Decimal("20"), "face_value": Decimal("2")}
+
+
+def test_a_market_data_site_disagreeing_goes_to_the_register_with_the_filing_suggested():
+    repo, ipo_id = _setup()
+    ad = _doc(repo, ipo_id, "ad.pdf", "price_band_ad", "a")
+    site = _doc(repo, ipo_id, "snapshot.pdf", "market_snapshot", "b")
+    repo.add_fields(cross_check_documents(repo, ipo_id, [_rec(ipo_id, ad, Decimal("21"))]), "test")
+    out = cross_check_documents(repo, ipo_id, [_rec(ipo_id, site, Decimal("20"))])
+    assert out[0].status is ValidationStatus.CONFLICT and out[0].value is None
+    best = next(x for x in out[0].readings if x.suggested)
+    assert best.value == Decimal("21") and best.doc_type == "price_band_ad"
+
+
+def test_a_market_data_site_agreeing_neither_confirms_nor_becomes_the_citation():
+    repo, ipo_id = _setup()
+    ad = _doc(repo, ipo_id, "ad.pdf", "price_band_ad", "a")
+    site = _doc(repo, ipo_id, "snapshot.pdf", "market_snapshot", "b")
+    repo.add_fields(cross_check_documents(repo, ipo_id, [_rec(ipo_id, ad, Decimal("21"))]), "test")
+    assert cross_check_documents(repo, ipo_id, [_rec(ipo_id, site, Decimal("21"))]) == []
+    latest = next(f for f in repo.latest_fields(ipo_id) if f.field == "min_bid_lot")
+    assert latest.source.file_name == "ad.pdf" and latest.confidence is Confidence.AMBER
+
+
+def test_a_later_document_never_replaces_a_value_a_person_confirmed():
+    from capcheck.review import review_field
+    repo, ipo_id = _setup()
+    ad = _doc(repo, ipo_id, "ad.pdf", "price_band_ad", "a")
+    site = _doc(repo, ipo_id, "snapshot.pdf", "market_snapshot", "b")
+    nse = _doc(repo, ipo_id, "nse.pdf", "nse_post_anchor", "c")
+    first = repo.add_fields(cross_check_documents(repo, ipo_id, [_rec(ipo_id, ad, Decimal("21"))]), "test")[0]
+    repo.add_fields([review_field(first, user="maker.1", action="accept", expected_version=first.version,
+                                  value=None, reason=None)], "accept")
+    assert cross_check_documents(repo, ipo_id, [_rec(ipo_id, nse, Decimal("21"))]) == []  # agrees: kept as is
+    from capcheck.pipeline.extraction import respect_reviews
+    out = respect_reviews(repo, ipo_id, cross_check_documents(repo, ipo_id, [_rec(ipo_id, site, Decimal("20"))]))
+    assert out[0].status is ValidationStatus.CONFLICT and out[0].value is None
+    person = next(x for x in out[0].readings if x.doc_type == "price_band_ad")
+    assert person.value == Decimal("21") and person.suggested and "confirmed by maker.1" in person.authority

@@ -130,14 +130,23 @@ def test_extraction_job_hands_passages_to_the_llm_worker_and_stores_the_text(tmp
         return a
 
     handed = []
-    gw, audit = gateway(Fake(replies=[reply("The company designs thermal imaging systems, it says.")]))
+    fake = Fake(replies=[reply("The company designs thermal imaging systems, it says.")])
+    gw, audit = gateway(fake)
     run_job(job.id, repo=repo, store=store, audit=audit, analyse=analyse, after=handed.append)
+    # a confidential document read for the same IPO: its passage must never reach the remote model
+    private = "Board minutes: a confidential strategy passage that must stay inside the bank."
+    repo.add_fields([ExtractedField(ipo_id=ipo.id, field="passage_strengths", value=private, unit="text",
+                                    confidence=Confidence.GREEN, status=ValidationStatus.VERIFIED,
+                                    source=SourceRef(document_id=uuid4(), file_name="drhp_confidential.pdf",
+                                                     page=12, quote=private))], reason="another document")
     parsed = repo.get_job(job.id)
     assert handed == [job.id] and parsed.summary["ai_background"] == {"status": "queued", "topics": ["overview"]}
     assert parsed.summary["ai_label_check"]["status"] == "skipped"  # no table labels, but passages to write from
     run_label_check_job(job.id, repo=repo, audit=audit, gateway=gw)
     done = repo.get_job(job.id)
     assert done.summary["ai_background"]["status"] == "done" and done.summary["ai_background"]["topics"] == ["overview"]
+    assert len(fake.calls) == 1 and private not in json.dumps([str(c) for c in fake.calls])
+    assert not any(f.field == "ai_text_strengths" for f in repo.latest_fields(ipo.id))
     stored = next(f for f in repo.latest_fields(ipo.id) if f.field == "ai_text_overview")
     assert stored.confidence is Confidence.AMBER and stored.created_by.startswith("ai:") and stored.version == 1
     assert [e.action for e in audit.store.all()][-3:] == ["ai_label_check_finished", "llm_call",

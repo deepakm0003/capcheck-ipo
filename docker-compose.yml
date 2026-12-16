@@ -44,13 +44,75 @@ services:
     networks: [internal]
     restart: unless-stopped
 
-  api:
+  # One-off: the document bucket and a least-privilege key for the app (not the root key).
+  minio-init:
+    image: minio/mc:latest
+    env_file: .env
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        until mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do sleep 2; done &&
+        mc mb --ignore-existing "local/$$CAPCHECK_S3_BUCKET" &&
+        mc admin user add local "$$CAPCHECK_S3_ACCESS_KEY" "$$CAPCHECK_S3_SECRET_KEY" &&
+        (mc admin policy attach local readwrite --user "$$CAPCHECK_S3_ACCESS_KEY" || true)
+    depends_on: [minio]
+    networks: [internal]
+    restart: "no"
+
+  # One-off: database schema, run as the schema owner. The app itself connects as capcheck_app,
+  # which can only insert and read evidence and audit rows.
+  migrate:
     build: ./backend
+    command: ["alembic", "upgrade", "head"]
     env_file: .env
     depends_on:
       postgres: { condition: service_healthy }
-      redis: { condition: service_started }
+    networks: [internal]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    tmpfs: ["/tmp"]
+    restart: "no"
+
+  # Virus scanning of every upload (clamd). Needs the internet for signature updates only.
+  clamav:
+    image: clamav/clamav:stable
     networks: [internal, edge]
+    mem_limit: 3g
+    restart: unless-stopped
+
+  # Admin tools, run on demand: docker compose run --rm manage python -m capcheck.auth add-user NAME ROLE
+  manage:
+    build: ./backend
+    profiles: ["tools"]
+    env_file: .env
+    environment:
+      CAPCHECK_USERS_FILE: /users/users.json
+    volumes:
+      - ./local/users:/users
+    networks: [internal]
+    stdin_open: true
+    tty: true
+
+  api:
+    build: ./backend
+    command: ["uvicorn", "capcheck.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers",
+              "--forwarded-allow-ips", "*"]  # only Caddy can reach the API, so its client address is trusted
+    env_file: .env
+    environment:
+      CAPCHECK_USERS_FILE: /users/users.json
+      CAPCHECK_CLAMD_HOST: clamav
+    volumes:
+      - ./local/users:/users:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
+      minio-init: { condition: service_completed_successfully }
+      clamav: { condition: service_healthy }
+    networks: [internal, edge]
+    mem_limit: 2g
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 15s
@@ -62,7 +124,9 @@ services:
     build: ./backend
     command: ["rq", "worker", "--url", "redis://redis:6379/0", "parse"]
     env_file: .env
-    depends_on: [redis, postgres]
+    depends_on:
+      redis: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
     networks: [internal]
     mem_limit: 6g
     pids_limit: 256
@@ -73,8 +137,11 @@ services:
     build: ./backend
     command: ["rq", "worker", "--url", "redis://redis:6379/0", "llm"]
     env_file: .env
-    depends_on: [redis, postgres]
+    depends_on:
+      redis: { condition: service_started }
+      migrate: { condition: service_completed_successfully }
     networks: [internal, edge]
+    mem_limit: 1g
     <<: *hardening
 
   # Serves the web app and proxies /api to the API, with the security headers in deploy/Caddyfile.

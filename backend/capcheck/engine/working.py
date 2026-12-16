@@ -58,6 +58,90 @@ def usable(f: ExtractedField) -> bool:
     return f.value is not None and (f.confidence is Confidence.GREEN or f.created_by != "system")
 
 
+_MONTH_NO = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
+                                          "nov", "dec"), start=1)}
+
+
+def _fy_order(period: str) -> int:
+    """FY99 is 1999 and FY26 is 2026: two-digit years from 70 belong to the 1900s."""
+    try:
+        yy = int(period[2:])
+    except ValueError:
+        return 0
+    return yy + (1900 if yy >= 70 else 2000)
+
+
+def _stub_order(period: str) -> tuple[int, int]:
+    """'Sep-2025' before 'Jun-2026': by date, not alphabetically."""
+    month, _, year = period.partition("-")
+    try:
+        return int(year), _MONTH_NO.get(month[:3].lower(), 0)
+    except ValueError:
+        return 0, 0
+
+
+@dataclass(frozen=True)
+class OfferShares:
+    """The shares offered (fresh issue plus offer for sale) and the employee reservation, with
+    the calculations and gaps behind them. Shared by the working and the anchor book so both
+    use the same offer."""
+    offered: Input | None
+    employee: Input | None
+    discount: Input | None
+    metrics: list[CalculatedMetric]
+    gaps: list[str]
+
+
+def offer_shares(ipo_id: UUID, fields: Iterable[ExtractedField]) -> OfferShares:
+    fs = _Fields(fields)
+    out: list[CalculatedMetric] = []
+    ofs = fs.input("offer_for_sale_shares")
+    # Fresh issue: as the documents state it; otherwise post-offer less pre-offer shares (a pure
+    # offer for sale gives 0). Never assumed.
+    if ("fresh_issue_shares", None) in fs.by_key:
+        fresh = fs.input("fresh_issue_shares")
+    else:
+        post, pre = fs.input("post_offer_shares"), fs.input("issued_capital_shares")
+        fresh = None
+        if _need(post, pre):
+            derived = m.calculate(ipo_id=ipo_id, metric="fresh_issue_shares", unit="shares",
+                                  formula="post_offer_shares - pre_offer_shares (fresh issue not stated)",
+                                  inputs={"post_offer_shares": post, "pre_offer_shares": pre},
+                                  fn=lambda v: v["post_offer_shares"] - v["pre_offer_shares"])
+            if derived.result is not None and derived.result < 0:
+                derived = derived.model_copy(update={"result": None,
+                                                     "exception": "post-offer shares below pre-offer shares"})
+            out.append(derived)
+            fresh = Input(derived.result, None) if derived.result is not None else None
+        else:
+            fs.gaps.append("fresh issue shares: not stated, and pre- and post-offer shares not both verified")
+    if _need(ofs, fresh):
+        offered = m.calculate(ipo_id=ipo_id, metric="offered_shares", unit="shares",
+                              formula="fresh_issue_shares + offer_for_sale_shares",
+                              inputs={"fresh_issue_shares": fresh, "offer_for_sale_shares": ofs},
+                              fn=lambda v: v["fresh_issue_shares"] + v["offer_for_sale_shares"])
+        out.append(offered)
+        offered_in = Input(offered.result, None) if offered.result is not None else None
+    else:
+        out.append(_missing(ipo_id, "offered_shares", "fresh_issue_shares + offer_for_sale_shares", "shares", None,
+                            "fresh issue and offer for sale shares"))
+        offered_in = None
+    # Employee reservation: an RHP without one says nothing, so absent means none. It is flagged
+    # for a person to confirm; a reservation printed as [●] or awaiting review stays blank.
+    zero = Input(Decimal(0), None)
+    if ("employee_reservation_shares", None) not in fs.by_key:
+        fs.gaps.append("employee reservation: none found in the documents, taken as 0 (confirm)")
+        employee, discount = zero, zero
+    else:
+        employee = fs.input("employee_reservation_shares")
+        if ("employee_discount", None) not in fs.by_key:
+            fs.gaps.append("employee discount: none found in the documents, taken as 0 (confirm)")
+            discount = zero
+        else:
+            discount = fs.input("employee_discount")
+    return OfferShares(offered_in, employee, discount, out, fs.gaps)
+
+
 class _Fields:
     def __init__(self, fields: Iterable[ExtractedField]):
         self.by_key = {(f.field, f.period): f for f in fields}
@@ -93,8 +177,8 @@ class _Fields:
 
     def periods(self) -> tuple[list[str], list[str]]:
         found = {p for (_, p) in self.by_key if p}
-        annual = sorted(p for p in found if p.startswith("FY"))
-        stubs = sorted(p for p in found if not p.startswith("FY"))
+        annual = sorted((p for p in found if p.startswith("FY")), key=_fy_order)
+        stubs = sorted((p for p in found if not p.startswith("FY")), key=_stub_order)
         return annual, stubs
 
     def basis(self, period: str) -> Basis | None:
@@ -139,9 +223,9 @@ def build_working(ipo_id: UUID, fields: Iterable[ExtractedField], price_point: s
 
     price = fs.input(PRICE_POINTS[price_point])
     post_shares = fs.input("post_offer_shares")
-    ofs_shares = fs.input("offer_for_sale_shares")
-    emp_shares = fs.input("employee_reservation_shares")
-    discount = fs.input("employee_discount")
+    offer = offer_shares(ipo_id, fs.by_key.values())
+    ofs_shares, emp_shares, discount = offer.offered, offer.employee, offer.discount
+    fs.gaps.extend(g for g in offer.gaps if g not in fs.gaps)
     face_value = fs.input("face_value")
 
     # --- Offer metrics ----------------------------------------------------------------
@@ -149,12 +233,13 @@ def build_working(ipo_id: UUID, fields: Iterable[ExtractedField], price_point: s
             _missing(ipo_id, "market_cap", "post_issue_shares * price / 1e7", "INR crore", None,
                      "post-offer shares and price"))
     out.append(mcap)
+    out += offer.metrics
 
     offer_formula = "(offered_shares * price - employee_shares * employee_discount) / 1e7"
     out.append(m.offer_size_crore(ipo_id, ofs_shares, price, emp_shares, discount)
                if _need(ofs_shares, price, emp_shares, discount) else
                _missing(ipo_id, "offer_size", offer_formula, "INR crore", None,
-                        "offer shares, price, employee reservation and discount"))
+                        "shares offered, price, employee reservation and discount"))
     if _need(ofs_shares, post_shares):
         out.append(m.share_pct(ipo_id, "offer_pct_of_post_offer_shares", ofs_shares, post_shares,
                                "offered_shares / post_issue_shares * 100"))

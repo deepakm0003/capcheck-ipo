@@ -5,13 +5,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
-# Fonts with the rupee sign for generated PDFs; ClamAV client for upload scanning.
+# Fonts with the rupee sign for generated PDFs; ClamAV client for upload scanning; Tesseract to
+# read scanned pages on this machine (nothing scanned is sent to a model).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-dejavu-core clamdscan \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core clamdscan tesseract-ocr tesseract-ocr-eng \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY pyproject.toml ./
+COPY pyproject.toml alembic.ini ./
 COPY capcheck ./capcheck
 RUN pip install --upgrade pip && pip install .
 

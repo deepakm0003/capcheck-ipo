@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from capcheck.api import main
 from capcheck.auth import (
     LoginThrottle,
     Role,
@@ -68,6 +69,11 @@ def test_production_refuses_default_secret():
     with pytest.raises(RuntimeError, match="Secure"):
         check_settings(Settings(env="prod", session_secret="x" * 40, cookie_secure=False))
     check_settings(Settings(env="prod", session_secret="x" * 40))
+    # one-click demo sign-in: development and a declared demo only, never production
+    check_settings(Settings(env="dev", demo_users="maker.1"))
+    check_settings(Settings(env="demo", session_secret="x" * 40, demo_users="maker.1"))
+    with pytest.raises(RuntimeError, match="DEMO_USERS"):
+        check_settings(Settings(env="production", session_secret="x" * 40, demo_users="maker.1"))
 
 
 # --- through the API -------------------------------------------------------------------
@@ -99,6 +105,24 @@ def test_wrong_password_is_audited_without_the_password_and_locks(env):
     assert "guess-123456" not in json.dumps([e.model_dump(mode="json") for e in events])
     unknown = client.post("/api/auth/login", json={"username": "<script>", "password": "x"})
     assert unknown.status_code == 401 and audit.store.all()[-1].actor == "unknown"
+
+
+def test_a_lock_from_one_address_does_not_lock_the_user_out_elsewhere(env):
+    client, *_ = env
+    for _ in range(5):
+        client.post("/api/auth/login", json={"username": "maker.2", "password": "guess-123456"})
+    main.login_throttle._failures = {k.replace("testclient", "10.0.0.9"): v
+                                     for k, v in main.login_throttle._failures.items()}
+    ok = client.post("/api/auth/login", json={"username": "maker.2", "password": accounts()[0]["maker.2"]})
+    assert ok.status_code == 200  # the five failures came from another address
+
+
+def test_one_address_guessing_across_names_is_stopped(env):
+    client, *_ = env
+    for i in range(20):
+        client.post("/api/auth/login", json={"username": f"nobody.{i}", "password": "guess-123456"})
+    r = client.post("/api/auth/login", json={"username": "checker.1", "password": accounts()[0]["checker.1"]})
+    assert r.status_code == 429
 
 
 def test_writes_need_the_csrf_header(env):

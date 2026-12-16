@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError, download } from "../api";
 import { useUser } from "../auth";
 import { DOC_TYPES, EXTRACTABLE } from "../fields";
-import type { Classification, Doc, InputsOut, Job, LimitsBook, Results, RunOut } from "../types";
+import type { AiMode, Classification, Doc, InputsOut, Job, LimitsBook, Results, RunOut } from "../types";
 import "./documents.css";
 
 // One step: drop every file and paste every link, CapCheck tells the documents apart, reads them
@@ -66,6 +66,16 @@ function JobChip({ job }: { job: Job | undefined }) {
       )}
     </span>
   );
+}
+
+/** What happens to an uploaded file, as this server is set up: the virus scan only when ClamAV is configured. */
+export function UploadSafety() {
+  const { data } = useQuery({ queryKey: ["ai-mode"], queryFn: () => api.get<AiMode>("/api/ai-mode") });
+  if (!data) return null;
+  return data.virus_scan
+    ? <>Every file is virus-scanned (ClamAV) and stripped of scripts, actions and links before anyone opens it.</>
+    : <>Every file is stripped of scripts, actions and links before anyone opens it. Virus scanning is off on this
+      server (no ClamAV configured), and each upload records that.</>;
 }
 
 /** Drop zone and link box. Each PDF is typed from its own text before it is stored; an unsure
@@ -223,8 +233,8 @@ function Intake({ ipoId }: { ipoId: string }) {
           ))}
         </ul>
       )}
-      <p className="small muted">Every file is virus-scanned and stripped of scripts and links before anyone opens it.
-        Values are read by rules in code; the AI only checks table labels on public documents and never supplies a number.</p>
+      <p className="small muted"><UploadSafety /> Values are read by rules in code; the AI only checks table labels on
+        public documents and never supplies a number.</p>
     </section>
   );
 }

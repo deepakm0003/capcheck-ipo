@@ -22,6 +22,7 @@ from uuid import UUID
 
 import httpx
 from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -108,7 +109,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-login_throttle = LoginThrottle()
+login_throttle = LoginThrottle()  # per user name and address
+address_throttle = LoginThrottle(max_failures=20)  # per address, across user names
 app.include_router(review_router)
 app.include_router(learning_router)
 app.include_router(dashboard_router)
@@ -158,7 +160,7 @@ def ai_mode() -> dict[str, Any]:
     s = get_settings()
     return {"ai_mode": s.ai_mode.value, "remote_model": s.openai_model if s.openai_api_key else None,
             "local_model": s.ollama_model if s.ollama_url else None, "label_check": s.ai_label_check,
-            "max_tokens_per_ipo": s.llm_max_tokens_per_ipo,
+            "max_tokens_per_ipo": s.llm_max_tokens_per_ipo, "virus_scan": bool(s.clamd_host),
             "rule": "public documents may use the remote model; internal and confidential stay local"}
 
 
@@ -178,18 +180,25 @@ class MeOut(BaseModel):
 
 
 @app.post("/api/auth/login", response_model=MeOut)
-def login(body: LoginIn, response: Response, users: UsersDep, audit: AuditDep) -> MeOut:
+def login(body: LoginIn, request: Request, response: Response, users: UsersDep, audit: AuditDep) -> MeOut:
+    """Failed sign-ins are counted per user name from one address, and per address across all
+    names: someone guessing passwords is stopped, but cannot lock a colleague out from elsewhere."""
     name = body.username.strip().lower()
     actor = name if NAME_RE.match(name) else "unknown"
-    if login_throttle.locked(name):
-        audit.record(actor=actor, role="none", action="login_locked", entity="user", entity_id=actor)
+    ip = request.client.host if request.client else "unknown"
+    key = f"{name}|{ip}"
+    if login_throttle.locked(key) or address_throttle.locked(ip):
+        audit.record(actor=actor, role="none", action="login_locked", entity="user", entity_id=actor,
+                     after={"address": ip})
         raise HTTPException(status_code=429, detail="too many failed sign-ins; try again in 15 minutes")
     user = users.authenticate(name, body.password)
     if user is None:
-        login_throttle.failed(name)
-        audit.record(actor=actor, role="none", action="login_failed", entity="user", entity_id=actor)
+        login_throttle.failed(key)
+        address_throttle.failed(ip)
+        audit.record(actor=actor, role="none", action="login_failed", entity="user", entity_id=actor,
+                     after={"address": ip})
         raise HTTPException(status_code=401, detail="wrong user name or password")
-    login_throttle.succeeded(name)
+    login_throttle.succeeded(key)
     s = get_settings()
     response.set_cookie(SESSION_COOKIE, issue_token(user, secret(), s.session_ttl_minutes * 60),
                         max_age=s.session_ttl_minutes * 60, httponly=True, secure=s.cookie_secure,
@@ -404,8 +413,11 @@ async def upload_document(
     if url and urlsplit(url).scheme not in ("https", "http"):
         raise HTTPException(status_code=422, detail="the source link must be a web address")
     when = retrieved_at or (datetime.now(UTC) if url else None)
-    return _ingest(ipo_id, data, _safe_name(file.filename), doc_type, confidentiality, repo=repo, store=store,
-                   audit=audit, scanner=scanner, user=user, source_url=url, retrieved_at=when)
+    # Checking, cleaning and storing a large PDF takes seconds: off the event loop, so other
+    # requests are not held up meanwhile.
+    return await run_in_threadpool(_ingest, ipo_id, data, _safe_name(file.filename), doc_type, confidentiality,
+                                   repo=repo, store=store, audit=audit, scanner=scanner, user=user,
+                                   source_url=url, retrieved_at=when)
 
 
 @app.post("/api/ipos/{ipo_id}/documents/classify", response_model=Classification)
@@ -431,7 +443,7 @@ async def _classify_upload(file: UploadFile) -> Classification:
     if len(data) > max_bytes or not data.startswith(b"%PDF-"):
         raise HTTPException(status_code=422, detail="not a PDF within the size limit")
     try:
-        return classify(data, _safe_name(file.filename))
+        return await run_in_threadpool(classify, data, _safe_name(file.filename))
     except Exception as exc:  # noqa: BLE001 - a damaged file is reported, the upload checks say why
         raise HTTPException(status_code=422, detail="the PDF could not be opened") from exc
 
@@ -531,7 +543,8 @@ def get_job(job_id: UUID, repo: RepoDep, _user: UserDep) -> JobOut:
 
 # The order documents are read in. Each is cross-checked against those read before it, so the
 # RHP comes first and the exchange's sheets last.
-RUN_ORDER = ("rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor", "nse_bid_details")
+RUN_ORDER = ("rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor", "nse_bid_details",
+             "market_snapshot")
 ACTIVE = ("queued", "running", "done")
 
 

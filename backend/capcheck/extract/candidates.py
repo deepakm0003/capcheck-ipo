@@ -80,6 +80,7 @@ SPEC_FILES = {
     "anchor_letter": "anchor_letter_v1.yaml",  # the issuer's anchor allocation letter to the exchanges
     "nse_post_anchor": "nse_post_anchor_v1.yaml",  # NSE security parameters (post anchor) / issue information
     "nse_bid_details": "nse_bid_details_v1.yaml",  # NSE bid details page: subscription by category, a snapshot
+    "market_snapshot": "market_snapshot_v1.yaml",  # an IPO page from a market data site: ranked last
 }
 
 

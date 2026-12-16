@@ -130,7 +130,8 @@ def build_note_docx(note: ICNote) -> bytes:
                  "printed text); C = calculated by the CapCheck engine (Appendix B gives the formula and inputs); "
                  "I = entered by an analyst, not in the documents (Appendix C); A = prose a model wrote over "
                  "passages of the RHP, carrying no figure, awaiting a person's review (Appendix D lists the "
-                 "passages and pages it summarises). No number in this note was typed into the text.", size=8)
+                 "passages and pages it summarises). Numbers come only from the documents, the calculations or "
+                 "the analyst inputs; the AI never writes one.", size=8)
     stats = doc.add_paragraph()
     _run(stats, f"{note.stats.facts} facts from {note.stats.pages_cited} cited pages · {note.stats.calcs} "
                 f"calculations · {note.stats.inputs} analyst inputs · {note.stats.ai_texts} AI-written paragraphs",

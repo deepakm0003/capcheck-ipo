@@ -36,15 +36,44 @@ class CheckedUpload:
     warnings: tuple[str, ...] = field(default=())
 
 
+# Action types that run code, open other files or programs, send data, or follow a link.
+ACTIVE_ACTIONS = {"/JavaScript", "/Launch", "/SubmitForm", "/ImportData", "/GoToR", "/GoToE", "/URI",
+                  "/RichMediaExecute", "/Rendition", "/Sound", "/Movie"}
+
+
 def _strip_active(pdf: pikepdf.Pdf) -> list[str]:
-    """Remove active-content keys everywhere in the object graph; return what was found."""
+    """Remove active content everywhere in the object graph, including dictionaries written
+    inline inside another object (an annotation's /A action), which a scan of the indirect
+    objects alone would miss. Returns what was found."""
     found: set[str] = set()
-    for obj in pdf.objects:
-        if isinstance(obj, pikepdf.Dictionary):
-            for key in ACTIVE_KEYS:
-                if key in obj:
-                    found.add(key)
-                    del obj[key]
+    seen: set[tuple[int, int]] = set()
+
+    def walk(obj) -> None:
+        if isinstance(obj, (pikepdf.Dictionary, pikepdf.Array, pikepdf.Stream)) and obj.is_indirect:
+            if obj.objgen in seen:
+                return
+            seen.add(obj.objgen)
+        if isinstance(obj, pikepdf.Array):
+            for item in obj:
+                walk(item)
+            return
+        if not isinstance(obj, (pikepdf.Dictionary, pikepdf.Stream)):
+            return
+        for key in ACTIVE_KEYS:
+            if key in obj:
+                found.add(key)
+                del obj[key]
+        action = obj.get("/A")
+        if isinstance(action, pikepdf.Dictionary) and str(action.get("/S", "")) in ACTIVE_ACTIONS:
+            found.add(f"/A {action.get('/S')}")
+            del obj["/A"]
+        for key in list(obj.keys()):
+            if key not in ("/Parent", "/P"):  # back-references: their targets are walked anyway
+                walk(obj[key])
+
+    walk(pdf.trailer)
+    for obj in pdf.objects:  # anything not reachable from the trailer is cleaned too
+        walk(obj)
     root = pdf.Root
     for key in ("/OpenAction", "/AA"):
         if key in root:

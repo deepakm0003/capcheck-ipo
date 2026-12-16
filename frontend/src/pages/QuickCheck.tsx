@@ -6,7 +6,7 @@ import { api, ApiError } from "../api";
 import { useUser } from "../auth";
 import { DOC_TYPES } from "../fields";
 import type { Classification, Doc, InputsOut, Ipo, LimitsBook, RunOut } from "../types";
-import { ResultsPanel, useResults } from "./Documents";
+import { ResultsPanel, UploadSafety, useResults } from "./Documents";
 import "./documents.css";
 import "./quick.css";
 
@@ -221,7 +221,7 @@ function Collect() {
         </div>
         {progress.length > 0 && <ul className="qc-progress small">{progress.map((p) => <li key={p}>✓ {p}</li>)}</ul>}
         {failure && <p className="error">{failure}</p>}
-        <p className="small muted">Nothing is stored until you press Get results. Values are read by rules in code; the AI
+        <p className="small muted">Nothing is stored until you press Get results. <UploadSafety /> Values are read by rules in code; the AI
           never supplies a number, and internal or confidential files never go to a remote model.</p>
       </section>
     </>

@@ -48,7 +48,8 @@ _RULES: list[tuple[str, str, int | None, str]] = [
     ("abridged_prospectus", r"abridged prospectus", 60, "abridged prospectus"),
     ("drhp", r"draft red herring prospectus", None, "draft red herring prospectus"),
     ("rhp", r"red herring prospectus", None, "red herring prospectus"),
-    ("market_snapshot", r"chittorgarh|moneycontrol|ipo ?central|investorgain", None, "market data site"),
+    ("market_snapshot", r"chittorgarh|moneycontrol|ipo ?central|investorgain|market data snapshot", None,
+     "market data site"),
 ]
 
 # A hint from the file name when the text is silent. Never "sure".

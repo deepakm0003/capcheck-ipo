@@ -170,7 +170,9 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
     field is left blank and sent to the conflict register until a person resolves it. A conflict
     keeps every source's reading, ranked (exchange first, aggregators last), so the register can
     suggest one; a third document joins the conflict rather than replacing it. A snapshot that
-    changes while the issue is open (NSE bid details) is replaced by the next one read."""
+    changes while the issue is open (NSE bid details) is replaced by the next one read. A value a
+    person confirmed or corrected is never replaced by a later document: one that disagrees
+    reopens it as a conflict."""
     latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
     docs: dict[UUID, object | None] = {}
 
@@ -191,6 +193,9 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
         r, authority = source_rank(d.doc_type if d else "")
         if read_by_ocr(f):  # a scan's reading ranks below any text layer, whatever the document
             r, authority = max(r, OCR_RANK), f"{authority}, read by OCR"
+        if reviewed_by_person(f):
+            how = "corrected" if f.status is ValidationStatus.CORRECTED else "confirmed"
+            authority = f"{authority}, {how} by {f.created_by}"
         return SourceReading(value=f.value, unit=f.unit, source=f.source, doc_type=d.doc_type if d else "unknown",
                              rank=r, authority=authority)
 
@@ -208,10 +213,19 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
             readings = ordered([*kept, reading(r)])
             out.append(_conflict(r, readings))
             continue
-        if (r.value is None or r.source is None or prev is None or prev.value is None or prev.source is None
-                or reviewed_by_person(prev) or prev.source.document_id == r.source.document_id
-                or digest(prev.source.document_id) == digest(r.source.document_id)):
+        if (r.value is None or r.source is None or prev is None or prev.value is None
+                or (prev.source is not None and (prev.source.document_id == r.source.document_id
+                                                 or digest(prev.source.document_id) == digest(r.source.document_id)))):
             out.append(r)  # the same file uploaded twice is not a second source
+            continue
+        if reviewed_by_person(prev):
+            # A person's decision is never replaced by a later document. Agreeing adds nothing;
+            # disagreeing reopens the field as a conflict, with the person's value as one reading.
+            if prev.source is not None and not _same_value(r, prev):
+                out.append(_conflict(r, ordered([reading(prev), reading(r)])))
+            continue
+        if prev.source is None:
+            out.append(r)
             continue
         where = f"{prev.source.file_name} p{prev.source.page}"
         if _snapshot(doc(prev.source.document_id)) and _snapshot(doc(r.source.document_id)):
@@ -220,6 +234,8 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
                 "checks_passed": (*r.checks_passed, f"snapshot: replaces the earlier bid details in {where}")}))
             continue
         if _same_value(r, prev):
+            if _market_data(doc(r.source.document_id)) and not read_by_ocr(r):
+                continue  # a market data site agreeing adds nothing: the field keeps the better source's citation
             out.append(_confirmed(r, prev, where))
         else:
             out.append(_conflict(r, ordered([reading(prev), reading(r)])))
@@ -249,6 +265,15 @@ def _confirmed(r: ExtractedField, prev: ExtractedField, where: str) -> Extracted
 SNAPSHOT_TYPES = {"nse_bid_details"}  # documents whose figures change while the issue is open
 
 
+def _market_data(d) -> bool:
+    """A market data site ranks below every filing: it can disagree (and go to the register) but
+    never confirms a value or becomes its citation."""
+    return d is not None and source_rank(d.doc_type)[0] >= MARKET_DATA_RANK
+
+
+MARKET_DATA_RANK = 4
+
+
 def _snapshot(d) -> bool:
     return d is not None and d.doc_type in SNAPSHOT_TYPES
 
@@ -265,13 +290,14 @@ def _conflict(r: ExtractedField, readings: tuple[SourceReading, ...]) -> Extract
 
 def respect_reviews(repo, ipo_id: UUID, records: list[ExtractedField]) -> list[ExtractedField]:
     """A value a person reviewed is not replaced silently by a later machine reading. The same
-    value adds nothing; a different value is stored for review (AMBER), naming who confirmed what."""
+    value adds nothing; a different value is stored for review (AMBER), naming who confirmed what.
+    A conflict with another document (cross_check_documents) passes as it is."""
     latest = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
     out = []
     for r in records:
         prev = latest.get((r.field, r.period))
-        if prev is None or not reviewed_by_person(prev):
-            out.append(r)
+        if prev is None or not reviewed_by_person(prev) or r.status is ValidationStatus.CONFLICT:
+            out.append(r)  # a conflict already carries the person's value as one of its readings
         elif r.value != prev.value:
             out.append(r.model_copy(update={
                 "confidence": Confidence.AMBER, "status": ValidationStatus.NEEDS_REVIEW,
@@ -378,7 +404,11 @@ def run_label_check_job(job_id: UUID, *, repo, audit, gateway: Gateway | None | 
 def _write_background(job_id: UUID, *, repo, audit, gateway: Gateway | None) -> None:
     """AI TEXT for the note's background, in the LLM worker after the label check. Replies with
     a figure or a word of advice are refused by the guard; any failure leaves the passages as
-    printed for the note to use."""
+    printed for the note to use.
+
+    The passages come only from this job's own document, so the model is called under that
+    document's classification and nothing else: a confidential DRHP read earlier never rides along
+    with a public RHP read later."""
     job = repo.get_job(job_id)
     doc = repo.get_document(job.document_id)
     background = (job.summary or {}).get("ai_background") or {}
@@ -388,7 +418,8 @@ def _write_background(job_id: UUID, *, repo, audit, gateway: Gateway | None) -> 
         background = {"status": "skipped", "reason": "AI background text switched off"}
     else:
         try:
-            drafts, skipped = write_background(gateway, repo.latest_fields(doc.ipo_id), ipo_id=doc.ipo_id,
+            own = [f for f in repo.latest_fields(doc.ipo_id) if f.source is not None and f.source.document_id == doc.id]
+            drafts, skipped = write_background(gateway, own, ipo_id=doc.ipo_id,
                                                classification=doc.confidentiality, actor=job.requested_by)
         except Exception as exc:  # noqa: BLE001 - AI is optional; record and carry on
             log.exception("background text for job %s failed", job_id)

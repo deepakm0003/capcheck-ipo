@@ -206,6 +206,7 @@ class _Book:
         self.allotment, self.limits, self.limits_book = allotment, list(limits), limits_book
         self.times = list(oversubscription_times or DEFAULT_TIMES)
         self.offer_cells: dict[str, str | None] = {}
+        self.offered_cell: str | None = None  # Working sheet: fresh issue + offer for sale
         self.fields = sorted(fields, key=lambda f: (f.field, f.period or ""))
         self.docs_by_id = {d.id: d for d in documents}
         self.buffer = io.BytesIO()
@@ -299,6 +300,10 @@ class _Book:
                              if cached is not None else f"input {NOT_VERIFIED}")
         return xl_rowcol_to_cell(r, c)
 
+    def _offer_employee(self):
+        from capcheck.engine.working import offer_shares
+        return offer_shares(self.ipo.id, self.fields).employee
+
     def _engine(self, metric: str, period: str | None = None) -> CalculatedMetric | None:
         return next((m for m in self.working.metrics if m.metric == metric and m.period == period), None)
 
@@ -333,14 +338,56 @@ class _Book:
             ("employee_discount", "Employee discount (INR per share)", "rupee", "INR"),
         ]
         cell: dict[str, str | None] = {}
+        no_reservation = ("employee_reservation_shares", None) not in self.sources
         for name, label, kind, unit in offer_rows:
             r += 1
             ws.write(r, 0, label, f.label)
-            cell[name] = self._link(ws, r, 1, name, None, kind)
             ws.write(r, 2, unit, f.text)
+            assumed = name == "employee_reservation_shares" and no_reservation or (
+                name == "employee_discount" and ("employee_discount", None) not in self.sources)
+            if assumed:  # an RHP without a reservation says nothing: none, taken as 0, for a person to confirm
+                ws.write_number(r, 1, 0, f.input(kind))
+                cell[name] = xl_rowcol_to_cell(r, 1)
+                ws.write(r, 7, "none found in the documents, taken as 0 (confirm)", f.note)
+                continue
+            cell[name] = self._link(ws, r, 1, name, None, kind)
             src = self.sources.get((name, None))
             if src and src.field.source:
                 ws.write(r, 7, f"{src.field.source.file_name}, page {src.field.source.page}", f.note)
+        # Fresh issue as the documents state it, else post-offer less pre-offer shares; the shares
+        # offered are the fresh issue plus the offer for sale (as in the engine).
+        r += 1
+        ws.write(r, 0, "Fresh issue (shares)", f.label)
+        ws.write(r, 2, "shares", f.text)
+        if ("fresh_issue_shares", None) in self.sources:
+            cell["fresh"] = self._link(ws, r, 1, "fresh_issue_shares", None, "count")
+            src = self.sources[("fresh_issue_shares", None)]
+            if src.field.source:
+                ws.write(r, 7, f"{src.field.source.file_name}, page {src.field.source.page}", f.note)
+        else:
+            ws.write(r + 1, 0, "Pre-offer equity shares", f.label)
+            ws.write(r + 1, 2, "shares", f.text)
+            pre = self._link(ws, r + 1, 1, "issued_capital_shares", None, "count")
+            post_ = cell["post_offer_shares"]
+            cell["fresh"] = self._formula(ws, r, 1, f"{post_}-{pre}", [post_, pre], "count",
+                                          self._cached("fresh_issue_shares"))
+            ws.write(r, 7, "not stated in the documents: post-offer shares - pre-offer shares", f.note)
+            if cell["fresh"] and post_ and pre:
+                self.cells[("fresh_issue_shares", None)] = (cell["fresh"], self._cached("fresh_issue_shares"))
+            else:
+                cell["fresh"] = None
+            r += 1
+        r += 1
+        ws.write(r, 0, "Shares offered (fresh issue + offer for sale)", f.bold)
+        ws.write(r, 2, "shares", f.text)
+        fresh_, ofs_ = cell["fresh"], cell["offer_for_sale_shares"]
+        cell["offered"] = self._formula(ws, r, 1, f"{fresh_}+{ofs_}", [fresh_, ofs_], "count",
+                                        self._cached("offered_shares"))
+        if fresh_ and ofs_:
+            self.cells[("offered_shares", None)] = (cell["offered"], self._cached("offered_shares"))
+            self.offered_cell = cell["offered"]
+        else:
+            cell["offered"] = None
         latest = w.annual_periods[-1] if w.annual_periods else None
         r += 1
         ws.write(r, 0, f"Diluted EPS {latest or ''} (INR)", f.label)
@@ -357,7 +404,7 @@ class _Book:
             cell["price"] = None
         ws.write(r, 2, "INR", f.text)
 
-        p, post, ofs = cell["price"], cell["post_offer_shares"], cell["offer_for_sale_shares"]
+        p, post, ofs = cell["price"], cell["post_offer_shares"], cell["offered"]
         emp, disc, eps, fv = cell["employee_reservation_shares"], cell["employee_discount"], cell["eps"], cell[
             "face_value"]
         derived = [
@@ -404,7 +451,7 @@ class _Book:
         qib, anc = cell["qib_portion_pct"], cell["anchor_portion_pct_of_qib"]
         rows_ = [
             ("net_offer_shares", "Net offer (shares)", "{ofs}-{emp}", ["ofs", "emp"], "count", "shares",
-             "offer shares - employee reservation"),
+             "shares offered - employee reservation"),
             ("qib_portion_shares", "QIB portion (shares)", "{net}*{qib}/100", ["net", "qib"], "count", "shares",
              "net offer x QIB %"),
             ("anchor_portion_shares", "Anchor portion (shares, most allowed)", "{qibs}*{anc}/100", ["qibs", "anc"],
@@ -1413,8 +1460,23 @@ class _Book:
             r += 2
 
         ws.write(25, 1, "Against the RHP", f.section)
-        offered = link(26, "Shares offered for sale (RHP)", "offer_for_sale_shares", "count")
-        employee = link(27, "Employee reservation (RHP)", "employee_reservation_shares", "count")
+        ws.write(26, 1, "Shares offered, fresh issue + offer for sale (Working sheet)", f.label)
+        offered = None
+        if self.offered_cell:
+            ws.write_formula(26, 3, f"=Working!{self.offered_cell}", f.num("count", "green"),
+                             self._cached("offered_shares"))
+            offered = xl_rowcol_to_cell(26, 3)
+        else:
+            ws.write(26, 3, f"input {NOT_VERIFIED}", f.missing)
+        ws.write(27, 1, "Employee reservation (Working sheet)", f.label)
+        employee = None
+        emp_cell = self.band_cells.get("emp") if hasattr(self, "band_cells") else None
+        if emp_cell:
+            ws.write_formula(27, 3, f"=Working!{emp_cell}", f.num("count", "green"),
+                             float(offer_emp.value) if (offer_emp := self._offer_employee()) else "")
+            employee = xl_rowcol_to_cell(27, 3)
+        else:
+            ws.write(27, 3, f"input {NOT_VERIFIED}", f.missing)
         qib = link(28, "QIB portion, % of the net offer (RHP)", "qib_portion_pct", "raw")
         anc = link(29, "Anchor portion, % of the QIB portion (RHP)", "anchor_portion_pct_of_qib", "raw")
         allowed = calc(30, "Anchor portion the RHP allows (shares)", f"({offered}-{employee})*{qib}/100*{anc}/100",

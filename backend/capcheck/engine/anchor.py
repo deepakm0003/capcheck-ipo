@@ -23,7 +23,7 @@ from pydantic import BaseModel
 from capcheck.domain.records import CalculatedMetric, ExtractedField
 from capcheck.engine import metrics as m
 from capcheck.engine.metrics import Input
-from capcheck.engine.working import usable
+from capcheck.engine.working import offer_shares, usable
 from capcheck.extract.anchor import CATEGORY_RULES, ROW_FIELD
 
 CRORE = Decimal(10_000_000)
@@ -250,7 +250,8 @@ def analyse_anchor(ipo_id: UUID, fields: Iterable[ExtractedField]) -> AnchorAnal
                                     stated_pct=_fact(stated_p), stated_schemes=_fact(stated_n)))
 
     # --- against the RHP's offer structure and the NSE's post-anchor split -------------------
-    _offer_structure_checks(ipo_id, get, _input, book_in, stated_shares, metrics, checks, gaps)
+    _offer_structure_checks(ipo_id, get, _input, book_in, stated_shares, metrics, checks, gaps,
+                            offer_shares(ipo_id, by_key.values()))
 
     return AnchorAnalysis(
         ipo_id=ipo_id, available=bool(rows), allocation_date=fact("anchor_allocation_date"),
@@ -287,11 +288,11 @@ def _bound(checks: list[AnchorCheck], name: str, actual: Input | None, bound: Ca
 
 
 def _offer_structure_checks(ipo_id: UUID, get, inp, book_in: Input | None, stated_shares, metrics, checks,
-                            gaps) -> None:
+                            gaps, offer) -> None:
     """The RHP fixes each category as a share of the net offer; the NSE publishes the split in
     shares once the anchor round is done. The relation follows the RHP's wording: a book with
     "not more than 50%" to QIBs (Regulation 6(1)) has floors for the other categories."""
-    offered, employee = inp(get("offer_for_sale_shares")), inp(get("employee_reservation_shares"))
+    offered, employee = offer.offered, offer.employee  # fresh issue plus offer for sale, as in the working
     qib_pct, anchor_pct = inp(get("qib_portion_pct")), inp(get("anchor_portion_pct_of_qib"))
     nii_pct, retail_pct = inp(get("nii_portion_pct")), inp(get("retail_portion_pct"))
     if offered is None or employee is None:
@@ -358,6 +359,16 @@ def _offer_structure_checks(ipo_id: UUID, get, inp, book_in: Input | None, state
                         lambda v: v["total_issue_shares_ex_anchor"] + v["anchor_shares_allocated"])
         metrics.append(total)
         if total.result is not None:
-            _compare(checks, "NSE issue size plus anchor allocation vs the RHP's offer for sale", total.result,
-                     get("offer_for_sale_shares"), "shares",
-                     "the categories and the anchor round must add up to the offer")
+            if offer.offered is None:
+                checks.append(AnchorCheck(name="NSE issue size plus anchor allocation vs the RHP's offer",
+                                          computed=total.result, stated=None, unit="shares", relation="=", ok=None,
+                                          stated_field_id=None, note="the categories and the anchor round must add "
+                                          "up to the offer; the RHP's shares offered are not verified"))
+            else:
+                ok = total.result == offer.offered.value
+                note = "the categories and the anchor round must add up to the offer (fresh issue + offer for sale)"
+                checks.append(AnchorCheck(name="NSE issue size plus anchor allocation vs the RHP's offer",
+                                          computed=total.result, stated=offer.offered.value, unit="shares",
+                                          relation="=", ok=ok, stated_field_id=None,
+                                          note=note if ok else
+                                          f"{note}: differs by {total.result - offer.offered.value}"))

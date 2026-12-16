@@ -47,6 +47,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("CAPCHECK_USERS_FILE", str(tmp_path / "users.json"))
     get_settings.cache_clear()
     main.login_throttle.__init__()
+    main.address_throttle.__init__(max_failures=20)
     repo, audit, store = InMemoryRepository(), AuditLog(InMemoryAuditStore()), LocalStore(tmp_path)
     main.app.dependency_overrides.update({
         main.get_repo: lambda: repo, main.get_audit_log: lambda: audit,

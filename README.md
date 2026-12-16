@@ -15,17 +15,23 @@ Team IIIT Delhi · AUreka 2026 · UC2 (AI-Powered IPO Note and Investment Workin
 
 ## Status
 
-Prototype in progress (prototype phase 10–20 Dec 2026).
+Round 3 prototype (submission 20 Dec 2026). Measured on the five public Tonbo documents (RHP, price band
+advertisement, anchor allocation letter, two NSE sheets): 509 values in hand-built answer keys, 0 wrong values
+marked verified, 429 of 503 verified automatically (85.3%) and the rest sent to a person; 6 of 6 RHP
+placeholders ([●]) recognised. A figure invented where the document prints [●] counts as a wrong value.
+Tonbo is the development case; other IPOs have not been scored yet.
 
 | Component | State |
 |---|---|
 | Number normaliser (Indian grouping, brackets, ₹ lakh / million / crore) | done, tested |
 | Decimal calculation engine with lineage and math exceptions | done, tested |
 | Policy-as-code engine: 7 mandatory checks, headroom, binding limit | done, tested |
-| Tamper-evident audit log with signed checkpoints | done, tested |
+| Tamper-evident audit log (hash chain, verified through the API) | done, tested |
+| Ed25519-signed checkpoints | signing and verification implemented and tested; not yet issued by the running app |
 | API skeleton (health, AI kill switch, policy, audit verify) | done, tested |
 | PostgreSQL schema, append-only triggers, maker-checker constraint | done, tested |
-| Secure upload: PDF checks, active-content removal, virus scan, file registry | done, tested |
+| Secure upload: PDF checks, removal of active content (scripts, launch and link actions, also inline), file registry | done, tested |
+| Virus scan of every upload (ClamAV; the compose stack runs it, and an upload records when no scanner is set) | done, tested |
 | PDF reader: word positions, hidden-text removal, section locator (43/43 Tonbo sections confirmed) | done, tested |
 | Table reader and rules extractor: 27 RHP fields with page, box and quote for every value | done, tested |
 | Verification tiers: anchor, round trip, agreement across pages, accounting identities (Tonbo: 81 GREEN, 0 conflicts) | done, tested |
@@ -33,13 +39,18 @@ Prototype in progress (prototype phase 10–20 Dec 2026).
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (Tonbo: 108 of 108 right, 0 silent errors) | done, tested |
+| Accuracy scoring against hand-built answer keys (5 Tonbo documents, 509 values, 0 silent errors) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |
 | Maker-checker: field review, versioned analyst inputs, hashed submission, independent approval, stale detection | done, tested (incl. PostgreSQL) |
 | Sanitised PDF for the viewer; per-IPO audit trail | done, tested |
-| Offer structure, full book, allotment scenarios, stop-loss, exposure limits table | done, tested |
+| Offer structure (fresh issue + offer for sale), full book, allotment scenarios, stop-loss, exposure limits table | done, tested |
+| Price band: every price-based figure at both ends, decision at the upper band | done, tested |
+| Anchor book, valuation against peers, actual subscription from NSE bid details | done, tested |
+| Source ranking for conflicts (exchange, then offer documents, then market data sites); a person chooses | done, tested |
+| Scanned pages read on this machine with Tesseract (values held for review) | done, tested |
+| Quick check: drop the files, one button, results | done |
 | IC note, review UI, decision page, approval flow | done |
 
 ## Design principles
@@ -51,8 +62,8 @@ Prototype in progress (prototype phase 10–20 Dec 2026).
   conflicting sources go to a conflict register for a reviewer.
 - **Policy as code:** versioned YAML rules with clause references, confirmed by a checker
   before the engine gives an automated conclusion.
-- **Tamper-evident history:** hash-chained events plus Ed25519-signed checkpoints held
-  outside the database.
+- **Tamper-evident history:** every event is hash-chained to the one before. Ed25519-signed
+  checkpoints, held outside the database, are implemented but not yet issued on a schedule.
 - **Data stays in the bank:** confidential documents are processed only by local models;
   an AI kill switch offers remote, local-only and deterministic-only modes.
 
@@ -84,11 +95,22 @@ uv venv .venv && uv pip install --python .venv -e ".[dev]"
 
 ```bash
 cp .env.example .env      # fill in passwords and keys; never commit .env
+mkdir -p local/users      # on Linux also: sudo chown 10001 local/users (the containers run as user 10001)
+docker compose run --rm manage python -m capcheck.auth add-user maker.1 maker     # asks for a password
+docker compose run --rm manage python -m capcheck.auth add-user checker.1 checker
 docker compose up --build
 ```
 
-The API is served behind Caddy at `https://localhost` (health check: `/health`,
-interactive API docs: `/docs` on the API container).
+On start, one-off services create the database schema (as the schema owner) and the document
+bucket with its own key; the API waits for both and for the virus scanner. The API is served
+behind Caddy at `https://localhost` (health check: `/health`).
+
+To show the conflict register in a demonstration, add the synthetic market data snapshot. It is
+labelled as synthetic on its face and states a lot size one share off the offer documents:
+
+```bash
+cd backend && python -m capcheck.demo.snapshot ../local/synthetic_market_snapshot.pdf
+```
 
 ## Security notes
 
@@ -97,7 +119,11 @@ interactive API docs: `/docs` on the API container).
 - The PDF-parsing worker sits on an internal network with no internet access.
 - The application database role can insert and read evidence and audit rows but cannot
   update, delete or truncate them.
-- Secrets are read from the environment only; `.env` is git-ignored.
+- Secrets are read from the environment only; `.env` is git-ignored. Outside development the API
+  refuses to start without a session secret of at least 32 characters, and one-click demo sign-in
+  is refused unless `CAPCHECK_ENV` is `dev`, `test` or `demo`.
+- Failed sign-ins are limited per user name and address, and per address across names, so a
+  guesser is stopped without locking a colleague out from elsewhere.
 - Designed to align with RBI's Guidance on Model Risk Management (Dec 2026), the RBI IT
   Governance Master Direction (2023), CERT-In Directions (2022) and the OWASP Top 10 for
   LLM Applications (2025).

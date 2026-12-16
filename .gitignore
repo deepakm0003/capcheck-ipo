@@ -47,6 +47,7 @@ frontend/dist/
 .vite/
 
 # Docker volumes and local services
+/local/
 pgdata/
 miniodata/
 ollama/

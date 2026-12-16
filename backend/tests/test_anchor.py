@@ -198,8 +198,12 @@ def test_cross_check_documents_confirms_or_conflicts():
     assert again[0].value == Decimal(22) and again[0].confidence is Confidence.AMBER and again[0].checks_passed == ()
     repo.add_fields([_rec(ipo_id, rhp, "face_value", Decimal(2), "INR", Confidence.GREEN, created_by="checker.1")],
                     reason="confirmed")
+    # A different document disagreeing with a value a person confirmed reopens it as a conflict,
+    # the person's value one of the readings; it never replaces it.
     kept = cross_check_documents(repo, ipo_id, [_rec(ipo_id, nse, "face_value", Decimal(3), "INR")])
-    assert kept[0].value == Decimal(3) and kept[0].confidence is Confidence.AMBER
+    assert kept[0].value is None and kept[0].status is ValidationStatus.CONFLICT
+    assert any(x.value == Decimal(2) and "confirmed by checker.1" in x.authority for x in kept[0].readings)
+    assert cross_check_documents(repo, ipo_id, [_rec(ipo_id, nse, "face_value", Decimal(2), "INR")]) == []
 
 
 # --- the engine ---------------------------------------------------------------------------
