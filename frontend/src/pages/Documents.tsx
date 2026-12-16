@@ -49,6 +49,7 @@ function JobChip({ job }: { job: Job | undefined }) {
   const s = (job.summary ?? {}) as Record<string, unknown>;
   const ocrPages = Array.isArray(s.pages_read_by_ocr) ? s.pages_read_by_ocr.length : 0;
   const unread = Array.isArray(s.pages_needing_ocr) ? s.pages_needing_ocr.length : 0;
+  const sectionWarnings = Array.isArray(s.section_warnings) ? (s.section_warnings as string[]) : [];
   return (
     <span className="rowflex small" style={{ gap: 6, flexWrap: "wrap" }}>
       <span className="chip ok">✓ {String(s.GREEN ?? 0)} verified</span>
@@ -64,6 +65,9 @@ function JobChip({ job }: { job: Job | undefined }) {
           ! {unread} scanned {unread === 1 ? "page" : "pages"} unread
         </span>
       )}
+      {sectionWarnings.map((w) => (
+        <span key={w} className="chip bad" title={w}>✕ Contents page not read: chapter values missing</span>
+      ))}
     </span>
   );
 }

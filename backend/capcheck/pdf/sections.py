@@ -9,6 +9,7 @@ page. Unconfirmed sections are flagged instead of guessed.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter
 from collections.abc import Sequence
@@ -19,6 +20,13 @@ from capcheck.pdf.text import heading_key
 
 _TOC_TITLE = re.compile(r"\bTABLE OF CONTENTS\b|^CONTENTS$")
 _ENTRY = re.compile(r"^(?P<title>.*?)\s*(?:\.{3,}|…{2,}|\s{2,})\s*(?P<page>\d{1,4})\s*$")
+# Some contents pages set the page number after a single space, with no dot leader. The title
+# must then end in a letter or a bracket, so a number that is part of the title is not taken
+# for the page.
+_ENTRY_PLAIN = re.compile(r"^(?P<title>.*?[A-Za-z)\]])\s+(?P<page>\d{1,4})\s*$")
+_MIN_ENTRIES = 3  # fewer than this from the dot-leader form means the page is set another way
+_OFFER_ISSUE = {"OFFER": "ISSUE", "ISSUE": "OFFER"}  # RHPs with a fresh issue call the offer "the Issue"
+log = logging.getLogger(__name__)
 _PART = re.compile(r"^SECTION\s+[IVXLC]+\b")
 _FILLER = {"OF", "THE", "AND"}
 _RESTATED = "RESTATED CONSOLIDATED"
@@ -46,12 +54,15 @@ class SectionMap:
     sections: list[Section]
     toc_page: int
     page_offset: int  # physical = printed + offset
+    warnings: tuple[str, ...] = ()  # why the map may be incomplete; shown with the extraction summary
 
-    def find(self, name: str) -> Section | None:
+    def find(self, name: str, *, _swapped: bool = False) -> Section | None:
         """Chapter whose title contains the given name (heading-normalised). RHPs word chapter
         titles slightly differently ("SUMMARY OF FINANCIAL INFORMATION"; the restated statements
         are "... FINANCIAL STATEMENTS", "... FINANCIAL INFORMATION" or "... SUMMARY STATEMENTS"),
-        so filler words are ignored, and any "RESTATED CONSOLIDATED ..." chapter stands for another."""
+        so filler words are ignored, and any "RESTATED CONSOLIDATED ..." chapter stands for another.
+        An RHP with a fresh issue says "THE ISSUE" and "BASIS FOR ISSUE PRICE" where another says
+        "OFFER": the other word is tried when the given one finds nothing."""
         key = heading_key(name)
         matches = [s for s in self.sections if key in s.key]
         if not matches:
@@ -60,6 +71,9 @@ class SectionMap:
             matches = [s for s in self.sections if _loose(key, _BASIS_WORDS) in _loose(s.key, _BASIS_WORDS)]
         if not matches and key.startswith(_RESTATED):
             matches = [s for s in self.sections if s.key.startswith(_RESTATED)]
+        if not matches and not _swapped and any(w in _OFFER_ISSUE for w in key.split()):
+            other = " ".join(_OFFER_ISSUE.get(w, w) for w in key.split())
+            return self.find(other, _swapped=True)
         matches.sort(key=lambda s: (s.key != key, -s.level))  # exact first, chapters before parts
         return matches[0] if matches else None
 
@@ -79,15 +93,33 @@ def find_toc_page(pages: Sequence[Page], limit: int = 20) -> Page | None:
     return None
 
 
-def parse_toc(lines: Sequence[str]) -> list[tuple[str, int]]:
-    """(title, printed page) pairs. Titles that wrap onto a second line are joined."""
+def parse_toc(lines: Sequence[str], *, plain: bool | None = None) -> list[tuple[str, int]]:
+    """(title, printed page) pairs. Titles that wrap onto a second line are joined. Entries are
+    read in the dot-leader form; a page set with a single space before the number (no leader)
+    is read in the plain form when the leader form finds almost nothing. plain forces one form."""
+    if plain is None:
+        entries = _entries(lines, _ENTRY)
+        if len(entries) < _MIN_ENTRIES:
+            fallback = _entries(lines, _ENTRY_PLAIN)
+            if len(fallback) > len(entries):
+                return fallback
+        return entries
+    return _entries(lines, _ENTRY_PLAIN if plain else _ENTRY)
+
+
+def uses_plain_entries(lines: Sequence[str]) -> bool:
+    """True when the contents page sets its page numbers without dot leaders."""
+    return len(_entries(lines, _ENTRY)) < _MIN_ENTRIES < len(_entries(lines, _ENTRY_PLAIN))
+
+
+def _entries(lines: Sequence[str], entry: re.Pattern[str]) -> list[tuple[str, int]]:
     entries: list[tuple[str, int]] = []
     pending = ""
     for raw in lines:
         line = raw.strip()
         if not line or _TOC_TITLE.search(heading_key(line)):
             continue
-        m = _ENTRY.match(line)
+        m = entry.match(line)
         if m and m.group("title").strip(" .") or (m and pending):
             title = f"{pending} {m.group('title')}".strip(" .")
             entries.append((title, int(m.group("page"))))
@@ -114,12 +146,18 @@ def locate_sections(pages: Sequence[Page]) -> SectionMap:
     if toc is None:
         raise ValueError("table of contents not found in the first pages")
     lines = list(toc.lines)
+    plain = uses_plain_entries(lines)
     nxt = pages[toc.index + 1] if toc.index + 1 < len(pages) else None
-    if nxt is not None and parse_toc(nxt.lines) and not find_toc_page([nxt]):
+    if nxt is not None and not find_toc_page([nxt]) and _continues_toc(nxt.lines, plain):
         lines += nxt.lines  # contents spilling onto a second page
-    entries = parse_toc(lines)
+    entries = parse_toc(lines, plain=plain)
     offset = page_offset(pages)
     by_number = {p.number: p for p in pages}
+    warnings: tuple[str, ...] = ()
+    if not entries:
+        warnings = (f"the contents page (page {toc.number}) lists no entry that could be read, so no chapter "
+                    "is located and every value read from a chapter will be missing",)
+        log.warning("contents page %d: no entries read", toc.number)
 
     located: list[tuple[str, str, int, int, int, bool]] = []
     for title, printed in entries:
@@ -147,4 +185,14 @@ def locate_sections(pages: Sequence[Page]) -> SectionMap:
                 end = other_start - 1
                 break
         sections.append(Section(title, key, level, printed, start, end, verified))
-    return SectionMap(sections, toc.number, offset)
+    return SectionMap(sections, toc.number, offset, warnings)
+
+
+def _continues_toc(lines: Sequence[str], plain: bool) -> bool:
+    """A second contents page. In the plain form any page with lines ending in a number would
+    qualify, so most of its lines must then be entries."""
+    entries = parse_toc(lines, plain=plain)
+    if not plain:
+        return bool(entries)
+    printed = [ln for ln in lines if ln.strip()]
+    return bool(printed) and len(entries) >= 0.5 * len(printed)

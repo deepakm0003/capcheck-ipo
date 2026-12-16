@@ -66,6 +66,7 @@ class Analysis:
             "seconds": round(self.seconds, 1),
             "sections_found": len(self.sections.sections),
             "sections_unconfirmed": [s.title for s in self.sections.unverified],
+            "section_warnings": list(self.sections.warnings),
             "basis_statement_page": self.basis.page if self.basis else None,
             "standalone_periods": sorted(self.basis.standalone_periods) if self.basis else [],
             "GREEN": tiers.get("GREEN", 0),
