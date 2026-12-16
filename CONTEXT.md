@@ -188,7 +188,7 @@ Interactive docs are at `http://127.0.0.1:8000/docs` while the API runs.
 | `/ipos` | `Home.tsx` | Dashboard: IPOs, their state, open work |
 | `/ipos/:id/documents` | `Documents.tsx` | Drag-and-drop upload (guesses the document type) and a "What CapCheck needs" checklist |
 | `/ipos/:id/review` | `Review.tsx` | Every value with its status. Filters: all / open / auto / confirmed. The cited quote sits beside the PDF with the box highlighted. Keys: `j`/`k` move, `a` accept, `e` correct |
-| `/ipos/:id/decision` | `Decision.tsx` | "Can AU invest?": results ring, verdict, capacity gauge (proposed allotment against the limit), key facts, rules sorted fail-first |
+| `/ipos/:id/decision` | `Decision.tsx` | "Policy checks": results ring, verdict, capacity gauge (proposed allotment against the limit), key facts, rules sorted fail-first |
 | `/ipos/:id/note` | `Note.tsx` | IC note with a table of contents. Click a figure to see its fact or calculation; download XLSX or DOCX |
 | `/learning` | `Learning.tsx` | Proposed and approved learned labels |
 

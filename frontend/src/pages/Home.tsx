@@ -51,7 +51,7 @@ function nextStep(ipo: DashIpo, me: Me): { label: string; to: string } {
     return me.role === "checker" ? { label: "Approve or return", to: `${base}/decision` } : { label: "View", to: `${base}/note` };
   if (ipo.approval_state === "approved") return { label: "Open IC note", to: `${base}/note` };
   if (ipo.open_items > 0) return { label: `Review ${ipo.open_items} value${ipo.open_items === 1 ? "" : "s"}`, to: `${base}/review` };
-  return { label: "Can AU invest?", to: `${base}/decision` };
+  return { label: "Policy checks", to: `${base}/decision` };
 }
 
 function Steps({ ipo }: { ipo: DashIpo }) {

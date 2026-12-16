@@ -248,7 +248,7 @@ function QuickResults({ ipoId }: { ipoId: string }) {
       {r && <ResultsPanel ipoId={ipoId} r={r} />}
       <div className="qc-next">
         <Link className="btn primary" to={`/ipos/${ipoId}/review`}>Open the full review →</Link>
-        <Link className="btn" to={`/ipos/${ipoId}/decision`}>Can AU invest?</Link>
+        <Link className="btn" to={`/ipos/${ipoId}/decision`}>Policy checks</Link>
         <Link className="btn" to={`/ipos/${ipoId}/note`}>IC note</Link>
         <span className="spacer" />
         <Link className="btn ghost" to="/quick">Start another quick check</Link>
