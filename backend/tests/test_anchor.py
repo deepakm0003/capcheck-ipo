@@ -120,6 +120,20 @@ def test_categories_come_only_from_the_sub_tables():
     assert "nothing is inferred from the name" in cats[4].checks_failed[0]
 
 
+def test_a_name_wrapped_inside_a_token_still_matches_its_sub_table_row():
+    from capcheck.extract.anchor import AnchorRow, AnchorTable, category_results
+    from capcheck.extract.candidates import compact_key
+    assert compact_key("FUND(ULIF018/PENSPRESER10 4)") == compact_key("Fund (ULIF018/PENSPRESER104)")
+    assert compact_key("ALPHA FUND") != compact_key("ALPHA FUNDS")
+    box = (0.0, 0.0, 1.0, 1.0)
+    main_t = AnchorTable("anchor", [1], [AnchorRow("anchor", 1, 1, "AXIS LIFE PENSION FUND(ULIF018 PENSPRESER10 4)",
+                                                   box, "")])
+    sub = AnchorTable("life_insurer", [2], [AnchorRow("life_insurer", 1, 2, "AXIS LIFE PENSION FUND(ULIF018 "
+                                                      "PENSPRESER104)", box, "")])
+    (cat,) = category_results([main_t, sub])
+    assert cat.value == "life_insurer" and cat.confidence is Confidence.GREEN
+
+
 def test_a_row_whose_amount_is_wrong_is_never_green():
     _, r = analyse_letter(wrong_amount_row=5)
     for cell in ("shares", "price", "amount"):
@@ -464,20 +478,22 @@ def test_real_anchor_letter():
     assert r["anchor_mf_schemes"].value == 25 and r["anchor_mf_schemes"].confidence is Confidence.GREEN
     assert r["anchor_investor_001_name"].value == "SBI INFRASTRUCTURE FUND"
     assert r["anchor_investor_001_category"].value == "domestic_mutual_fund"
-    # Row 38's name is printed with a line break inside a token in the main table only, so the
-    # letter's life insurer sub-table does not match it: flagged, never guessed.
-    assert r["anchor_investor_038_category"].value == "unclassified"
-    assert r["anchor_insurer_shares"].confidence is Confidence.AMBER
-    assert any(f.startswith("sub-table:") for f in r["anchor_insurer_shares"].checks_failed)
+    # Row 38's fund code wraps inside the token in the main table ("PENSPRESER10" / "4") and is
+    # printed whole in the life insurer sub-table: the two printings still match, and the name
+    # kept is the unwrapped one.
+    assert r["anchor_investor_038_category"].value == "life_insurer"
+    assert r["anchor_investor_038_name"].value.endswith("PENSPRESER104)")
+    assert r["anchor_investor_038_name"].confidence is Confidence.GREEN
+    assert sum(1 for s in range(1, 44) if r[f"anchor_investor_{s:03d}_category"].value == "life_insurer") == 9
+    assert r["anchor_insurer_shares"].value == Decimal(285810)
+    assert r["anchor_insurer_shares"].confidence is Confidence.GREEN
     assert not [x for x in analysis.results if x.confidence is Confidence.RED]
     records = to_records(analysis.results, analysis.specs, IPO, uuid4(), "letter.pdf")
     an = analyse_anchor(IPO, [*records, *tonbo_like(*RHP_OFFER)])
     assert metric(an, "anchor_book_crore").result == Decimal("255.36091")
     assert metric(an, "anchor_top10_pct").result.quantize(Decimal("0.01")) == Decimal("51.37")
-    assert {c.name for c in an.checks if c.ok is False} == {
-        "Life insurers: shares in the sub-table rows vs the letter's figure",
-        "Life insurers: share of the book vs the letter's figure",
-        "Life insurers: number of schemes listed vs stated"}
+    assert {c.name for c in an.checks if c.ok is False} == set()
+    assert metric(an, "anchor_life_insurer_shares").result == Decimal(285810)
 
 
 REAL_DOCS = [(LETTER_PATH, "anchor_letter", "tonbo_anchor_letter", 230),

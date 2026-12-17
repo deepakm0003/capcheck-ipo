@@ -4,14 +4,17 @@ CAPCHECK_TEST_APP_DATABASE_URL (app role); scripts/test-db.sh starts a throwaway
 import os
 
 import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 from capcheck.api import main
 from capcheck.audit.chain import AuditLog, InMemoryAuditStore
+from capcheck.audit.checkpoints import Checkpoints, MemorySink
 from capcheck.config import get_settings
 from capcheck.ingest.scan import NoScanner
 from capcheck.ingest.storage import LocalStore
+from capcheck.services import get_checkpoints
 from capcheck.store.repo import InMemoryRepository
 from tests.helpers import accounts, sign_in
 
@@ -49,7 +52,9 @@ def env(tmp_path, monkeypatch):
     main.login_throttle.__init__()
     main.address_throttle.__init__(max_failures=20)
     repo, audit, store = InMemoryRepository(), AuditLog(InMemoryAuditStore()), LocalStore(tmp_path)
+    checkpoints = Checkpoints(Ed25519PrivateKey.generate(), MemorySink())
     main.app.dependency_overrides.update({
+        get_checkpoints: lambda: checkpoints,
         main.get_repo: lambda: repo, main.get_audit_log: lambda: audit,
         main.get_store: lambda: store, main.get_scanner: lambda: NoScanner(),
     })

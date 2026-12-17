@@ -251,3 +251,10 @@ input[aria-invalid="true"] { border-color: var(--cap); }
   .ab-stat:nth-child(3) { border-left: 0; border-top: 1px solid var(--rule); }
   .ab-stat:nth-child(4) { border-top: 1px solid var(--rule); }
 }
+
+/* analyst's rationale and the portfolio exposure table */
+.inputs-card textarea { resize: vertical; font: inherit; font-size: 13px; line-height: 1.45; }
+.lim-sub { margin: 4px 0 0; font-size: 14px; }
+.lim-holdings { max-width: 520px; }
+.lim-holdings tr.lim-group td { background: #f6f7f9; }
+.lim-holdings td.lim-pos { padding-left: 22px; }

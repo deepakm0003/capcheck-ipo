@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from capcheck.api.deps import AuditDep, CheckerDep, MakerDep, RepoDep, UserDep
+from capcheck.api.deps import AuditDep, CheckerDep, CheckpointsDep, MakerDep, RepoDep, UserDep
 from capcheck.domain.records import ExtractedField
 from capcheck.policy.engine import load_policy
 from capcheck.review import MAX_TEXT, ApprovalState, ReviewError, approval_state, decide, make_submission, review_field
@@ -157,7 +157,8 @@ def submit(ipo_id: UUID, body: SubmitIn, repo: RepoDep, audit: AuditDep, user: M
 
 
 @router.post("/submissions/{submission_id}/decision", response_model=DecisionOut, status_code=201)
-def decision(submission_id: UUID, body: DecisionIn, repo: RepoDep, audit: AuditDep, user: CheckerDep) -> DecisionOut:
+def decision(submission_id: UUID, body: DecisionIn, repo: RepoDep, audit: AuditDep, user: CheckerDep,
+             checkpoints: CheckpointsDep) -> DecisionOut:
     """Approve, or return to the maker with a reason. Only a checker who prepared none of it."""
     sub = repo.get_submission(submission_id)
     state = current_approval(repo, sub.ipo_id)
@@ -175,6 +176,8 @@ def decision(submission_id: UUID, body: DecisionIn, repo: RepoDep, audit: AuditD
                  entity="ipo", entity_id=str(sub.ipo_id),
                  after={"submission_id": str(sub.id), "snapshot_sha256": sub.snapshot_sha256,
                         "maker": sub.submitted_by}, reason=dec.reason)
+    if checkpoints is not None:  # sign the log's head, decision included, outside the database
+        checkpoints.issue(audit)
     return _dec_out(dec)
 
 

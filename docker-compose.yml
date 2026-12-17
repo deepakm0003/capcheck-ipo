@@ -39,8 +39,11 @@ services:
   # which can only insert and read evidence and audit rows.
   migrate:
     build: ./backend
-    command: ["alembic", "upgrade", "head"]
+    # Database tables, then the audit signing key (made once, kept on its own volume, never in the database).
+    command: ["sh", "-c", "alembic upgrade head && python -m capcheck.audit.checkpoints ensure-key /audit/signing_key.pem"]
     env_file: .env
+    volumes:
+      - audit:/audit
     depends_on:
       postgres: { condition: service_healthy }
     networks: [internal]
@@ -79,9 +82,14 @@ services:
       CAPCHECK_USERS_FILE: /users/users.json
       CAPCHECK_CLAMD_HOST: clamav
       CAPCHECK_LOCAL_STORAGE_DIR: /documents
+      # Signed audit checkpoints, outside the database (on AWS: the key in Secrets Manager, the
+      # checkpoints in an S3 bucket with Object Lock; not built yet).
+      CAPCHECK_AUDIT_SIGNING_KEY_PATH: /audit/signing_key.pem
+      CAPCHECK_AUDIT_CHECKPOINT_PATH: /audit/checkpoints.jsonl
     volumes:
       - ./local/users:/users:ro
       - documents:/documents
+      - audit:/audit
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
@@ -148,4 +156,5 @@ networks:
 volumes:
   pgdata:
   documents:
+  audit:
   caddydata:

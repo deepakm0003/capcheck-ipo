@@ -25,7 +25,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from capcheck.domain.numbers import NumberParseError, Unit, parse_number
 from capcheck.domain.records import Confidence, ValidationStatus
-from capcheck.extract.candidates import Candidate, FieldSpec, _candidate_id, text_key
+from capcheck.extract.candidates import Candidate, FieldSpec, _candidate_id, compact_key
 from capcheck.extract.verify import FieldResult
 from capcheck.pdf.model import BBox, Page, Word
 from capcheck.pdf.tables import group_rows
@@ -332,7 +332,7 @@ def table_candidates(tables: Sequence[AnchorTable]) -> tuple[list[FieldSpec], li
     cands: dict[str, list[Candidate]] = {}
     if main is None:
         return specs, category_specs, cands
-    by_name = {text_key(r.name): r.serial for r in main.rows}
+    by_name = {compact_key(r.name): r.serial for r in main.rows}
     for row in main.rows:
         for cell in ("name", *_CELLS):
             specs.append(FieldSpec(id=row_field(row.serial, cell), kind="text", unit=_KINDS[cell],
@@ -345,7 +345,7 @@ def table_candidates(tables: Sequence[AnchorTable]) -> tuple[list[FieldSpec], li
         if t.kind == "anchor":
             continue
         for row in t.rows:
-            serial = by_name.get(text_key(row.name))
+            serial = by_name.get(compact_key(row.name))
             if serial is None:
                 continue  # reported by category_results as a sub-table row not in the main table
             for c in _row_candidates(row, serial, f"row {row.serial} of the table '{t.title}'"):
@@ -368,7 +368,7 @@ def apply_row_checks(results: list[FieldResult], tables: Sequence[AnchorTable]) 
     if main is None:
         return
     total_shares = main.total.get("shares") if main.total else None
-    main_names = {text_key(r.name) for r in main.rows}
+    main_names = {compact_key(r.name) for r in main.rows}
     for row in main.rows:
         fields = {cell: by_key.get(row_field(row.serial, cell)) for cell in ("name", *_CELLS)}
         for problem in row.problems:
@@ -422,7 +422,7 @@ def apply_row_checks(results: list[FieldResult], tables: Sequence[AnchorTable]) 
                         _fail(f, f"table: rows sum to {total}, not the printed TOTAL {printed}")
         if t.kind != "anchor":
             for row in t.rows:
-                if text_key(row.name) not in main_names:
+                if compact_key(row.name) not in main_names:
                     r = by_key.get(f"{prefix}_shares")
                     if r is not None:
                         _fail(r, f"sub-table: '{row.name}' (row {row.serial}) is not a name in the main table")
@@ -439,12 +439,12 @@ def category_results(tables: Sequence[AnchorTable]) -> list[FieldResult]:
             continue
         category = "domestic_mutual_fund" if t.kind == "mutual_fund" else "life_insurer"
         for row in t.rows:
-            listed.setdefault(text_key(row.name), (category, row, t))
+            listed.setdefault(compact_key(row.name), (category, row, t))
     out = []
     for row in main.rows:
         fid = row_field(row.serial, "category")
-        if text_key(row.name) in listed:
-            category, sub, t = listed[text_key(row.name)]
+        if compact_key(row.name) in listed:
+            category, sub, t = listed[compact_key(row.name)]
             c = _candidate(fid, category, Unit.TEXT, sub.name, sub.page, sub.name_bbox, sub.quote,
                            f"row {sub.serial} of the table '{t.title}'")
             out.append(FieldResult(fid, None, category, Unit.TEXT, Confidence.GREEN, ValidationStatus.VERIFIED, [c],

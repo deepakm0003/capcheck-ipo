@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
 import type {
-  AnalystInputs, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, InputsOut, LimitResult, LimitsBook,
+  AnalystInputs, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, Holding, InputsOut, LimitResult, LimitsBook,
   PolicyResult, PriceBand, RuleStatus,
 } from "../types";
 import type { ValMetric, Valuation } from "../types";
@@ -43,6 +43,8 @@ const FIELDS: { key: keyof AnalystInputs; label: string; hint: string; type?: st
   { key: "rbi_defaulter_check", label: "RBI defaulter list check", hint: "a person checks and records it",
     type: "select", options: ["not on the list", "on the list"] },
   { key: "rbi_defaulter_checked_on", label: "RBI defaulter list checked on", hint: "YYYY-MM-DD", type: "text" },
+  { key: "analyst_rationale", label: "Your recommendation and rationale (for the note)",
+    hint: "In your own words. CapCheck and the AI never draft or change this.", type: "textarea" },
 ];
 
 /** The API's 422 detail, keyed by analyst input; anything else under "_". */
@@ -668,12 +670,12 @@ function Limits({ r, book, setBook, editable }: {
               <th>Room after</th><th>Result</th></tr>
           </thead>
           <tbody>
-            {r.limits.map((l) => {
+            {r.limits.map((l, i) => {
               const after = l.after_application_crore === null || l.status === "not_applicable"
                 ? null : Number(l.after_application_crore);
               const [cls, word] = LIMIT_STATUS[l.status];
               return (
-                <tr key={l.id} className={l.status === "not_applicable" ? "lim-na" : ""}>
+                <tr key={`${l.id}-${i}`} className={l.status === "not_applicable" ? "lim-na" : ""}>
                   <td><strong>{l.name}</strong><span className="lim-kind">{l.kind}</span></td>
                   <td className="small">{pctText(l.pct)} of {l.basis}</td>
                   <td className="num">{cr(l.limit_crore)}</td>
@@ -689,7 +691,35 @@ function Limits({ r, book, setBook, editable }: {
         </table>
       )}
       {r.limits.length > 0 && <p className="small muted">Room after = limit − current exposure − this application. A formula on the bank's limits, not a bid suggestion.</p>}
+      {book?.holdings && book.holdings.length > 0 && <Holdings holdings={book.holdings} />}
     </section>
+  );
+}
+
+const HOLDING_GROUPS: [Holding["group"], string][] = [
+  ["existing_equity", "Existing equity"], ["mainboard_ipo", "Main board IPOs"], ["sme_ipo", "SME IPOs"]];
+
+/** The positions behind the current exposure, as the limits book lists them. */
+function Holdings({ holdings }: { holdings: Holding[] }) {
+  const sum = (hs: Holding[]) => hs.reduce((a, h) => a + Number(h.amount_crore), 0);
+  return (
+    <>
+      <h4 className="lim-sub">Portfolio exposure</h4>
+      <table className="al-table lim-holdings">
+        <thead><tr><th>Position</th><th className="num">₹ crore</th></tr></thead>
+        <tbody>
+          {HOLDING_GROUPS.map(([g, title]) => {
+            const hs = holdings.filter((h) => h.group === g);
+            return [
+              <tr key={g} className="lim-group"><td><strong>{title}</strong></td><td className="num"><strong>{fmt(String(sum(hs)))}</strong></td></tr>,
+              ...hs.map((h, i) => <tr key={`${g}-${i}`}><td className="lim-pos">{h.name}</td><td className="num">{fmt(h.amount_crore)}</td></tr>),
+            ];
+          })}
+          <tr className="lim-group"><td><strong>Total</strong></td><td className="num"><strong>{fmt(String(sum(holdings)))}</strong></td></tr>
+        </tbody>
+      </table>
+      <p className="small muted">From the limits book. The IC note checks each sum against the limit the book names for it.</p>
+    </>
   );
 }
 
@@ -947,6 +977,10 @@ export function Decision({ ipoId }: { ipoId: string }) {
                   <option value="">{f.hint}</option>
                   {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
+              ) : f.type === "textarea" ? (
+                <textarea value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
+                  placeholder={f.hint} disabled={!editable} rows={6} maxLength={4000}
+                  aria-invalid={inputErrors[f.key] ? true : undefined} />
               ) : (
                 <input value={(values[f.key] as string) ?? ""} onChange={(e) => set(f.key)(e.target.value)}
                   placeholder={f.hint} disabled={!editable} inputMode={f.type === "text" ? "text" : "decimal"}

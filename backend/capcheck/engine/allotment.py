@@ -324,6 +324,20 @@ class LimitLine(BaseModel):
     clause: str | None = Field(default=None, max_length=200)
 
 
+HOLDING_GROUPS = {"existing_equity": "Existing equity", "mainboard_ipo": "Main board IPOs", "sme_ipo": "SME IPOs"}
+
+
+class Holding(BaseModel):
+    """One position behind the current exposure, as the bank's portfolio statement lists it
+    (the IC note's "portfolio tentative exposure" table)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    group: Literal["existing_equity", "mainboard_ipo", "sme_ipo"]
+    name: str = Field(min_length=1, max_length=120)
+    amount_crore: Decimal = Field(ge=0)
+
+
 class LimitsBook(BaseModel):
     """The bank's capital base and limits, as of a date. An analyst input, kept outside the
     code because the figures are the bank's own."""
@@ -336,6 +350,12 @@ class LimitsBook(BaseModel):
     capital_and_reserves_crore: Decimal | None = Field(default=None, gt=0)
     capital_funds_crore: Decimal | None = Field(default=None, gt=0)
     lines: list[LimitLine] = Field(default_factory=list, max_length=40)
+    holdings: list[Holding] = Field(default_factory=list, max_length=80)
+    # Which limit's current exposure each holdings sum makes up, e.g. {"cme_direct": "total",
+    # "mainboard_total": "mainboard_ipo"}. Stated by the book, never guessed: other limits
+    # (aggregate exposure, borrower limits) count more than these positions.
+    holdings_reconcile: dict[str, Literal["total", "existing_equity", "mainboard_ipo", "sme_ipo"]] = Field(
+        default_factory=dict, max_length=20)
 
 
 class LimitResult(BaseModel):

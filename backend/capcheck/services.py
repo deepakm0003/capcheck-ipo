@@ -5,7 +5,10 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from capcheck.audit.chain import AuditLog, InMemoryAuditStore
+from capcheck.audit.checkpoints import Checkpoints, FileSink, MemorySink, load_key
 from capcheck.config import get_settings
 from capcheck.ingest.scan import ClamdScanner, NoScanner, VirusScanner
 from capcheck.ingest.storage import LocalStore, ObjectStore, S3Store
@@ -35,6 +38,19 @@ def get_audit_log() -> AuditLog:
 
         return AuditLog(PostgresAuditStore(_engine()))
     return AuditLog(InMemoryAuditStore())
+
+
+@lru_cache
+def get_checkpoints() -> Checkpoints | None:
+    """Signed audit checkpoints. Off with PostgreSQL and no key; with the in-memory store and no
+    key, a key made for the life of the process (the log itself lives no longer)."""
+    s = get_settings()
+    sink = FileSink(s.audit_checkpoint_path) if s.audit_checkpoint_path else MemorySink()
+    if s.audit_signing_key_path:
+        return Checkpoints(load_key(s.audit_signing_key_path), sink)
+    if s.repository != "postgres":
+        return Checkpoints(Ed25519PrivateKey.generate(), sink, ephemeral=True)
+    return None
 
 
 @lru_cache

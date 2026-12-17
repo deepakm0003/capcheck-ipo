@@ -171,7 +171,36 @@ def test_maker_checker_flow(env):
     assert client.post(f"/api/ipos/{ipo_id}/exports/working.xlsx").headers["x-capcheck-approval"] == "stale"
     actions = [e.action for e in audit.store.all()]
     assert {"field_reviewed", "inputs_saved", "submitted_for_approval", "submission_approved"} <= set(actions)
-    assert client.get("/api/audit/verify").json()["ok"]
+    verified = client.get("/api/audit/verify").json()
+    assert verified["ok"] and verified["checkpoint"]["ok"] and verified["checkpoint"]["count"] == 1
+    approved_seq = next(e.seq for e in audit.store.all() if e.action == "submission_approved")
+    assert verified["checkpoint"]["seq"] == approved_seq  # signed right after the decision
+    # Deleting the newest events leaves an intact chain; the signed checkpoint still catches it.
+    del audit.store._events[approved_seq - 1:]
+    verified = client.get("/api/audit/verify").json()
+    assert not verified["ok"] and "log truncated" in verified["checkpoint"]["reason"]
+
+
+def test_admin_signs_a_checkpoint_and_checkpoints_persist_to_a_file(env, tmp_path):
+    from capcheck.audit.checkpoints import Checkpoints, FileSink, load_key, new_key
+
+    client, _, audit, _ = env
+    assert client.post("/api/audit/checkpoints").status_code == 403  # makers cannot
+    sign_in(client, "admin.1")
+    r = client.post("/api/audit/checkpoints")
+    assert r.status_code == 201 and r.json()["public_key_pem"].startswith("-----BEGIN PUBLIC KEY-----")
+    assert client.get("/api/audit/verify").json()["checkpoint"]["ok"]
+    # The file sink appends one line per checkpoint; a new process reads the latest back.
+    new_key(tmp_path / "k.pem")
+    with pytest.raises(SystemExit):
+        new_key(tmp_path / "k.pem")  # never overwritten
+    first = Checkpoints(load_key(tmp_path / "k.pem"), FileSink(tmp_path / "cp.jsonl"))
+    first.issue(audit)
+    audit.record(actor="maker.1", role="maker", action="later_event", entity="ipo")
+    first.issue(audit)
+    again = Checkpoints(load_key(tmp_path / "k.pem"), FileSink(tmp_path / "cp.jsonl"))
+    latest, result = again.verify(audit)
+    assert again.sink.count() == 2 and latest.seq == len(audit.store.all()) and result.ok
 
 
 def test_checker_who_reviewed_a_field_cannot_approve(env):

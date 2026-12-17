@@ -27,7 +27,7 @@ def note_for(fields, inputs=INPUTS):
     w = build_working(IPO, fields)
     policy = load_policy()
     facts = replace(w.facts, **{k: (v if k in ("rating", "rating_outlook") else Decimal(v))
-                                for k, v in inputs.items()})
+                                for k, v in inputs.items() if hasattr(w.facts, k)})
     return build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
                       policy_result=evaluate(IPO, facts, policy), policy=policy,
                       capacity=capacity(IPO, facts, policy), inputs=inputs, inputs_by="maker.1", inputs_version=1,
@@ -196,6 +196,53 @@ def test_proposal_and_limits_sections():
     data = build_note_docx(note)
     text = "\n".join(c.text for t in Document(io.BytesIO(data)).tables for r in t.rows for c in r.cells)
     assert "Room after (₹ cr)" in text
+
+
+
+def test_portfolio_holdings_and_the_analysts_rationale():
+    book = {"as_of": "2026-09-30", "capital_and_reserves_crore": "5000", "lines": [
+        {"id": "dcme", "name": "Direct capital market exposure", "kind": "regulatory",
+         "basis": "capital_and_reserves", "pct": "20", "current_exposure_crore": "130.50"}],
+        "holdings": [{"group": "existing_equity", "name": "Company A", "amount_crore": "10.25"},
+                     {"group": "existing_equity", "name": "Company B", "amount_crore": "0.25"},
+                     {"group": "mainboard_ipo", "name": "Company C", "amount_crore": "120"}],
+        "holdings_reconcile": {"dcme": "total"}}
+    rationale = "Proposed by the analyst: apply up to the amount above, for the reasons in sections 3 and 4."
+    note = note_for(tonbo_like(), inputs={**INPUTS, "limits_book": book, "analyst_rationale": rationale})
+    limits = next(s for s in note.sections if s.id == "limits")
+    table = next(b for b in limits.blocks if isinstance(b, Table) and b.columns[0] == "Portfolio exposure")
+    labels = [r.label.strip() for r in table.rows]
+    assert labels == ["Existing equity", "Company A", "Company B", "Main board IPOs", "Company C", "SME IPOs", "Total"]
+    assert note.refs["C-hold-existing_equity"].text == "₹10.50 crore"
+    assert note.refs["C-hold-sme_ipo"].text == "₹0.00 crore"
+    assert note.refs["C-hold-total"].text == "₹130.50 crore"
+    assert note.refs["I-hold-0"].kind == "INPUT" and note.refs["I-hold-0"].entered_by == "maker.1"
+    words = [text_of(note, p) for p in limits.blocks if isinstance(p, Para)]
+    assert words == ["The positions add up to ₹130.50 crore, the current exposure the limits book states for "
+                     "Direct capital market exposure."]
+    decision = next(s for s in note.sections if s.id == "decision")
+    para = next(p for p in decision.blocks if isinstance(p, Para) and p.heading and "rationale" in p.heading)
+    assert para.labels == ["INPUT"] and text_of(note, para) == rationale
+    # a total that differs from the book's stated exposure is flagged with both figures cited
+    book["lines"][0]["current_exposure_crore"] = "140"
+    book["lines"].append({"id": "board", "name": "Main board total", "kind": "internal", "basis":
+                          "capital_and_reserves", "pct": "15", "current_exposure_crore": "120"})
+    book["holdings_reconcile"]["board"] = "mainboard_ipo"
+    note = note_for(tonbo_like(), inputs={**INPUTS, "limits_book": book})
+    limits = next(s for s in note.sections if s.id == "limits")
+    flag, ok = [p for p in limits.blocks if isinstance(p, Para)]
+    assert flag.tone == "flag" and "reconcile" in text_of(note, flag) and "₹140 crore" in text_of(note, flag)
+    assert ok.tone == "ok" and text_of(note, ok).startswith("The main board IPO positions add up to ₹120.00 crore")
+    decision = next(s for s in note.sections if s.id == "decision")
+    missing = next(p for p in decision.blocks if isinstance(p, Para) and p.heading and "rationale" in p.heading)
+    assert missing.tone == "flag" and "never drafts it" in text_of(note, missing)
+    for para in paragraphs(note):
+        for part in para.parts:
+            if part.text:
+                assert not re.search(r"\d", PERIOD_NAMES.sub("", part.text)), part.text
+    data = build_note_docx(note)
+    text = "\n".join(c.text for t in Document(io.BytesIO(data)).tables for r in t.rows for c in r.cells)
+    assert "Portfolio exposure" in text and "Company C" in text
 
 
 # --- the bank's format ---------------------------------------------------------------------

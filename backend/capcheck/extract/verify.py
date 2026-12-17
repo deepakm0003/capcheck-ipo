@@ -35,7 +35,7 @@ from capcheck.domain.records import (
     ValidationStatus,
 )
 from capcheck.extract.basis import BasisStatement
-from capcheck.extract.candidates import Candidate, FieldSpec, bare, loose_key
+from capcheck.extract.candidates import Candidate, FieldSpec, bare, compact_key, loose_key
 from capcheck.pdf.model import Page
 
 _MONEY = {Unit.RUPEE, Unit.THOUSAND, Unit.LAKH, Unit.MILLION, Unit.CRORE, Unit.BILLION}
@@ -248,7 +248,9 @@ def _agree(cands: list[Candidate]) -> tuple[bool, str]:
         return all(v is None for v in values), ""
     units = {c.unit for c in cands}
     if any(isinstance(v, str) for v in values):  # a name printed in capitals on the cover, in title case inside
-        return len({loose_key(str(v)) for v in values}) == 1, ""
+        # Spacing is ignored: a wrapped column can split one token, so a printing may carry a
+        # space the other does not.
+        return len({compact_key(str(v)) for v in values}) == 1, ""
     exponents = {v.as_tuple().exponent for v in values}
     if len(exponents) > 1 and len(units) == 1:
         coarse = Decimal(1).scaleb(max(exponents))
@@ -297,8 +299,12 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
     passed += ["anchor", "round_trip", "unit"]
     # Report the most precise printing; among equals, the first found (sections are searched
     # in order of authority, and max() keeps the first of equal keys).
+    # For text, the printing with the fewest spaces: a line wrap can add a space inside a
+    # token, never remove one.
     def decimals(c: Candidate) -> int:
-        return -c.value.as_tuple().exponent if isinstance(c.value, Decimal) else -1
+        if isinstance(c.value, Decimal):
+            return -c.value.as_tuple().exponent
+        return -1 - str(c.value).count(" ") if isinstance(c.value, str) else -1
 
     best = max(good, key=decimals)
     # The record cites the printing whose text holds the stored value: the precise one first.

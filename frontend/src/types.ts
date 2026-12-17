@@ -175,6 +175,14 @@ export interface LimitLine {
 export interface LimitsBook {
   as_of?: string | null; source?: string | null; net_worth_crore?: string | null;
   capital_and_reserves_crore?: string | null; capital_funds_crore?: string | null; lines: LimitLine[];
+  holdings?: Holding[];
+  /** limit id -> which holdings sum makes up its current exposure */
+  holdings_reconcile?: Record<string, "total" | Holding["group"]>;
+}
+
+/** One position behind the current exposure (the note's portfolio exposure table). */
+export interface Holding {
+  group: "existing_equity" | "mainboard_ipo" | "sme_ipo"; name: string; amount_crore: string;
 }
 
 export interface LimitResult {
@@ -195,6 +203,7 @@ export interface AnalystInputs {
   sector_industry?: string | null; expected_listing_premium?: string | null; tentative_listing_date?: string | null;
   expected_pat_next_fy_crore?: string | null;
   rbi_defaulter_check?: "not on the list" | "on the list" | null; rbi_defaulter_checked_on?: string | null;
+  analyst_rationale?: string | null;
 }
 
 export interface InputsOut {

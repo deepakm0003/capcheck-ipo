@@ -66,7 +66,8 @@ class Settings(BaseSettings):
     # Comma-separated maker and checker accounts that can be opened with one click on the sign-in
     # page, for a demonstration. Empty (the default) turns this off; admin accounts never qualify.
     demo_users: str = ""
-    audit_signing_key_path: str | None = None
+    audit_signing_key_path: str | None = None  # Ed25519 PEM key that signs audit checkpoints
+    audit_checkpoint_path: str | None = None  # append-only file of checkpoints, outside the database
 
     max_upload_mb: int = 60
     max_pdf_pages: int = 800

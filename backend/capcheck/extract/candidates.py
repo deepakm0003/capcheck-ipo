@@ -205,6 +205,13 @@ def loose_key(printed: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text_key(printed).casefold()).strip()
 
 
+def compact_key(printed: str) -> str:
+    """Two printings of one name compare with every space and punctuation mark removed. A table
+    column can wrap inside a single token: the main anchor table prints a fund code as
+    "PENSPRESER10" with "4" on the next line, where the insurer table prints "PENSPRESER104"."""
+    return re.sub(r"[^a-z0-9]+", "", text_key(printed).casefold())
+
+
 def _is_token(word: Word, token: str) -> bool:
     """The printed word is the value itself, allowing a currency sign or trailing punctuation
     ("₹700.00/-" prints the Indian rupee suffix)."""

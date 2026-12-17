@@ -16,7 +16,13 @@ from uuid import UUID
 
 from capcheck.domain.dates import long_date
 from capcheck.domain.records import CalculatedMetric, ComplianceStatus, ComplianceTest, ExtractedField
-from capcheck.engine.allotment import SUBSCRIPTION_FIELDS, AllotmentPlan, LimitResult, SubscriptionStatus
+from capcheck.engine.allotment import (
+    HOLDING_GROUPS,
+    SUBSCRIPTION_FIELDS,
+    AllotmentPlan,
+    LimitResult,
+    SubscriptionStatus,
+)
 from capcheck.engine.anchor import AnchorAnalysis
 from capcheck.engine.band import PriceBand
 from capcheck.engine.valuation import Valuation
@@ -477,7 +483,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
                             blocks=[p for p in points if p is not None]))
 
     # --- 5. Limits and current exposure (Deepak's table, kept as is) ---------------------
-    limit_blocks = _limits(b, limits, inp, inputs, inputs_by, inputs_version)
+    limit_blocks = [*_limits(b, limits, inp, inputs, inputs_by, inputs_version),
+                    *_holdings(b, inputs, inputs_by, inputs_version)]
     sections.append(Section(id="limits", title="Limits and current exposure summary", blocks=limit_blocks or [
         Para(labels=[], tone="flag", parts=[Part(text="The bank's limits book has not been entered, so the limits "
                                                      "and the current exposure are not shown.")])]))
@@ -510,7 +517,7 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
     pol_rows.append(Row(label="RBI defaulter list (manual check)", labels=["INPUT"] if rbi else [], cells=[
         Part(text="Issuer and promoters not on the RBI list of defaulters; a person checks and records it"),
         Part(ref=rbi) if rbi else Part(text="not yet checked"), Part(text=STATUS_WORDS[rbi_status]), None]))
-    used_inputs = [r for r in inp.values() if r]
+    used_inputs = [r for k, r in inp.items() if r and k != "analyst_rationale"]  # the rationale has its own place
     policy_blocks: list[Any] = [Table(
         columns=["Particulars", "Policy guideline", "This issue", "Result", "Headroom (₹ cr)"], rows=pol_rows,
         caption=f"Policy {policy_version}. Conclusion: {policy_result.conclusion}. The checks are designed to "
@@ -538,6 +545,16 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
                  f"{_no_digits(t.reason)}.")]))
     if cap_ref:
         decision_blocks.append(b.para("Within the bank's limits the most it can be allotted is ", R(cap_ref), "."))
+    if inp.get("analyst_rationale"):
+        decision_blocks.append(Para(heading="Analyst's recommendation and rationale", labels=["INPUT"],
+                                    parts=[Part(ref=inp["analyst_rationale"])]))
+        decision_blocks.append(Para(labels=[], parts=[Part(
+            text="Written by the analyst (Appendix C names who entered it and when). CapCheck and the AI do not "
+                 "draft, change or check this text; any figure in it is the analyst's own.")]))
+    else:
+        decision_blocks.append(Para(heading="Analyst's recommendation and rationale", labels=[], tone="flag",
+                                    parts=[Part(text="Not written yet. The analyst writes it in their own words "
+                                                     "under Analyst inputs; CapCheck never drafts it.")]))
     checked = (f"{dec.checker_id}, {dec.created_at:%d %b %Y}" if dec and approval.state == "approved"
                else "awaiting a checker")
     submitted = f"{sub.submitted_by}, {sub.created_at:%d %b %Y}" if sub else "not yet submitted"
@@ -1095,6 +1112,69 @@ def _limits(b: _Builder, limits: Sequence[LimitResult], inp: dict[str, str | Non
                            "Room after (₹ cr)", "Result"], rows=rows,
                   caption=f"From the bank's limits book as of {as_of}, entered by {by}, version {version}. "
                           "Room after = limit − current exposure − this application; not a bid suggestion.")]
+
+
+def _holdings(b: _Builder, inputs: dict[str, Any], by: str | None, version: int) -> list[Any]:
+    """The positions behind the current exposure, from the limits book: each one an analyst
+    input, each group and the total a sum, and the total set against the current exposure the
+    book states for its regulatory limits."""
+    book = inputs.get("limits_book") or {}
+    holdings = book.get("holdings") or []
+    if not holdings:
+        return []
+    as_of = book.get("as_of") or "date not stated"
+    rows: list[Row] = []
+    group_refs: list[str] = []
+    for group, title in HOLDING_GROUPS.items():
+        members = [(i, h) for i, h in enumerate(holdings) if h.get("group") == group]
+        refs = [b.book_input(f"I-hold-{i}", f"{title}: {h['name']}", Decimal(str(h["amount_crore"])), "INR crore",
+                             by, version, f"limits book as of {as_of}") for i, h in members]
+        total = sum((Decimal(str(h["amount_crore"])) for _, h in members), Decimal(0))
+        sub_ref = b.derived(f"C-hold-{group}", f"{title}: total", total, "INR crore", 2,
+                            f"sum of the {len(members)} {title.lower()} positions" if members else "none listed",
+                            refs)
+        group_refs.append(sub_ref)  # type: ignore[arg-type]
+        rows.append(Row(label=title, labels=b.labels([sub_ref]), cells=[Part(ref=sub_ref)]))
+        for (_, h), ref in zip(members, refs, strict=True):
+            rows.append(Row(label=f"    {h['name']}", labels=b.labels([ref]), cells=[Part(ref=ref)]))
+    grand = sum((Decimal(str(h["amount_crore"])) for h in holdings), Decimal(0))
+    total_ref = b.derived("C-hold-total", "Portfolio exposure: total", grand, "INR crore", 2,
+                          "existing equity + main board IPOs + SME IPOs", group_refs)
+    rows.append(Row(label="Total", labels=b.labels([total_ref]), cells=[Part(ref=total_ref)]))
+    blocks: list[Any] = [Table(columns=["Portfolio exposure", "₹ crore"], rows=rows,
+                               caption=f"Portfolio tentative exposure, from the bank's limits book as of {as_of}, "
+                                       f"entered by {by}, version {version}.")]
+    sums = {"total": (grand, total_ref), **{g: (sum((Decimal(str(h["amount_crore"])) for h in holdings
+                                                    if h.get("group") == g), Decimal(0)), ref)
+                                            for g, ref in zip(HOLDING_GROUPS, group_refs, strict=True)}}
+    lines = {line.get("id"): line for line in book.get("lines") or []}
+    reconcile = book.get("holdings_reconcile") or {}
+    if not reconcile:
+        blocks.append(Para(labels=[], parts=[Part(text="The limits book does not say which limit these positions "
+                                                       "make up, so they are not reconciled to a stated exposure.")]))
+    for line_id, which in reconcile.items():
+        line = lines.get(line_id)
+        if line is None or which not in sums:
+            blocks.append(Para(labels=[], tone="flag", parts=[Part(
+                text=f"The limits book reconciles the positions to '{line_id}', which is not one of its limits.")]))
+            continue
+        value, ref = sums[which]
+        what = {"total": "The positions add up to ", "existing_equity": "The existing equity positions add up to ",
+                "mainboard_ipo": "The main board IPO positions add up to ",
+                "sme_ipo": "The SME IPO positions add up to "}[which]
+        stated = line.get("current_exposure_crore")
+        if stated is None:
+            blocks.append(b.para(what, (ref,), f"; the limits book states no current exposure for {line['name']}.",
+                                 tone="flag"))
+        elif Decimal(str(stated)) == value:
+            blocks.append(b.para(what, (ref,), f", the current exposure the limits book states for {line['name']}.",
+                                 tone="ok"))
+        else:
+            stated_ref = b.book_input(f"I-hold-stated-{line_id}", f"{line['name']}: current exposure",
+                                      Decimal(str(stated)), "INR crore", by, version, f"limits book as of {as_of}")
+            blocks.append(b.para(what, (ref,), ", but the limits book states a current exposure of ", (stated_ref,),
+                                 f" for {line['name']}. A person should reconcile the two.", tone="flag"))
+    return blocks
 
 
 def _valuation(b: _Builder, v: Valuation | None, w: Working) -> Section | None:

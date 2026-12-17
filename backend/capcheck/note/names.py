@@ -252,6 +252,7 @@ INPUT_NAMES: dict[str, tuple[str, str]] = {  # key -> (name, unit)
     "tentative_listing_date": ("Tentative listing date", "date"),
     "rbi_defaulter_check": ("RBI defaulter list check", "text"),
     "rbi_defaulter_checked_on": ("RBI defaulter list checked on", "date"),
+    "analyst_rationale": ("Analyst's recommendation and rationale", "text"),
     "application_crore": ("Application amount", "INR crore"),
     "cost_of_funds_pct": ("Cost of funds (a year)", "percent"),
     "days_blocked": ("Days the bid money is blocked", "count"),

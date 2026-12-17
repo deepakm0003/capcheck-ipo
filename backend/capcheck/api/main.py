@@ -36,6 +36,7 @@ from capcheck.api.deps import (
     AdminDep,
     AuditDep,
     CheckerDep,
+    CheckpointsDep,
     MakerDep,
     PreparerOrCheckerDep,
     RepoDep,
@@ -838,6 +839,9 @@ class AnalystInputs(BaseModel):
     tentative_listing_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     rbi_defaulter_check: Literal["not on the list", "on the list"] | None = None
     rbi_defaulter_checked_on: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    # The committee note's recommendation and rationale: the analyst's own words. CapCheck and the
+    # AI never draft, change or check it; the note prints it as an analyst input.
+    analyst_rationale: str | None = Field(default=None, max_length=4000)
 
 
 # Analyst inputs that feed the allotment plan and limits table, not the policy facts directly.
@@ -845,7 +849,7 @@ PLAN_INPUTS = {"application_crore", "oversubscription_times", "limits_book", "co
                "tier1_capital_crore", "cme_aggregate_exposure_crore", "cme_direct_exposure_crore"}
 # Analyst inputs that appear only in the IC note.
 NOTE_INPUTS = {"sector_industry", "expected_listing_premium", "tentative_listing_date", "rbi_defaulter_check",
-               "rbi_defaulter_checked_on", "expected_pat_next_fy_crore"}
+               "rbi_defaulter_checked_on", "expected_pat_next_fy_crore", "analyst_rationale"}
 
 
 class PolicyResultOut(BaseModel):
@@ -1141,7 +1145,35 @@ def all_audit(audit: AuditDep, _user: AdminDep, limit: Annotated[int, Query(ge=1
 
 
 @app.get("/api/audit/verify")
-def audit_verify(audit: AuditDep, _user: UserDep) -> dict:
+def audit_verify(audit: AuditDep, checkpoints: CheckpointsDep, _user: UserDep) -> dict:
+    """The hash chain, and the log against the latest signed checkpoint: the chain alone cannot
+    show that the newest events were not deleted or the whole chain rebuilt."""
     result = verify_chain(audit.store.all())
-    return {"ok": result.ok, "checked": result.checked, "first_bad_seq": result.first_bad_seq,
-            "reason": result.reason}
+    out: dict[str, Any] = {"ok": result.ok, "checked": result.checked, "first_bad_seq": result.first_bad_seq,
+                           "reason": result.reason, "checkpoint": None}
+    if checkpoints is None:
+        out["checkpoint"] = {"configured": False, "reason": "no signing key configured; only the chain is checked"}
+        return out
+    latest, against = checkpoints.verify(audit)
+    if latest is None or against is None:
+        out["checkpoint"] = {"configured": True, "count": 0, "ephemeral": checkpoints.ephemeral,
+                             "reason": "no checkpoint signed yet; one is signed after each checker decision"}
+        return out
+    out["ok"] = result.ok and against.ok
+    out["checkpoint"] = {"configured": True, "count": checkpoints.sink.count(), "ephemeral": checkpoints.ephemeral,
+                         "seq": latest.seq, "head_hash": latest.head_hash, "issued_at": latest.issued_at,
+                         "ok": against.ok, "reason": against.reason}
+    return out
+
+
+@app.post("/api/audit/checkpoints", status_code=201)
+def audit_checkpoint(audit: AuditDep, checkpoints: CheckpointsDep, user: AdminDep) -> dict:
+    """Sign the log's head now (admins). Also done after each checker decision."""
+    if checkpoints is None:
+        raise HTTPException(status_code=409, detail="no audit signing key is configured")
+    cp = checkpoints.issue(audit)
+    if cp is None:
+        raise HTTPException(status_code=409, detail="the audit log is empty")
+    audit.record(actor=user.name, role=user.role.value, action="audit_checkpoint_signed", entity="audit",
+                 after={"seq": cp.seq, "head_hash": cp.head_hash})
+    return {**cp.to_dict(), "public_key_pem": checkpoints.public_key_pem()}

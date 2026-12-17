@@ -18,7 +18,7 @@ RUN pip install --upgrade pip && pip install .
 
 # Run as an unprivileged user.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin capcheck \
-    && mkdir /documents && chown 10001 /documents  # the documents volume takes this owner
+    && mkdir /documents /audit && chown 10001 /documents /audit  # the volumes take this owner
 USER 10001
 
 EXPOSE 8000

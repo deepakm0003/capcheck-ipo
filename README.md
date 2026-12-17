@@ -16,8 +16,8 @@ Team IIIT Delhi · AUreka 2026 · UC2 (AI-Powered IPO Note and Investment Workin
 ## Status
 
 Round 3 prototype (submission 20 Dec 2026). Measured on the five public Tonbo documents (RHP, price band
-advertisement, anchor allocation letter, two NSE sheets): 509 values in hand-built answer keys, 0 wrong values
-marked verified, 429 of 503 verified automatically (85.3%) and the rest sent to a person; 6 of 6 RHP
+advertisement, anchor allocation letter, two NSE sheets): 510 values in hand-built answer keys, 0 wrong values
+marked verified, 432 of 504 verified automatically (85.7%) and the rest sent to a person; 6 of 6 RHP
 placeholders ([●]) recognised. A figure invented where the document prints [●] counts as a wrong value.
 Tonbo is the development case; other IPOs have not been scored yet.
 
@@ -27,7 +27,7 @@ Tonbo is the development case; other IPOs have not been scored yet.
 | Decimal calculation engine with lineage and math exceptions | done, tested |
 | Policy-as-code engine: 7 mandatory checks, headroom, binding limit | done, tested |
 | Tamper-evident audit log (hash chain, verified through the API) | done, tested |
-| Ed25519-signed checkpoints | signing and verification implemented and tested; not yet issued by the running app |
+| Ed25519-signed checkpoints | signed after each checker decision and checked by `/api/audit/verify`; kept on the `audit` volume (S3 Object Lock on AWS not built yet) |
 | API skeleton (health, AI kill switch, policy, audit verify) | done, tested |
 | PostgreSQL schema, append-only triggers, maker-checker constraint | done, tested |
 | Secure upload: PDF checks, removal of active content (scripts, launch and link actions, also inline), file registry | done, tested |
@@ -62,8 +62,9 @@ Tonbo is the development case; other IPOs have not been scored yet.
   conflicting sources go to a conflict register for a reviewer.
 - **Policy as code:** versioned YAML rules with clause references, confirmed by a checker
   before the engine gives an automated conclusion.
-- **Tamper-evident history:** every event is hash-chained to the one before. Ed25519-signed
-  checkpoints, held outside the database, are implemented but not yet issued on a schedule.
+- **Tamper-evident history:** every event is hash-chained to the one before. After each checker
+  decision the app signs a checkpoint with an Ed25519 key the database never holds; the audit check
+  compares the log with it, which catches deleted recent events and a rebuilt chain.
 - **Data stays in the bank:** confidential documents are processed only by local models;
   an AI kill switch offers remote, local-only and deterministic-only modes.
 

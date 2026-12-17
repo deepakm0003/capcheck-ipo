@@ -7,16 +7,18 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 
 from capcheck.audit.chain import AuditLog
+from capcheck.audit.checkpoints import Checkpoints
 from capcheck.auth import Role, User, UserDirectory, read_token
 from capcheck.config import get_settings
 from capcheck.ingest.scan import VirusScanner
 from capcheck.ingest.storage import ObjectStore
-from capcheck.services import get_audit_log, get_repo, get_scanner, get_store
+from capcheck.services import get_audit_log, get_checkpoints, get_repo, get_scanner, get_store
 from capcheck.store.repo import Repository
 
 RepoDep = Annotated[Repository, Depends(get_repo)]
 StoreDep = Annotated[ObjectStore, Depends(get_store)]
 AuditDep = Annotated[AuditLog, Depends(get_audit_log)]
+CheckpointsDep = Annotated[Checkpoints | None, Depends(get_checkpoints)]
 ScannerDep = Annotated[VirusScanner, Depends(get_scanner)]
 
 
