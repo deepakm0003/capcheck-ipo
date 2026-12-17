@@ -329,6 +329,14 @@ def _date_rows(page: Page) -> list[tuple[int, str | None, bool, list[Word]]]:
     return out
 
 
+def _cell_label(heading: str, row: str) -> str:
+    """What a table cell means, for a person or the AI label check: its column heading and its
+    row. In these tables the heading says what the figure is (for example "Diluted EPS") and the
+    row says whose or which date, so the row alone would read as a date or a company name."""
+    heading, row = " ".join(heading.split()), " ".join(row.split())
+    return (f"{heading} (row: {row})" if heading else row)[:160]
+
+
 def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str], Decimal]]:
     """Candidates from the date-row tables, and the weight printed against each period (used to
     recompute the weighted averages)."""
@@ -388,7 +396,8 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
                     id=_candidate_id(fld, page.number, w.bbox, None if weighted else period), field=fld,
                     period=None if weighted else period, value=value, placeholder=False, unit=unit,
                     printed=w.text, page=page.number, bbox=w.bbox, quote=quote, section=SECTION,
-                    label=quote[:120]))
+                    # The column heading carries the meaning; the row only names the date.
+                    label=_cell_label(g.text, " ".join(x.text for x in lines[li][:len(lines[li]) - len(words)]))))
     return cands, weights
 
 
@@ -435,7 +444,7 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
                 out.add(Candidate(
                     id=_candidate_id(fld, page.number, w.bbox, period), field=fld, period=period, value=value,
                     placeholder=False, unit=unit, printed=w.text, page=page.number, bbox=w.bbox, quote=r.quote,
-                    section=SECTION, label=r.name))
+                    section=SECTION, label=_cell_label(table.headings.get(key, ""), r.name)))
             if r.is_issuer:
                 continue
             for suffix, text in (("name", r.name), ("basis", r.basis)):

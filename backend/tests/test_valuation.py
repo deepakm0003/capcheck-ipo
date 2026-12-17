@@ -465,3 +465,18 @@ def test_forward_price_to_book_the_banks_way(tmp_path):
     assert xl.evaluate(f"Valuation!C{r}") == pytest.approx(float(pb.result))
     labels = [wb["Reconciliation"].cell(i, 1).value for i in range(6, wb["Reconciliation"].max_row + 1)]
     assert "pb_forward (cap price)" in labels
+
+
+def test_basis_table_cells_are_labelled_by_column_heading_and_row():
+    """The AI label check judges a value by its label. In the Basis chapter's tables the column
+    heading says what a figure is and the row only names a date or a company, so the label must
+    carry both, and never the figures on the row."""
+    r = by_key(analyse_pdf(basis_pdf(), "rhp"))
+    labels = {s.label for s in r[("eps_basic", "FY26")].sources}
+    assert any(lbl.startswith("Basic EPS") and lbl.endswith("(row: March 31, 2026)") for lbl in labels), labels
+    assert any("EPS Basic" in lbl and "(row: Our Company" in lbl for lbl in labels), labels
+    assert not any("12.00" in lbl for lbl in labels)  # the row's figures stay out of the label
+    revenue = r[("revenue_from_operations", "FY26")].sources[0].label
+    assert revenue.startswith("Revenue from operations") and "(row: Our Company" in revenue
+    peer = r[("peer_01_revenue", None)].sources[0].label
+    assert peer.startswith("Revenue from operations") and peer.endswith("(row: Alpha Defence Systems Limited)")
