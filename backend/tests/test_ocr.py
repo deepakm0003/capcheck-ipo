@@ -26,6 +26,7 @@ from capcheck.pdf.ocr import (
 from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
 from capcheck.pipeline.extraction import analyse_pdf, cross_check_documents, default_ocr
 from capcheck.store.repo import DocumentRecord, InMemoryRepository, IPORecord
+from tests.scan_pdf import HEIGHT as HEIGHT_PT
 from tests.scan_pdf import FakeOCR, scan_pdf, text_pdf, words_of
 
 PUBLIC = "../../data_pack/public"
@@ -126,6 +127,33 @@ def test_an_engine_failure_leaves_the_page_unread(caplog):
     with PyMuPDFBackend(scan_pdf(AD), ocr=Broken()) as backend:
         page = backend.read_page(0)
     assert page.needs_ocr and not page.ocr and "no language data" in caplog.text
+
+
+def test_a_scan_drawn_smaller_than_the_sheet_is_still_read():
+    """A filing that draws each scanned page at about 70% of the sheet: the picture covers a
+    little under half of it, and the page has no text at all."""
+    engine = FakeOCR(words_of(text_pdf(AD)))
+    with PyMuPDFBackend(scan_pdf(AD, frame=0.68), ocr=engine) as backend:
+        page = backend.read_page(0)
+    assert 0.45 < page.image_coverage < 0.5
+    assert page.ocr and engine.calls == 1 and "PRICE BAND" in page.text
+
+
+def test_the_printed_number_is_found_in_the_footer_of_a_smaller_picture():
+    """The picture ends at 68% of the sheet, so its footer is well above the sheet's own footer
+    band. A number in the middle of the page is not a page number."""
+    bottom = HEIGHT_PT * 0.68
+    words = [("Offer", (60.0, 200.0, 90.0, 210.0)), ("2026", (100.0, 300.0, 125.0, 310.0)),
+             ("31", (190.0, bottom - 18, 200.0, bottom - 10))]
+    with PyMuPDFBackend(scan_pdf(AD, frame=0.68), ocr=FakeOCR([words])) as backend:
+        page = backend.read_page(0)
+    assert page.ocr and page.printed_number == 31
+
+
+def test_a_full_sheet_scan_keeps_its_footer_band():
+    words = [("2026", (100.0, 300.0, 125.0, 310.0)), ("7", (295.0, 815.0, 300.0, 825.0))]
+    with PyMuPDFBackend(scan_pdf(AD), ocr=FakeOCR([words])) as backend:
+        assert backend.read_page(0).printed_number == 7
 
 
 def test_a_page_with_a_text_layer_is_never_sent_to_the_engine():

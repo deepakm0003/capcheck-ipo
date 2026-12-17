@@ -20,6 +20,9 @@ class HiddenReason(StrEnum):
     WHITE = "white text on a white page"
 
 
+SCAN_COVERAGE = 0.25  # share of the page an image must cover for a page without text to count as a scan
+
+
 @dataclass(frozen=True)
 class Word:
     text: str
@@ -61,7 +64,9 @@ class Page:
 
     @property
     def needs_ocr(self) -> bool:
-        return len(self.text.strip()) < 30 and self.image_coverage > 0.5
+        """No text layer, and a picture where the text would be. Some filings draw the scanned
+        page at about 70% of the sheet, so the picture covers just under half of it."""
+        return len(self.text.strip()) < 30 and self.image_coverage > SCAN_COVERAGE
 
     @property
     def lines(self) -> list[str]:

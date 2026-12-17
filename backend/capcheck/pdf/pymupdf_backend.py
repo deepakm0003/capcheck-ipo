@@ -113,12 +113,24 @@ class PyMuPDFBackend:
                         out.append((tuple(span["bbox"]), float(span.get("size", 0.0)), bold))  # type: ignore[arg-type]
         return out
 
-    def _printed_number(self, words: list[Word], height: float) -> int | None:
+    def _printed_number(self, words: list[Word], top: float, bottom: float) -> int | None:
+        """The page number printed in the header or footer band of the area [top, bottom]: the
+        page for a text layer, the scanned picture for a scan (drawn smaller than the sheet in
+        some filings, which puts its footer well above the sheet's)."""
+        band = (bottom - top) * _BAND
         for w in words:
             mid_y = (w.bbox[1] + w.bbox[3]) / 2
-            if (mid_y < height * _BAND or mid_y > height * (1 - _BAND)) and _PAGE_NUMBER.match(w.text):
+            if top <= mid_y <= bottom and (mid_y < top + band or mid_y > bottom - band) and _PAGE_NUMBER.match(w.text):
                 return int(w.text)
         return None
+
+    def _picture_frame(self, page: pymupdf.Page) -> tuple[float, float]:
+        """Top and bottom of the pictures on a scanned page, within the sheet."""
+        boxes = [pymupdf.Rect(info["bbox"]) & page.rect for info in page.get_image_info()]
+        boxes = [r for r in boxes if not r.is_empty]
+        if not boxes:
+            return 0.0, page.rect.height
+        return min(r.y0 for r in boxes), max(r.y1 for r in boxes)
 
     def read_page(self, index: int) -> Page:
         page = self.doc[index]
@@ -143,7 +155,7 @@ class PyMuPDFBackend:
             width=page.rect.width,
             height=page.rect.height,
             words=words,
-            printed_number=self._printed_number(words, page.rect.height),
+            printed_number=self._printed_number(words, 0.0, page.rect.height),
             image_coverage=coverage,
             hidden=hidden,
             ocr_layer=ocr_layer,
@@ -163,5 +175,5 @@ class PyMuPDFBackend:
             log.warning("page %d: OCR failed, left unread: %s", result.number, exc)
             return
         result.words = words_from_ocr(found, 72.0 / dpi)
-        result.printed_number = self._printed_number(result.words, result.height)
+        result.printed_number = self._printed_number(result.words, *self._picture_frame(page))
         result.ocr, result.ocr_engine, result.ocr_confidence = True, self.ocr.name, mean_confidence(found)

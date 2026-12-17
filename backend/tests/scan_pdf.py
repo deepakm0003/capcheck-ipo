@@ -25,14 +25,15 @@ def text_pdf(pages: list[list[str]], *, fontsize: float = 9, leading: float = 18
     return doc.tobytes()
 
 
-def scan_pdf(pages: list[list[str]], *, dpi: int = 200, **kw) -> bytes:
-    """The same pages rendered to grey images and put in a PDF with no text layer."""
+def scan_pdf(pages: list[list[str]], *, dpi: int = 200, frame: float = 1.0, **kw) -> bytes:
+    """The same pages rendered to grey images and put in a PDF with no text layer. `frame` below
+    1 draws each picture smaller than the sheet, from its top left corner, as some filings do."""
     src = pymupdf.open(stream=text_pdf(pages, **kw), filetype="pdf")
     out = pymupdf.open()
     for page in src:
         pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
         new = out.new_page(width=page.rect.width, height=page.rect.height)
-        new.insert_image(new.rect, pixmap=pix)
+        new.insert_image(pymupdf.Rect(0, 0, new.rect.width * frame, new.rect.height * frame), pixmap=pix)
     return out.tobytes()
 
 
