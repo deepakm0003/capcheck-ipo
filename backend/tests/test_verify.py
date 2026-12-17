@@ -138,6 +138,31 @@ def test_broken_identity_demotes_to_amber():
     assert any("total income = revenue" in f and "off by 100.00" in f for f in r.checks_failed)
 
 
+def test_post_offer_shares_are_the_pre_offer_shares_plus_the_fresh_issue():
+    fields = ["issued_capital_shares", "fresh_issue_shares", "post_offer_shares"]
+    d = Doc()
+    for f, printed in zip(fields, ("50,000,000", "4,000,000", "54,000,000"), strict=True):
+        d.add(f, printed, 88, period=None, unit=Unit.COUNT)
+    res = d.run(fields)
+    for f in fields:
+        assert res[(f, None)].confidence is Confidence.GREEN, res[(f, None)].checks_failed
+
+    # A pure offer for sale: fresh issue stated as nil, so the count does not change.
+    d = Doc()
+    d.add("issued_capital_shares", "50,000,000", 88, period=None, unit=Unit.COUNT)
+    d.add("fresh_issue_shares", "Nil", 88, period=None, unit=Unit.COUNT, value=Decimal(0))
+    d.add("post_offer_shares", "54,000,000", 88, period=None, unit=Unit.COUNT)
+    r = d.run(fields)[("post_offer_shares", None)]
+    assert any("computed 50000000 vs stated 54000000" in f for f in r.checks_failed)
+
+    # Fresh issue not found: no check, and no claim that the offer is an offer for sale only.
+    d = Doc()
+    d.add("issued_capital_shares", "50,000,000", 88, period=None, unit=Unit.COUNT)
+    d.add("post_offer_shares", "54,000,000", 88, period=None, unit=Unit.COUNT)
+    res = d.run(["issued_capital_shares", "post_offer_shares"])
+    assert all(r.checks_failed == ["agreement: single location only"] for r in res.values())
+
+
 def test_standalone_basis_is_cited():
     d = Doc()
     d.add("pat", "685.43", 94, period="FY24")

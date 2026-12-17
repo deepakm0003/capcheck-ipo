@@ -150,6 +150,14 @@ def test_fresh_issue_shares_is_zero_when_the_offer_is_stated_to_be_only_an_offer
     cands = extract_candidates(both, sections, [SPEC["fresh_issue_shares"]])
     assert [(c.value, c.stated_zero) for c in cands["fresh_issue_shares"]] == [(Decimal("5000000"), False)] * 2
 
+    # A footnote mark printed after each count.
+    marked = [text_page(88, ["The Offer comprises a Fresh Issue of 3,000,000^ Equity Shares of face value of",
+                             "₹10 each and an Offer for Sale of 7,000,000^ Equity Shares by the Selling Shareholder."])]
+    cands = extract_candidates(marked, SectionMap([section("THE OFFER", 89, 89)], 2, 0),
+                               [SPEC["fresh_issue_shares"], SPEC["offer_for_sale_shares"]])
+    assert [c.value for c in cands["fresh_issue_shares"]] == [Decimal("3000000")]
+    assert [c.value for c in cands["offer_for_sale_shares"]] == [Decimal("7000000")]
+
     # Sized in rupees: [●], not disclosed; and nothing stated at all: nothing extracted.
     placeholder = [text_page(88, ["Fresh Issue(1) Up to [●] Equity Shares of face value of ₹2 each"])]
     cands = extract_candidates(placeholder, SectionMap([section("THE OFFER", 89, 89)], 2, 0),

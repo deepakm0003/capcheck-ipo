@@ -205,8 +205,10 @@ CHECKS = [
     Check("EBITDA margin (reported) = EBITDA / revenue from operations x 100", ("ebitda_reported",
           "revenue_from_operations"), lambda v: v["ebitda_reported"] / v["revenue_from_operations"] * 100,
           "ebitda_margin_reported"),
-    Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
-          ("issued_capital_shares",), lambda v: v["issued_capital_shares"], "post_offer_shares", places=0,
+    # Fresh issue shares are 0 only where the RHP states a pure offer for sale; where they are
+    # not found, or are [●], the check is not run.
+    Check("post-offer shares = pre-offer shares + fresh issue shares", ("issued_capital_shares", "fresh_issue_shares"),
+          lambda v: v["issued_capital_shares"] + v["fresh_issue_shares"], "post_offer_shares", places=0,
           applies_to_periods=False),
     Check("paid-up capital before the offer = issued shares x face value", ("issued_capital_shares", "face_value"),
           lambda v: v["issued_capital_shares"] * v["face_value"], "paid_up_capital_pre_offer", places=2,

@@ -166,7 +166,7 @@ fields:
   # --- Offer terms ----------------------------------------------------------------------
   - id: offer_for_sale_shares
     kind: text
-    pattern: 'Offer for Sale(?:\s*\(\d\))?\s+(?:of\s+)?(?:Not\s+applicable\s+)?(?:Up\s+to\s+)?(?P<value>\[●\]|\d[\d,]{4,})\s+Equity\s+Shares'
+    pattern: 'Offer for Sale(?:\s*\(\d\))?\s+(?:of\s+)?(?:Not\s+applicable\s+)?(?:Up\s+to\s+)?(?P<value>\[●\]|\d[\d,]{4,})[\^*#]*\s+Equity\s+Shares'
     unit: count
     criticality: critical
     sections: [THE OFFER, CAPITAL STRUCTURE]
@@ -176,9 +176,10 @@ fields:
     kind: text
     # The count is [●] when the fresh issue is sized in rupees; 0 when the RHP states that the
     # offer is entirely an offer for sale. Never assumed: an RHP that states neither leaves it blank.
+    # A footnote mark may follow the count ("33,472,253^ Equity Shares").
     # The working reads this field by this name.
     patterns:
-      - 'Fresh Issue(?:\s*\(\d\))?\s+(?:of\s+)?(?:Up\s+to\s+)?(?P<value>\[●\]|\d[\d,]{4,})\s+Equity\s+Shares'
+      - 'Fresh Issue(?:\s*\(\d\))?\s+(?:of\s+)?(?:Up\s+to\s+)?(?P<value>\[●\]|\d[\d,]{4,})[\^*#]*\s+Equity\s+Shares'
     zero_when:
       - 'The (?:Offer|Issue) comprises(?: only)?(?: of)?:?(?: an?)?\s+(?P<value>Offer for Sale)(?:\s+by\b|\s*\(\d\)|\s+of\s+(?:up\s+to\s+)?\d|\.)'
     unit: count
@@ -189,7 +190,7 @@ fields:
   - id: employee_reservation_shares
     kind: text
     # [●] when the offer is sized in rupees: the count is fixed only with the price.
-    pattern: 'Employee Reservation Portion(?:\s*\(\d\))?\s+(?:of\s+)?(?:up\s+to\s+)?(?P<value>\[●\]|\d[\d,]*)\s+Equity\s+Shares'
+    pattern: 'Employee Reservation Portion(?:\s*\(\d\))?\s+(?:of\s+)?(?:up\s+to\s+)?(?P<value>\[●\]|\d[\d,]*)[\^*#]*\s+Equity\s+Shares'
     unit: count
     criticality: non_critical
     sections: [THE OFFER, CAPITAL STRUCTURE, OFFER STRUCTURE]

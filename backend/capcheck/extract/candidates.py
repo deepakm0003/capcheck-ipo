@@ -208,7 +208,7 @@ def loose_key(printed: str) -> str:
 def _is_token(word: Word, token: str) -> bool:
     """The printed word is the value itself, allowing a currency sign or trailing punctuation
     ("₹700.00/-" prints the Indian rupee suffix)."""
-    return word.text.strip(",.;*#%\"“”").removesuffix("/-").removeprefix("₹") == token
+    return word.text.strip(",.;*#^%\"“”").removesuffix("/-").removeprefix("₹") == token
 
 
 def bare(text: str) -> str:
