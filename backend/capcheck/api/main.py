@@ -296,6 +296,23 @@ def create_ipo(body: IPOIn, repo: RepoDep, audit: AuditDep, user: MakerDep) -> I
     return _ipo_out(ipo)
 
 
+class IPONameIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    issuer_name: str = Field(min_length=2, max_length=300)
+
+
+@app.patch("/api/ipos/{ipo_id}", response_model=IPOOut)
+def rename_ipo(ipo_id: UUID, body: IPONameIn, repo: RepoDep, audit: AuditDep, user: MakerDep) -> IPOOut:
+    """Correct the company name, for example to the one printed on a linked RHP's cover. Recorded in
+    the audit log with the old name; the documents and values are not touched."""
+    before = repo.get_ipo(ipo_id).issuer_name
+    ipo = repo.rename_ipo(ipo_id, body.issuer_name.strip())
+    audit.record(actor=user.name, role=user.role.value, action="ipo_renamed", entity="ipo", entity_id=str(ipo_id),
+                 before={"issuer_name": before}, after={"issuer_name": ipo.issuer_name})
+    return _ipo_out(ipo)
+
+
 @app.get("/api/ipos", response_model=list[IPOOut])
 def list_ipos(repo: RepoDep, _user: UserDep) -> list[IPOOut]:
     return [_ipo_out(i) for i in repo.list_ipos()]
@@ -548,8 +565,9 @@ def get_job(job_id: UUID, repo: RepoDep, _user: UserDep) -> JobOut:
 
 # The order documents are read in. Each is cross-checked against those read before it, so the
 # RHP comes first and the exchange's sheets last.
-RUN_ORDER = ("rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor", "nse_bid_details",
-             "market_snapshot")
+# The abridged prospectus comes after the RHP it summarises, so its figures are checked against it.
+RUN_ORDER = ("rhp", "drhp", "abridged_prospectus", "price_band_ad", "anchor_letter", "nse_post_anchor",
+             "nse_bid_details", "market_snapshot")
 ACTIVE = ("queued", "running", "done")
 
 

@@ -252,3 +252,63 @@ def test_audit_trail_per_ipo_and_whole_log_for_admins(env):
     sign_in(client, "admin.1")
     logins = client.get("/api/audit", params={"action": "login"}).json()
     assert [e["actor"] for e in logins] == ["admin.1", "maker.1"]
+
+
+def test_ipo_can_be_renamed_by_a_maker_and_is_audited(env):
+    """Quick check names an IPO from a linked RHP's cover once it is downloaded."""
+    client, _, audit, _ = env
+    ipo_id = new_ipo(client)
+    r = client.patch(f"/api/ipos/{ipo_id}", json={"issuer_name": "  Steamhouse India Limited "})
+    assert r.status_code == 200, r.text
+    assert client.get(f"/api/ipos/{ipo_id}").json()["issuer_name"] == "Steamhouse India Limited"
+    event = audit.store.all()[-1]
+    assert event.action == "ipo_renamed" and event.before == {"issuer_name": "Tonbo Imaging India Limited"}
+    assert client.patch(f"/api/ipos/{ipo_id}", json={"issuer_name": "X"}).status_code == 422
+    sign_in(client, "checker.1")
+    assert client.patch(f"/api/ipos/{ipo_id}", json={"issuer_name": "Other Ltd"}).status_code == 403
+
+
+AP_PATH = os.environ.get("CAPCHECK_TONBO_AP", "../../data_pack/public/Tonbo_Abridged_Prospectus.pdf")
+
+
+@pytest.mark.skipif(not os.path.exists(AP_PATH), reason="Tonbo abridged prospectus not available")
+def test_abridged_prospectus_is_read_and_agrees_with_the_rhp_key():
+    """The abridged prospectus has no contents page: its tables are read on every page, and every
+    value read must match the hand-built RHP key (none may be verified wrongly)."""
+    from capcheck.evaluation.score import load_key
+    from capcheck.pipeline.extraction import analyse_pdf
+
+    with open(AP_PATH, "rb") as fh:
+        analysis = analyse_pdf(fh.read(), "abridged_prospectus")
+    key = {(v.field, v.period): v.value for v in load_key("eval/answer_keys/tonbo_rhp.yaml").values}
+    compared = 0
+    for r in analysis.results:
+        expected = key.get((r.field, r.period))
+        if r.value is None or expected is None:
+            continue
+        compared += 1
+        assert str(r.value) == str(expected) or Decimal(r.value) == Decimal(expected), (r.field, r.period)
+    assert compared >= 30
+
+
+@pytest.mark.skipif(not (os.path.exists(RHP_PATH) and os.path.exists(AP_PATH)), reason="Tonbo files not available")
+def test_abridged_prospectus_confirms_but_never_lowers_the_rhp(env):
+    """Read after the RHP, the abridged prospectus is a second source: it may confirm values, but it
+    must not send a verified value back to review, and what it leaves out is not 'missing'."""
+    client, *_ = env
+    ipo_id = new_ipo(client)
+    with open(RHP_PATH, "rb") as fh:
+        assert upload(client, ipo_id, fh.read()).status_code == 201
+    assert client.post(f"/api/ipos/{ipo_id}/run", json={"again": False}).status_code == 202
+    before = {(f["field"], f["period"]): f for f in client.get(f"/api/ipos/{ipo_id}/fields").json()["fields"]}
+    with open(AP_PATH, "rb") as fh:
+        r = upload(client, ipo_id, fh.read(), name="Tonbo_Abridged_Prospectus.pdf", doc_type="abridged_prospectus")
+    assert r.status_code == 201, r.text
+    assert client.post(f"/api/ipos/{ipo_id}/run", json={"again": False}).status_code == 202
+    after = {(f["field"], f["period"]): f for f in client.get(f"/api/ipos/{ipo_id}/fields").json()["fields"]}
+    assert set(after) == set(before)  # no new "not found" items from the summary
+    for key, f in before.items():
+        if f["confidence"] == "GREEN":
+            assert after[key]["confidence"] == "GREEN", key
+    promoted = [k for k, f in before.items() if f["confidence"] == "AMBER" and after[k]["confidence"] == "GREEN"]
+    assert all(after[k]["value"] == before[k]["value"] for k in promoted)

@@ -90,6 +90,9 @@ SPEC_FILES = {
     "nse_post_anchor": "nse_post_anchor_v1.yaml",  # NSE security parameters (post anchor) / issue information
     "nse_bid_details": "nse_bid_details_v1.yaml",  # NSE bid details page: subscription by category, a snapshot
     "market_snapshot": "market_snapshot_v1.yaml",  # an IPO page from a market data site: ranked last
+    # The abridged prospectus repeats the RHP's key facts and summary statements in a few pages, with
+    # no contents page: read with the RHP's fields, searching every page.
+    "abridged_prospectus": "fields_v1.yaml",
 }
 
 
@@ -347,7 +350,10 @@ def _matches(spec: FieldSpec, page: Page, section: str, joined: str, offset: int
 
 
 def extract_candidates(pages: Sequence[Page], sections: SectionMap,
-                       specs: Sequence[FieldSpec]) -> dict[str, list[Candidate]]:
+                       specs: Sequence[FieldSpec], *, tables_anywhere: bool = False) -> dict[str, list[Candidate]]:
+    """tables_anywhere: a short document with no contents page (the abridged prospectus) prints the
+    RHP's tables without its chapters, so a table line is read on every page that carries it. Each
+    printing is a separate location, so they must agree before a value can be verified."""
     by_number = {p.number: p for p in pages}
     tables: dict[int, Table | None] = {}
 
@@ -371,11 +377,15 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
         if not spec.sections and not spec.front_pages and spec.kind == "text":  # short documents: every page
             for page in pages:
                 found += _text_candidates(spec, page, "WHOLE DOCUMENT")
+        if tables_anywhere and spec.kind == "table" and spec.sections:
+            for page in pages:
+                table = table_on(page.number)
+                found += _table_candidates(spec, table, "WHOLE DOCUMENT") if table else []
         if not spec.sections and spec.kind == "row":
             for page in pages:
                 table = table_on(page.number)
                 found += _row_candidates(spec, table, "WHOLE DOCUMENT", page) if table else []
-        for name in spec.sections:
+        for name in ([] if tables_anywhere and spec.kind == "table" else spec.sections):
             section = sections.find(name)
             if section is None:
                 continue

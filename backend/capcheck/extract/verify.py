@@ -374,6 +374,37 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
             _record(results, [check.target, *fields], period, name, ok,
                     f"computed {computed.quantize(q)} vs stated {target[0]}")
 
+    # Return on equity on average equity: PAT / ((equity this year + equity last year) / 2) x 100.
+    # RHPs define RoE and RoNW in several ways (closing equity, average equity, equity attributable
+    # to owners), so a mismatch says nothing and is not recorded; only a match confirms the figures.
+    for period in periods:
+        prev = _previous_fiscal_year(period)
+        if prev is None:
+            continue
+        pat, eq, eq_prev = value("pat", period), value("total_equity", period), value("total_equity", prev)
+        if pat is None or eq is None or eq_prev is None or eq[1] != eq_prev[1] or pat[1] != eq[1]:
+            continue
+        average = (eq[0] + eq_prev[0]) / 2
+        if average <= 0:
+            continue
+        computed = pat[0] / average * 100
+        for target in ("roe_reported", "ronw_reported"):
+            stated = value(target, period)
+            if stated is None:
+                continue
+            q = _ROUNDING
+            if abs(computed.quantize(q, ROUND_HALF_UP) - stated[0].quantize(q)) <= q:
+                name = f"{target.split('_')[0].upper()} = PAT / average of this and last year's total equity x 100"
+                _record(results, [target, "pat", "total_equity"], period, name, True, "")
+                _record(results, ["total_equity"], prev, name, True, "")
+
+
+def _previous_fiscal_year(period: str | None) -> str | None:
+    """FY26 -> FY25; stub periods (Jun-2026) have no comparable previous full year."""
+    if not period or not period.startswith("FY") or not period[2:].isdigit():
+        return None
+    return f"FY{int(period[2:]) - 1:02d}"
+
 
 def _record(results: dict, fields: list[str], period: str | None, name: str, ok: bool, detail: str) -> None:
     for f in fields:

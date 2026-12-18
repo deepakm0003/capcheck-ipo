@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
-import type { Approval, Doc } from "../types";
+import type { Approval, Doc, FieldsOut } from "../types";
 
 /** Where the IPO stands, shown on every tab, with the one action the signed-in person can take next. */
 export function ApprovalFlow({ ipoId }: { ipoId: string }) {
@@ -12,6 +12,7 @@ export function ApprovalFlow({ ipoId }: { ipoId: string }) {
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["approval", ipoId], queryFn: () => api.get<Approval>(`/api/ipos/${ipoId}/approval`) });
   const docs = useQuery({ queryKey: ["docs", ipoId], queryFn: () => api.get<Doc[]>(`/api/ipos/${ipoId}/documents`) });
+  const fields = useQuery({ queryKey: ["fields", ipoId], queryFn: () => api.get<FieldsOut>(`/api/ipos/${ipoId}/fields`) });
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState<"approve" | "return" | null>(null);
   const refresh = () => {
@@ -27,7 +28,10 @@ export function ApprovalFlow({ ipoId }: { ipoId: string }) {
   });
   if (!data) return <div className="flow" aria-busy />;
 
-  const hasDocs = (docs.data?.length ?? 0) > 0;
+  // A document counts once values have been read from it: a file kept only as evidence (or one
+  // still being read) leaves nothing to review, so nothing is ticked yet.
+  const c = fields.data?.counts;
+  const hasDocs = (docs.data?.length ?? 0) > 0 && (c ? c.GREEN + c.AMBER + c.RED : 0) > 0;
   const open = data.open_items.length;
   const s = data.state;
   const sent = s === "submitted" || s === "approved" || s === "returned";
@@ -45,7 +49,12 @@ export function ApprovalFlow({ ipoId }: { ipoId: string }) {
   if (me.role === "maker") {
     if (s === "submitted") action = <span className="flow-msg">Sent to a checker. Waiting for their decision.</span>;
     else if (s === "approved") action = <span className="flow-msg ok">Approved. Any change now needs a new approval.</span>;
-    else if (!hasDocs) action = <Link className="btn primary" to={`/ipos/${ipoId}/documents`}>Upload the RHP</Link>;
+    else if (!hasDocs) action = (
+      <>
+        {(docs.data?.length ?? 0) > 0 && <span className="flow-msg">No values read yet.</span>}
+        <Link className="btn primary" to={`/ipos/${ipoId}/documents`}>Upload the RHP</Link>
+      </>
+    );
     else action = (
       <>
         {open > 0 && <Link className="flow-msg link" to={`/ipos/${ipoId}/review`}>{open} value{open === 1 ? "" : "s"} still to review</Link>}

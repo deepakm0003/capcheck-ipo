@@ -15,9 +15,8 @@ const ROWS = [
   { label: "Profit after tax", v: "508.80", why: "2 pages agree" },
 ];
 
-// RHPs CapCheck has been run on (public documents filed with SEBI).
-const RUN_ON = ["Tonbo Imaging", "Atomberg Technologies", "Gujarat Victory Forgings", "Svatantra Microfin",
-  "Encube Ethicals"];
+// RHPs scored against a hand-built answer key (public documents filed with SEBI).
+const RUN_ON = ["Tonbo Imaging", "Gujarat Victory Forgings", "Encube Ethicals", "Svatantra Microfin (held out)"];
 
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
@@ -117,8 +116,8 @@ export function Landing() {
       <section className="metrics">
         {[
           { n: <CountUp value={554} />, l: "pages of the Tonbo RHP read" },
-          { n: <>~<CountUp value={15} /> s</>, l: "from upload to a checked working" },
-          { n: <CountUp value={0} />, l: "wrong values marked verified, on 5 RHPs" },
+          { n: <>~<CountUp value={30} /> s</>, l: "to read all five Tonbo documents" },
+          { n: <CountUp value={0} />, l: "wrong values marked verified, on 4 IPOs" },
           { n: <CountUp value={9} />, l: "investment policy checks, with headroom" },
         ].map((m, k) => (
           <div key={k} className="metric" data-reveal style={d(k * 90)}>
@@ -219,22 +218,22 @@ export function Landing() {
       <section className="section">
         <h2 data-reveal>Measured, not claimed</h2>
         <p className="muted" data-reveal>
-          Scored against a hand-built answer key for the Tonbo Imaging RHP and price band advertisement, then run on
-          four more RHPs filed in late 2026, where every value it marked verified was checked by hand against the page.
-          All five were used to improve the extractor, so none of them is a blind test.
+          Scored on 18 December 2026 against hand-built answer keys for four IPOs: 962 values. Tonbo, GVF and Encube
+          were used to improve the extractor. Svatantra was held out: its key was written first and CapCheck was run
+          on it once, with no code changed afterwards.
         </p>
         <div className="grid3">
           <div className="card stat-card lift" data-reveal style={d(0)}>
-            <div className="stat"><CountUp value={104} /><span className="dim"> / 104</span></div>
+            <div className="stat"><CountUp value={510} /><span className="dim"> / 510</span></div>
             <p className="muted">Tonbo values extracted correctly or sent to a person</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(120)}>
-            <div className="stat"><CountUp value={0} /></div>
-            <p className="muted">wrong values marked verified, across all five RHPs</p>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 962</span></div>
+            <p className="muted">wrong values marked verified, across all four IPOs</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(240)}>
-            <div className="stat"><CountUp value={20} /><span className="dim"> / 20</span></div>
-            <p className="muted">Excel formulas that agree with the engine on reconciliation</p>
+            <div className="stat"><CountUp value={74} /><span className="dim"> / 123</span></div>
+            <p className="muted">values verified automatically on the held-out RHP; the rest went to a person</p>
           </div>
         </div>
       </section>

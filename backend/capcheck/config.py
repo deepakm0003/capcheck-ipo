@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-6.1-terra"
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:8b"
+    ollama_timeout_s: float = 300.0  # a local model on CPU is slower than the external API
     openai_base_url: str = "https://api.openai.com/v1"
     # USD per million tokens, from the provider's price list. Unset: cost is not computed and
     # only the token cap applies.

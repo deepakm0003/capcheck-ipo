@@ -121,6 +121,29 @@ def test_download_follows_checked_redirects_and_only_takes_a_pdf():
         fetch_pdf("https://www.example.com/big.pdf", max_bytes=100, transport=t, resolve=resolve)
 
 
+
+def test_download_retries_once_when_the_site_does_not_answer():
+    pdf, calls = _pdf("RED HERRING PROSPECTUS"), []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.path)
+        if len(calls) == 1:
+            raise httpx.ConnectError("connection reset", request=request)
+        return httpx.Response(200, content=pdf)
+
+    t = httpx.MockTransport(handler)
+    got = fetch_pdf("https://www.sebi.gov.in/a.pdf", max_bytes=10_000_000, transport=t,
+                    resolve=lambda h: ["93.184.216.34"], retry_after_s=0)
+    assert got.data == pdf and len(calls) == 2
+
+    def always_down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    with pytest.raises(httpx.TransportError):
+        fetch_pdf("https://www.sebi.gov.in/a.pdf", max_bytes=10_000_000, transport=httpx.MockTransport(always_down),
+                  resolve=lambda h: ["93.184.216.34"], retry_after_s=0)
+
+
 # --- the API -------------------------------------------------------------------------------
 
 def _upload(client, ipo_id, data, name, **form):

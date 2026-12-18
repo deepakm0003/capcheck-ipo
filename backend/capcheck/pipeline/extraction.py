@@ -108,7 +108,7 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
         basis = find_basis_statement(pages, sections)
     else:  # short documents (price band advertisement): no contents page, search every page
         sections, basis = SectionMap([], 0, 0), None
-    candidates = extract_candidates(pages, sections, specs)
+    candidates = extract_candidates(pages, sections, specs, tables_anywhere=doc_type == "abridged_prospectus")
     tables: list[AnchorTable] = []
     if doc_type == "anchor_letter":  # one field per cell of the allocation table, read from its geometry
         tables = read_anchor_tables(pages)
@@ -237,7 +237,10 @@ def cross_check_documents(repo, ipo_id: UUID, records: list[ExtractedField]) -> 
         if _same_value(r, prev):
             if _market_data(doc(r.source.document_id)) and not read_by_ocr(r):
                 continue  # a market data site agreeing adds nothing: the field keeps the better source's citation
-            out.append(_confirmed(r, prev, where))
+            confirmed = _confirmed(r, prev, where)
+            if prev.confidence is Confidence.GREEN and confirmed.confidence is not Confidence.GREEN:
+                continue  # agreeing with a verified value must not replace it with one still to review
+            out.append(confirmed)
         else:
             out.append(_conflict(r, ordered([reading(prev), reading(r)])))
     return out
@@ -255,6 +258,9 @@ def _confirmed(r: ExtractedField, prev: ExtractedField, where: str) -> Extracted
     if read_by_ocr(r) and read_by_ocr(prev):
         return r.model_copy(update={"checks_passed": (*r.checks_passed, f"agreement: matches {where} (also OCR)")})
     lifted = {single, OCR_ONLY} if read_by_ocr(r) else {single}
+    if not any(c.startswith("basis:") for c in prev.checks_failed):
+        # The other document states the basis (consolidated or standalone) and prints the same figure.
+        lifted |= {c for c in r.checks_failed if c.startswith("basis: consolidated/standalone basis not stated")}
     note = f"agreement: matches {where}" + (" (text layer)" if read_by_ocr(r) else "")
     failed = tuple(c for c in r.checks_failed if c not in lifted)
     changes: dict = {"checks_passed": (*r.checks_passed, note), "checks_failed": failed}
@@ -264,6 +270,7 @@ def _confirmed(r: ExtractedField, prev: ExtractedField, where: str) -> Extracted
 
 
 SNAPSHOT_TYPES = {"nse_bid_details"}  # documents whose figures change while the issue is open
+SUPPORTING_TYPES = {"abridged_prospectus"}  # summaries of the RHP: read as a second source only
 
 
 def _market_data(d) -> bool:
@@ -337,6 +344,10 @@ def run_job(job_id: UUID, *, repo, store, audit,
         _, specs = specs_for(doc.doc_type, rules)
         specs = analysis.specs or specs
         records = to_records(analysis.results, specs, doc.ipo_id, doc.id, doc.file_name)
+        if doc.doc_type in SUPPORTING_TYPES:
+            # A summary of the RHP is a second source, not a checklist: what it leaves out is not
+            # "missing" (the RHP's own reading says that), so only what it prints is stored.
+            records = [r for r in records if r.status is not ValidationStatus.MISSING]
         records = keep_stated_values(repo, doc.ipo_id, records)
         records = respect_reviews(repo, doc.ipo_id, cross_check_documents(repo, doc.ipo_id, records))
         repo.add_fields(records, reason=f"extraction job {job_id}")

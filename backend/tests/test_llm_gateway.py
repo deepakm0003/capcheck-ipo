@@ -163,6 +163,7 @@ def test_ollama_request_shape():
 
     reply = OllamaProvider("http://ollama:11434", "qwen", transport=httpx.MockTransport(handler)).complete(REQ)
     assert reply.input_tokens == 5 and seen["body"]["format"] == SCHEMA and seen["body"]["stream"] is False
+    assert seen["body"]["think"] is False  # no reasoning trace: the reply is only the JSON
 
 
 # --- safety ----------------------------------------------------------------------------

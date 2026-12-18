@@ -125,7 +125,9 @@ class OllamaProvider:
 
     def complete(self, request: LLMRequest) -> LLMReply:
         body = {
-            "model": self.model, "stream": False, "format": request.schema,
+            # think: False turns off the reasoning trace of models such as Qwen3, so the reply is
+            # only the JSON the schema asks for (and a CPU-only server answers in time).
+            "model": self.model, "stream": False, "format": request.schema, "think": False,
             "options": {"temperature": 0, "num_predict": request.max_output_tokens},
             "messages": [{"role": "system", "content": request.system}, {"role": "user", "content": request.user}],
         }
@@ -239,7 +241,8 @@ def build_gateway(settings: Settings, audit: Any) -> Gateway:
     remote = (OpenAIProvider(settings.openai_api_key.get_secret_value(), settings.openai_model,
                              settings.openai_base_url, settings.llm_timeout_s)
               if settings.openai_api_key else None)
-    local = OllamaProvider(settings.ollama_url, settings.ollama_model) if settings.ollama_url else None
+    local = (OllamaProvider(settings.ollama_url, settings.ollama_model, settings.ollama_timeout_s)
+             if settings.ollama_url else None)
     return Gateway(mode=settings.ai_mode, remote=remote, local=local, audit=audit, ledger=AuditUsage(audit),
                    max_tokens_per_ipo=settings.llm_max_tokens_per_ipo,
                    budget_usd_per_ipo=settings.llm_budget_usd_per_ipo,

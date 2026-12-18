@@ -105,7 +105,10 @@ function Collect() {
   const companies = [...new Set(items.map((i) => i.issuer).filter((x): x is string => !!x))];
   const sources = items.filter((i) => i.kind !== "book" && i.state === "ready");
   const checking = items.some((i) => i.state === "checking");
-  const ready = !busy && !checking && sources.length > 0 && name.trim().length >= 2;
+  // With only links, nothing has been downloaded yet, so the name can come from the RHP's cover
+  // once it is: the box may then stay empty.
+  const linksOnly = sources.length > 0 && sources.every((i) => i.kind === "link");
+  const ready = !busy && !checking && sources.length > 0 && (name.trim().length >= 2 || (linksOnly && !name.trim()));
 
   async function go() {
     setBusy(true);
@@ -114,7 +117,8 @@ function Collect() {
     const log = (line: string) => setProgress((p) => [...p, line]);
     setProgress([]);
     try {
-      const ipo = await api.post<Ipo>("/api/ipos", { issuer_name: name.trim() });
+      const fromCover = !name.trim();
+      let ipo = await api.post<Ipo>("/api/ipos", { issuer_name: fromCover ? "Company from linked documents" : name.trim() });
       log(`Started the IPO "${ipo.issuer_name}"`);
       for (const it of items.filter((i) => i.state === "ready")) {
         try {
@@ -133,6 +137,11 @@ function Collect() {
           } else {
             const doc = await api.post<Doc>(`/api/ipos/${ipo.id}/documents/from-link`, { url: it.url, confidentiality: conf });
             log(`Downloaded ${doc.file_name}`);
+            const issuer = doc.classified?.issuer;
+            if (fromCover && issuer && issuer.length >= 2 && ipo.issuer_name !== issuer) {
+              ipo = await api.patch<Ipo>(`/api/ipos/${ipo.id}`, { issuer_name: issuer });
+              log(`Named the IPO "${issuer}" from the cover of ${doc.file_name}`);
+            }
           }
         } catch (e) {
           const err = e as ApiError;
@@ -199,7 +208,7 @@ function Collect() {
 
         <div className="qc-row">
           <label className="small qc-name">Company
-            <input value={name} maxLength={300} disabled={busy} placeholder="Read from the RHP cover"
+            <input value={name} maxLength={300} disabled={busy} placeholder={linksOnly ? "Leave empty to read it from the linked RHP" : "Read from the RHP cover"}
               onChange={(e) => { setName(e.target.value); setNameTouched(true); }} />
           </label>
           <label className="small up-conf">Who may see these files

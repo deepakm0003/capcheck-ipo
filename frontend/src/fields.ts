@@ -183,4 +183,5 @@ export const DOC_TYPES: [string, string][] = [
   ["other", "Other"],
 ];
 
-export const EXTRACTABLE = new Set(["rhp", "drhp", "price_band_ad", "anchor_letter", "nse_post_anchor", "nse_bid_details"]);
+export const EXTRACTABLE = new Set(["rhp", "drhp", "abridged_prospectus", "price_band_ad", "anchor_letter",
+  "nse_post_anchor", "nse_bid_details", "market_snapshot"]);

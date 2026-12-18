@@ -16,6 +16,7 @@ from __future__ import annotations
 import ipaddress
 import re
 import socket
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import unquote, urljoin, urlsplit
@@ -89,7 +90,18 @@ def _file_name(resp: httpx.Response, url: str) -> str:
 
 
 def fetch_pdf(url: str, *, max_bytes: int, transport: httpx.BaseTransport | None = None,
-              resolve: Callable[[str], list[str]] = _resolve) -> Downloaded:
+              resolve: Callable[[str], list[str]] = _resolve, retry_after_s: float = 2.0) -> Downloaded:
+    """One retry when the site does not answer (a dropped connection or a timeout): public sites
+    such as SEBI's are sometimes slow for a moment. A refusal (a status code, not a PDF) is final."""
+    try:
+        return _fetch_pdf(url, max_bytes=max_bytes, transport=transport, resolve=resolve)
+    except httpx.TransportError:
+        time.sleep(retry_after_s)
+        return _fetch_pdf(url, max_bytes=max_bytes, transport=transport, resolve=resolve)
+
+
+def _fetch_pdf(url: str, *, max_bytes: int, transport: httpx.BaseTransport | None,
+               resolve: Callable[[str], list[str]]) -> Downloaded:
     current = url.strip()
     with httpx.Client(transport=transport, timeout=TIMEOUT_SECONDS, follow_redirects=False,
                       headers={"User-Agent": USER_AGENT, "Accept": "application/pdf"}) as client:

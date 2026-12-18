@@ -127,6 +127,14 @@ class SqlRepository:
                 raise NotFound(f"IPO {ipo_id} not found")
             return _ipo(row)
 
+    def rename_ipo(self, ipo_id: UUID, issuer_name: str) -> IPORecord:
+        with Session(self.engine) as s, s.begin():
+            row = s.get(m.IPO, ipo_id)
+            if row is None:
+                raise NotFound(f"IPO {ipo_id} not found")
+            row.issuer_name = issuer_name
+        return self.get_ipo(ipo_id)
+
     def list_ipos(self) -> list[IPORecord]:
         with Session(self.engine) as s:
             return [_ipo(r) for r in s.scalars(select(m.IPO).order_by(m.IPO.created_at.desc()))]
