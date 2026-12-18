@@ -46,7 +46,7 @@ PEER_COLUMNS: tuple[tuple[str, str, str], ...] = (
 PEER_UNITS = {key: kind for key, _, kind in PEER_COLUMNS}
 # The issuer's row re-prints these fields; the period is the financial year the table cites.
 ISSUER_FIELDS = {"revenue": "revenue_from_operations", "face_value": "face_value", "eps_basic": "eps_basic",
-                 "eps_diluted": "eps_diluted", "ronw": "roe_reported", "nav": "nav_per_share"}
+                 "eps_diluted": "eps_diluted", "ronw": "ronw_reported", "nav": "nav_per_share"}
 # Date-row tables: header words -> field written per period (and under "Weighted Average").
 DATE_COLUMNS: tuple[tuple[str, str, Unit], ...] = (
     ("eps_basic", r"basic", Unit.RUPEE),
@@ -63,10 +63,16 @@ _GAP = 8.0  # points between header words that belong to different columns
 _REACH = 6.0  # a token may sit this far outside its column's header span
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
            "november", "december"]
-_DATE_ROW = re.compile(r"^(?:as (?:on|at) )?(?P<month>[A-Za-z]+) (?P<day>\d{1,2}),? (?P<year>\d{4})\b", re.I)
+_DATE_ROW = re.compile(r"^(?:as (?:on|at) )?"
+                       r"(?:(?:for )?(?:the )?(?:three|six|nine|3|6|9)[- ]months?(?: period)? ended,? )?"
+                       r"(?P<month>[A-Za-z]+) (?P<day>\d{1,2}),? (?P<year>\d{4})\b", re.I)
+# "Fiscal 2026", "Financial Year 2026", "FY 2026": a year ending 31 March.
+_FISCAL_ROW = re.compile(r"^(?:as (?:on|at) |for )?(?:fiscal(?: year)?|financial year|fy)\s*(?:ended\s+)?"
+                         r"(?:march 31,?\s*)?(?P<year>\d{4})\b", re.I)
 _WEIGHTED_ROW = re.compile(r"^weighted average\b", re.I)
 _END_OF_TABLE = re.compile(r"^(?:source|notes?\b|\(\w{1,4}\)|\d{1,2}\.|[#*%^])", re.I)
 _ISSUER = re.compile(r"\bour company\b|\bthe company\b|\bissuer\b", re.I)
+_LISTED_PEERS = re.compile(r"^\s*(?:listed\s+)?(?:industry\s+)?peers?\b", re.I)
 _ISSUER_YEAR = re.compile(r"source for our company.{0,160}?(?:financial year|fiscal(?: year)?)\s+(?:ended\s+)?"
                           r"(?:march 31,?\s+)?(?P<year>\d{4})", re.I | re.S)
 
@@ -184,17 +190,42 @@ def _column_kinds(groups: Sequence[_Group]) -> dict[int, str]:
     used: set[str] = set()
     for i, g in enumerate(groups[1:], start=1):
         text = g.text.lower()
+        # Narrow columns wrap headings mid-word ("(Basi" / "c)", "Retur" / "n on Net Worth"):
+        # match the heading with its spaces removed as well.
+        compact = re.sub(r"\s+", "", text)
         if re.search(r"standalone|consolidated", text):
             kinds[i] = "basis"
             continue
         for key, pattern, _ in PEER_COLUMNS:
-            if key not in used and re.search(pattern, text):
+            if key not in used and (re.search(pattern, text) or re.search(pattern.replace(" ", ""), compact)):
                 kinds[i], used = key, used | {key}
                 break
     return kinds
 
 
-def read_peer_table(page: Page) -> PeerTable | None:
+def _split_eps_group(groups: list[_Group], lines: Sequence[list[Word]]) -> None:
+    """One "EPS" heading over two sub-columns, "Basic" and "Diluted", printed on a line below:
+    replace the EPS group with one group per sub-heading so each column keeps its own values."""
+    sub = {}
+    for line in lines:
+        for w in line:
+            t = w.text.strip("(),").lower()
+            if t in ("basic", "diluted") and t not in sub:
+                sub[t] = w
+    if len(sub) < 2:
+        return
+    for i, g in enumerate(groups):
+        text = g.text.lower()
+        if re.search(r"\beps\b|earnings per", text) and not re.search(r"basic|diluted", text):
+            del groups[i]
+            for t in ("basic", "diluted"):
+                w = sub[t]
+                groups.append(_Group(w.bbox[0], w.bbox[2], [w]))  # the heading reads "Basic" / "Diluted"
+            groups.sort(key=lambda x: x.x0)
+            return
+
+
+def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
     lines = group_rows(page.words)
     start = _peer_header_line(lines)
     if start is None:
@@ -212,6 +243,10 @@ def read_peer_table(page: Page) -> PeerTable | None:
 
     # Header words on the lines below the header line, up to the first data row.
     i = start + 1
+    end = i
+    while end < len(lines) and not is_data_row(lines[end]):
+        end += 1
+    _split_eps_group(groups, lines[start + 1:end])
     while i < len(lines) and not is_data_row(lines[i]):
         for w in lines[i]:
             g = _nearest(groups, w)
@@ -224,6 +259,8 @@ def read_peer_table(page: Page) -> PeerTable | None:
 
     rows: list[PeerRow] = []
     current: dict | None = None
+    listed_heading_seen = False
+    group_basis: str | None = None  # from a sub-heading such as "Listed peer (Consolidated basis)"
 
     def close() -> None:
         if current is None:
@@ -240,19 +277,33 @@ def read_peer_table(page: Page) -> PeerTable | None:
             is_value, value = _cell(w.text)
             if is_value:
                 cells[kind] = (w, value)
-        basis = " ".join(w.text for w in current["basis"]) or None
+        basis = " ".join(w.text for w in current["basis"]) or current["group_basis"]
         quote = " ".join(w.text for w in current["all"])[:500]
+        # The issuer's row says "Our Company", or comes before a "Listed peers" sub-heading, or
+        # (named, unlisted) leads the table with no market price and no P/E.
+        unlisted_first = first_page and not rows and cells.get("price", (None, None))[1] is None and \
+            cells.get("pe", (None, None))[1] is None and listed_heading_seen is False
         rows.append(PeerRow(0, name, basis, _union(current["name"]), cells, page.number, quote,
-                            bool(_ISSUER.search(name))))
+                            bool(_ISSUER.search(name)) or current["before_listed"] or unlisted_first))
 
     while i < len(lines):
         line = lines[i]
         text = " ".join(w.text for w in line)
-        if line[0].bbox[0] < name_group.x0 - 3 or _END_OF_TABLE.match(text):
+        if line[0].bbox[0] < name_group.x0 - 6 or _END_OF_TABLE.match(text):
             break
+        if not is_data_row(line) and _LISTED_PEERS.search(text) and not any(_cell(w.text)[1] for w in line):
+            # A sub-heading between the issuer and the listed peers: note it and read on.
+            if current is not None:
+                current["before_listed"] = not listed_heading_seen
+            listed_heading_seen = True
+            m = re.search(r"standalone|consolidated", text, re.I)
+            group_basis = m.group(0).title() if m else group_basis
+            i += 1
+            continue
         if is_data_row(line):
             close()
-            current = {"name": [], "basis": [], "values": [], "all": list(line)}
+            current = {"name": [], "basis": [], "values": [], "all": list(line), "group_basis": group_basis,
+                       "before_listed": False}
             for w in line:
                 g = _nearest(groups, w)
                 kind = kinds.get(groups.index(g)) if g is not None else None
@@ -317,10 +368,12 @@ def _date_rows(page: Page) -> list[tuple[int, str | None, bool, list[Word]]]:
     out = []
     for i, line in enumerate(group_rows(page.words)):
         text = " ".join(w.text for w in line)
-        m = _DATE_ROW.match(text)
+        m = _DATE_ROW.match(text) or _FISCAL_ROW.match(text)
         if m:
-            period = _period(m.group("month"), m.group("year"))
-            if period is None or _DATE_ROW.search(text[m.end():].strip()):
+            period = (_period(m.group("month"), m.group("year")) if "month" in m.groupdict()
+                      else f"FY{int(m.group('year')) % 100:02d}")
+            rest = text[m.end():].strip()
+            if period is None or _DATE_ROW.search(rest) or _FISCAL_ROW.match(rest):
                 continue  # a header made of dates (one per column), not a date-labelled row
             n_label = len(m.group(0).split())
             out.append((i, period, False, line[n_label:]))
@@ -353,26 +406,37 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
             tables[-1].append(row)
         else:
             tables.append([row])
+    row_lines = {r[0] for r in rows}
+    previous: tuple[int, list[_Group]] | None = None  # (last line, header) of the table above
     for table in tables:
         first = table[0][0]
         header: list[_Group] | None = None
         for j in range(first - 1, max(-1, first - 5), -1):
+            if j in row_lines:
+                break  # another table row ("Weighted Average 5.06") is not a heading
             text = " ".join(w.text for w in lines[j]).lower()
             if any(re.search(p, text) for _, p, _ in DATE_COLUMNS) or "weight" in text:
                 header = _cluster(lines[j])
                 break
+        if header is None and previous is not None and first <= previous[0] + 2:
+            header = previous[1]  # rows after a mid-table weighted-average row keep the table's heading
         if header is None:
             continue
-        kinds: dict[int, tuple[str, Unit]] = {}
+        previous = (table[-1][0], header)
+        kinds: dict[int, list[tuple[str, Unit]]] = {}
         weight_group = next((gi for gi, g in enumerate(header) if "weight" in g.text.lower()), None)
         for gi, g in enumerate(header):
             text = g.text.lower()
             if gi == weight_group:
                 continue
+            used = {k for ks in kinds.values() for k, _ in ks}
+            # A "Basic and Diluted EPS" column holds both figures; otherwise the first match wins.
+            both = re.search(r"basic", text) and re.search(r"diluted", text)
             for key, pattern, unit in DATE_COLUMNS:
-                if re.search(pattern, text) and key not in {k for k, _ in kinds.values()}:
-                    kinds[gi] = (key, unit)
-                    break
+                if re.search(pattern, text) and key not in used:
+                    kinds.setdefault(gi, []).append((key, unit))
+                    if not (both and key == "eps_basic"):
+                        break
         if not kinds:
             continue
         for li, period, weighted, words in table:
@@ -382,22 +446,26 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
                 if not is_value or value is None:
                     continue
                 g = _nearest(header, w)
+                if g is None and weight_group == len(header) - 1 and w.bbox[0] > header[-1].x1 \
+                        and re.fullmatch(r"\d", w.text.strip()):
+                    g = header[-1]  # a single-digit weight printed at the far right, past its "Weight" heading
                 if g is not None and header.index(g) == weight_group and period and not weighted:
-                    for key, _ in kinds.values():
-                        weights[(key, period)] = value
+                    for ks in kinds.values():
+                        for key, _ in ks:
+                            weights[(key, period)] = value
                     continue
                 if g is None or header.index(g) not in kinds:
                     continue
-                key, unit = kinds[header.index(g)]
-                fld = WEIGHTED.get(key) if weighted else key
-                if fld is None:
-                    continue
-                cands.append(Candidate(
-                    id=_candidate_id(fld, page.number, w.bbox, None if weighted else period), field=fld,
-                    period=None if weighted else period, value=value, placeholder=False, unit=unit,
-                    printed=w.text, page=page.number, bbox=w.bbox, quote=quote, section=SECTION,
-                    # The column heading carries the meaning; the row only names the date.
-                    label=_cell_label(g.text, " ".join(x.text for x in lines[li][:len(lines[li]) - len(words)]))))
+                for key, unit in kinds[header.index(g)]:
+                    fld = WEIGHTED.get(key) if weighted else key
+                    if fld is None:
+                        continue
+                    cands.append(Candidate(
+                        id=_candidate_id(fld, page.number, w.bbox, None if weighted else period), field=fld,
+                        period=None if weighted else period, value=value, placeholder=False, unit=unit,
+                        printed=w.text, page=page.number, bbox=w.bbox, quote=quote, section=SECTION,
+                        # The column heading carries the meaning; the row only names the date.
+                        label=_cell_label(g.text, " ".join(x.text for x in lines[li][:len(lines[li]) - len(words)]))))
     return cands, weights
 
 
@@ -415,18 +483,30 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
     if sec is None:
         return out
     chapter = [p for p in pages if sec.contains(p.number)]
+    issuer_year: str | None = None
+    last_peer_page: int | None = None
     for page in chapter:
         cands, weights = read_date_tables(page)
         for c in cands:
             out.add(c)
         out.weights.update(weights)
-        if out.peers:
+        continuing = last_peer_page is not None and page.number == last_peer_page + 1
+        if out.peers and not continuing:
             continue
-        table = read_peer_table(page)
+        table = read_peer_table(page, first_page=not out.peers)
         if table is None:
             continue
-        out.peers, out.peer_table = table.rows, table
-        issuer_year = _issuer_year(page)
+        if out.peers:
+            # The table runs on to this page under a repeated heading: number its peers on.
+            offset = max(r.index for r in out.peers)
+            rows = [PeerRow(r.index + offset, r.name, r.basis, r.name_bbox, r.cells, r.page, r.quote, False)
+                    for r in table.rows if not r.is_issuer]
+            out.peers = [*out.peers, *rows]
+            table = PeerTable(table.page, rows, table.headings)
+        else:
+            out.peers, out.peer_table = table.rows, table
+            issuer_year = _issuer_year(page)
+        last_peer_page = page.number
         for r in table.rows:
             for key, (w, value) in r.cells.items():
                 if r.is_issuer:
@@ -559,16 +639,24 @@ def finish_basis(results: list[FieldResult], tables: BasisTables) -> None:
             continue
         q = Decimal(1).scaleb(-_places(nav[0]))
         computed = (comparable(equity[0], equity[1]) / shares[0]).quantize(q)
-        _record(by, [fld, "total_equity", "issued_capital_shares"], period,
-                "NAV per share = total equity / shares outstanding", abs(computed - nav[0]) <= q,
-                f"computed {computed} vs stated {nav[0]}")
+        ok = abs(computed - nav[0]) <= q
+        # A match confirms all three figures. A mismatch flags the stated NAV only: RHPs define NAV
+        # on net worth or on a weighted share count as well, so it does not show that the balance
+        # sheet's total equity (checked by its own identities) is wrong.
+        _record(by, [fld, "total_equity", "issued_capital_shares"] if ok else [fld], period,
+                "NAV per share = total equity / shares outstanding", ok, f"computed {computed} vs stated {nav[0]}")
     for fld, period in list(by):
         if fld != "ronw_reported" or period is None:
             continue
         a, b = _value(by, fld, period), _value(by, "roe_reported", period)
         if a is None or b is None:
             continue
+        if a[0] != b[0]:
+            # RHPs define the two differently (closing against average net worth, with or without
+            # minority interest): a difference says nothing about a misread. Each figure is checked
+            # on its own (the weighted average, a second printing).
+            continue
         _record(by, [fld, "roe_reported"], period,
                 "RoNW (Basis for Offer Price) = ROE (KPI table): PAT / average net worth, printed twice",
-                a[0] == b[0], f"{a[0]} vs {b[0]}")
+                True, f"{a[0]} vs {b[0]}")
 

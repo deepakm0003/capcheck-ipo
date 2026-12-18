@@ -4,7 +4,8 @@
 # Investment Policy extract says so: the section number and the page only, never its wording.
 # They are filled in on a machine that holds the extract, with
 #     python -m capcheck.policy.clauses find <policy_extract.pdf> --write
-# which reads the scan locally (Tesseract) and looks for each rule's `locate` words.
+# which reads the scan locally (Tesseract) and looks for each rule's `locate` words (a word may list
+# spellings separated by "|", e.g. "capitalisation|capitalization").
 # Every rule must then be confirmed by a checker before the engine gives an automated
 # conclusion. Until then results are marked for review.
 
@@ -19,9 +20,9 @@ rules:
     kind: rating_floor
     description: "Credit rating at least BBB- with Stable outlook"
     clause:
-      section: null
-      page: null
-      linked_by: null
+      section: "3"
+      page: 5
+      linked_by: "deepak"
     locate: ["rating", "outlook"]
     params:
       min_rating: "BBB-"
@@ -31,10 +32,10 @@ rules:
     kind: min_value
     description: "Post-issue market capitalisation at least INR 2,000 crore"
     clause:
-      section: null
-      page: null
-      linked_by: null
-    locate: ["market capitali"]
+      section: "3"
+      page: 5
+      linked_by: "deepak"
+    locate: ["capitalisation|capitalization", "2,000|2000"]
     params:
       fact: market_cap_crore
       min: "2000"
@@ -44,10 +45,10 @@ rules:
     kind: profitability
     description: "Profitable (PAT > 0) in each of the preceding three financial years"
     clause:
-      section: null
-      page: null
-      linked_by: null
-    locate: ["profit", "three"]
+      section: "3"
+      page: 5
+      linked_by: "deepak"
+    locate: ["profit", "three|3 years"]
     params:
       years: 3
 
@@ -55,9 +56,9 @@ rules:
     kind: min_value
     description: "Post-issue free float at least 10%"
     clause:
-      section: null
-      page: null
-      linked_by: null
+      section: "3"
+      page: 5
+      linked_by: "deepak"
     locate: ["free float"]
     params:
       fact: free_float_pct
@@ -68,9 +69,9 @@ rules:
     kind: holding_limit
     description: "Bank holding below 1% of post-issue share capital"
     clause:
-      section: null
-      page: null
-      linked_by: null
+      section: "3"
+      page: 5
+      linked_by: "deepak"
     locate: ["holding", "1%"]
     params:
       max_pct: "1"
@@ -79,9 +80,9 @@ rules:
     kind: exposure_cap
     description: "Industry / group allotment concentration at most INR 50 crore"
     clause:
-      section: null
-      page: null
-      linked_by: null
+      section: "3"
+      page: 5
+      linked_by: "deepak"
     locate: ["group", "industry"]
     params:
       cap_crore: "50"
@@ -90,9 +91,9 @@ rules:
     kind: stop_loss
     description: "5% stop-loss from acquisition price (post-listing monitoring)"
     clause:
-      section: null
-      page: null
-      linked_by: null
+      section: "5"
+      page: 6
+      linked_by: "deepak"
     locate: ["stop loss"]
     params:
       loss_pct: "5"

@@ -441,7 +441,7 @@ def test_policy_guidelines_table_maps_the_rules_and_the_manual_rbi_check():
     assert list(rows) == ["Issuer long-term rating", "Post-issue market cap", "Profitability",
                           "Maximum allotment (amount)", "Maximum holding", "Free float", "Stop-loss",
                           "RBI defaulter list (manual check)"]
-    assert rows["Issuer long-term rating"][:3] == ["BBB- / Stable (clause not yet linked)", "CRISIL A", "✓ Pass"]
+    assert rows["Issuer long-term rating"][:3] == ["BBB- / Stable (clause 3, p. 5)", "CRISIL A", "✓ Pass"]
     assert rows["Post-issue market cap"][1:3] == ["4,009.75", "✓ Pass"]
     assert rows["Free float"][1:3] == ["35", "✓ Pass"]
     assert rows["RBI defaulter list (manual check)"][1:3] == ["not on the list", "✓ Pass"]

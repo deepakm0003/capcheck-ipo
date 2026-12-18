@@ -1,0 +1,118 @@
+# Answer key: Svatantra Microfin Limited, Red Herring Prospectus dated December 10, 2026.
+#
+# HELD OUT. Written by hand from the page text (PyMuPDF words, no CapCheck code) on 18 December
+# 2026, after the last change to the extractor and before CapCheck was ever run on this document.
+# It is scored once, for the Evaluation Report, and no code is changed after that run.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, brackets written as a minus
+# sign, a dash as 0. "[●]" means the document does not disclose the value.
+#
+# Svatantra is a non-banking finance company: its statements have no EBITDA and no current or
+# non-current split of borrowings, so those fields are not keyed. Its KPI table prints "Return on
+# Average Equity", keyed as roe_reported. Peer and promoter names are left out (names wrap).
+
+document: Svatantra_RHP.pdf
+doc_type: rhp
+sha256: 807e83f79f1bb01443a46f17becc2fa6bcad0b3a52d1ac6d72ee0e64281ee710
+source_url: null
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: held_out
+
+basis:
+  Sep-2026: consolidated
+  Sep-2025: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  # Summary of Profit and Loss (INR million), pages 82 and 83
+  - {field: revenue_from_operations, unit: INR million, page: 82,
+     values: {Sep-2026: "27749.12", Sep-2025: "17942.09", FY26: "41209.11", FY25: "34410.23", FY24: "24292.26"}}
+  - {field: other_income, unit: INR million, page: 82,
+     values: {Sep-2026: "333.35", Sep-2025: "246.27", FY26: "679.30", FY25: "529.85", FY24: "359.74"}}
+  - {field: total_income, unit: INR million, page: 82,
+     values: {Sep-2026: "28082.47", Sep-2025: "18188.36", FY26: "41888.41", FY25: "34940.08", FY24: "24652.00"}}
+  - {field: total_expenses, unit: INR million, page: 82,
+     values: {Sep-2026: "19141.03", Sep-2025: "16100.17", FY26: "33345.15", FY25: "29088.52", FY24: "20121.60"}}
+  - {field: finance_costs, unit: INR million, page: 82,
+     values: {Sep-2026: "7850.43", Sep-2025: "5762.89", FY26: "12460.36", FY25: "12406.27", FY24: "9670.73"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 82,
+     values: {Sep-2026: "190.98", Sep-2025: "154.05", FY26: "322.63", FY25: "268.66", FY24: "161.92"}}
+  - {field: profit_before_tax, unit: INR million, page: 82,
+     values: {Sep-2026: "8941.44", Sep-2025: "2088.19", FY26: "8543.26", FY25: "5851.56", FY24: "4530.40"}}
+  - {field: pat, unit: INR million, page: 82,
+     values: {Sep-2026: "6953.06", Sep-2025: "1586.01", FY26: "6493.99", FY25: "4453.82", FY24: "3451.38"}}
+  - {field: eps_basic, unit: INR, page: 82,
+     values: {Sep-2026: "8.66", Sep-2025: "2.24", FY26: "9.17", FY25: "8.18", FY24: "7.21"}}
+  - {field: eps_diluted, unit: INR, page: 83,
+     values: {Sep-2026: "8.54", Sep-2025: "2.23", FY26: "9.13", FY25: "8.15", FY24: "7.17"}}
+
+  # Summary of Balance Sheet (INR million), pages 80 and 81
+  - {field: total_assets, unit: INR million, page: 80,
+     values: {Sep-2026: "250720.01", Sep-2025: "170864.98", FY26: "238373.83", FY25: "159338.30", FY24: "156816.78"}}
+  - {field: total_equity, unit: INR million, page: 81,
+     values: {Sep-2026: "54586.25", Sep-2025: "37295.51", FY26: "47380.07", FY25: "35697.19", FY24: "23698.06"}}
+  - {field: equity_share_capital, unit: INR million, page: 81,
+     values: {Sep-2026: "8030.77", Sep-2025: "4922.75", FY26: "8030.77", FY25: "4922.75", FY24: "2120.46"}}
+  - {field: other_equity, unit: INR million, page: 81,
+     values: {Sep-2026: "46555.48", Sep-2025: "30217.16", FY26: "39349.30", FY25: "28618.84", FY24: "8476.27"}}
+  - {field: instruments_entirely_equity, unit: INR million, page: 81,
+     values: {Sep-2026: "0", Sep-2025: "0", FY26: "0", FY25: "0", FY24: "11000.00"}}
+
+  # Key Performance Indicators, page 134
+  - {field: roe_reported, unit: percent, page: 134,
+     values: {Sep-2026: "13.64", Sep-2025: "4.35", FY26: "15.63", FY25: "15.00", FY24: "18.12"}}
+
+  # Capital Structure (page 99), Basis for Offer Price (page 130) and Offer Structure (page 562)
+  - {field: issued_capital_shares, unit: count, page: 99, value: "803076694"}
+  - {field: post_offer_shares, unit: count, page: 99, value: "[●]"}
+  - {field: fresh_issue_shares, unit: count, page: 99, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 99, value: "[●]"}
+  - {field: employee_reservation_shares, unit: count, page: 99, value: "[●]"}
+  - {field: face_value, unit: INR, page: 99, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 562, value: "50"}
+  - {field: nii_portion_pct, unit: percent, page: 562, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 562, value: "35"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 3, value: "60"}
+  - {field: cap_price_times_face_value, unit: x, page: 130, value: "[●]"}
+
+  # Basis for Offer Price: EPS, P/E, RoNW and NAV (pages 131 and 132)
+  - {field: weighted_average_eps_basic, unit: INR, page: 131, value: "8.51"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 131, value: "8.48"}
+  - {field: peer_pe_highest, unit: x, page: 131, value: "20.07"}
+  - {field: peer_pe_lowest, unit: x, page: 131, value: "8.04"}
+  - {field: peer_average_pe, unit: x, page: 131, value: "14.52"}
+  - {field: ronw_reported, unit: percent, page: 132,
+     values: {Sep-2026: "13.64", Sep-2025: "4.35", FY26: "15.63", FY25: "15.00", FY24: "18.12"}}
+  - {field: weighted_average_ronw, unit: percent, page: 132, value: "15.84"}
+  - {field: nav_per_share, unit: INR, page: 132,
+     values: {Sep-2026: "67.76", FY26: "58.82"}}
+
+  # Comparison of accounting ratios with listed industry peers (page 132). Total income in
+  # INR million for FY26; closing price on NSE as on December 2, 2026.
+  - {field: peer_01_revenue, unit: INR million, page: 132, value: "60625.40"}
+  - {field: peer_01_face_value, unit: INR, page: 132, value: "10.00"}
+  - {field: peer_01_price, unit: INR, page: 132, value: "972.35"}
+  - {field: peer_01_pe, unit: x, page: 132, value: "20.07"}
+  - {field: peer_01_eps_basic, unit: INR, page: 132, value: "48.63"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 132, value: "48.44"}
+  - {field: peer_01_ronw, unit: percent, page: 132, value: "10.58"}
+  - {field: peer_01_nav, unit: INR, page: 132, value: "481.79"}
+  - {field: peer_02_revenue, unit: INR million, page: 132, value: "23806.97"}
+  - {field: peer_02_face_value, unit: INR, page: 132, value: "10.00"}
+  - {field: peer_02_price, unit: INR, page: 132, value: "156.83"}
+  - {field: peer_02_pe, unit: x, page: 132, value: "15.45"}
+  - {field: peer_02_eps_basic, unit: INR, page: 132, value: "10.16"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 132, value: "10.15"}
+  - {field: peer_02_ronw, unit: percent, page: 132, value: "6.21"}
+  - {field: peer_02_nav, unit: INR, page: 132, value: "167.42"}
+  - {field: peer_03_revenue, unit: INR million, page: 132, value: "31608.74"}
+  - {field: peer_03_face_value, unit: INR, page: 132, value: "10.00"}
+  - {field: peer_03_price, unit: INR, page: 132, value: "242.87"}
+  - {field: peer_03_pe, unit: x, page: 132, value: "8.04"}
+  - {field: peer_03_eps_basic, unit: INR, page: 132, value: "30.20"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 132, value: "30.20"}
+  - {field: peer_03_ronw, unit: percent, page: 132, value: "12.29"}
+  - {field: peer_03_nav, unit: INR, page: 132, value: "259.20"}

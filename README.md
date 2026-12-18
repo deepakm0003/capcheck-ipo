@@ -15,11 +15,21 @@ Team IIIT Delhi · AUreka 2026 · UC2 (AI-Powered IPO Note and Investment Workin
 
 ## Status
 
-Round 3 prototype (submission 20 Dec 2026). Measured on the five public Tonbo documents (RHP, price band
-advertisement, anchor allocation letter, two NSE sheets): 510 values in hand-built answer keys, 0 wrong values
-marked verified, 432 of 504 verified automatically (85.7%) and the rest sent to a person; 6 of 6 RHP
-placeholders ([●]) recognised. A figure invented where the document prints [●] counts as a wrong value.
-Tonbo is the development case; other IPOs have not been scored yet.
+Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer keys on 18 December 2026:
+
+| Document set | Values in key | Wrong values marked verified | Verified automatically | Missed (withheld or not read; none wrong) |
+|---|---|---|---|---|
+| Tonbo: RHP, price band ad, anchor letter, two NSE sheets | 510 | 0 | 432 of 504 (85.7%) | 0 |
+| GVF RHP | 117 | 0 | 88 of 115 (76.5%) | 2 |
+| Encube RHP | 207 | 0 | 135 of 203 (66.5%) | 1 |
+| Svatantra RHP, held out (key written first, scored once, no code changed afterwards) | 128 | 0 | 74 of 123 (60.2%) | 10 |
+
+A value printed once with nothing to check it against goes to a person even when it is right, which is why
+coverage is lower on RHPs whose peer and KPI figures appear only once. A figure invented where the document
+prints [●] counts as a wrong value. Tonbo, GVF and Encube are development scores (the extractor was improved while
+they were measured). Svatantra's 10 misses: 7 values not read (RoE printed as "Return on Average Equity",
+a NAV table laid out differently) and 3 peer P/E figures withheld because a P/B table beside them prints the
+same words; none was wrong.
 
 | Component | State |
 |---|---|
@@ -39,7 +49,7 @@ Tonbo is the development case; other IPOs have not been scored yet.
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (5 Tonbo documents, 509 values, 0 silent errors) | done, tested |
+| Accuracy scoring against hand-built answer keys (Tonbo, GVF, Encube, Svatantra held out: 962 values, 0 silent errors) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |

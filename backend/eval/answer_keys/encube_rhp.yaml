@@ -1,0 +1,190 @@
+# Answer key: Encube Ethicals Limited, Red Herring Prospectus dated November 28, 2026.
+#
+# Built by reading the page text directly (words grouped into rows by their position), before
+# CapCheck was run on this document, so it can catch extractor mistakes. Pages are physical PDF
+# pages. Values are as printed: commas removed, brackets written as a minus sign, a dash as 0.
+# "[●]" means the document does not disclose the value (the peer table's "NA" included).
+#
+# Encube prints its statements in whole INR million and has two six-month stubs (September 30,
+# 2026 and 2025). The offer is an offer for sale only: the cover prints "Not applicable" against
+# the fresh issue, and the shares before and after the offer are the same.
+#
+# Left out on purpose, so the key never holds a value a reader could argue about:
+# - peer and promoter names: names wrap over up to four lines in the peer table;
+# - the KPI table's own revenue and PAT rows: they repeat the summary statements;
+# - RoE and RoCE for the stubs: printed with "*" (not annualised) beside the figure.
+#
+# Status: values to be spot-checked by a person against the PDF (spot_checked_by below).
+
+document: Encube_RHP.pdf
+doc_type: rhp
+sha256: 600884859f2d96e56e3cfe9a05aaa420daebd982885da308327dc7267e552a8e
+source_url: null
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Sep-2026: consolidated
+  Sep-2025: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  # Summary of Restated Consolidated Statement of Profit and Loss (INR million), page 94
+  - {field: revenue_from_operations, unit: INR million, page: 94,
+     values: {Sep-2026: "10645", Sep-2025: "8519", FY26: "18487", FY25: "13448", FY24: "10859"}}
+  - {field: other_income, unit: INR million, page: 94,
+     values: {Sep-2026: "274", Sep-2025: "330", FY26: "631", FY25: "242", FY24: "123"}}
+  - {field: total_income, unit: INR million, page: 94,
+     values: {Sep-2026: "10919", Sep-2025: "8849", FY26: "19118", FY25: "13690", FY24: "10982"}}
+  - {field: total_expenses, unit: INR million, page: 94,
+     values: {Sep-2026: "7292", Sep-2025: "6334", FY26: "13222", FY25: "10339", FY24: "8761"}}
+  - {field: finance_costs, unit: INR million, page: 94,
+     values: {Sep-2026: "82", Sep-2025: "88", FY26: "174", FY25: "191", FY24: "172"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 94,
+     values: {Sep-2026: "673", Sep-2025: "563", FY26: "1187", FY25: "1021", FY24: "816"}}
+  - {field: profit_before_tax, unit: INR million, page: 94,
+     values: {Sep-2026: "3624", Sep-2025: "2511", FY26: "5902", FY25: "3342", FY24: "2081"}}
+  - {field: pat, unit: INR million, page: 94,
+     values: {Sep-2026: "2803", Sep-2025: "1831", FY26: "4367", FY25: "2496", FY24: "1561"}}
+  - {field: eps_basic, unit: INR, page: 94,
+     values: {Sep-2026: "9.23", Sep-2025: "6.03", FY26: "14.38", FY25: "8.23", FY24: "5.14"}}
+  - {field: eps_diluted, unit: INR, page: 94,
+     values: {Sep-2026: "9.21", Sep-2025: "6.01", FY26: "14.36", FY25: "8.21", FY24: "5.13"}}
+
+  # Summary of Restated Consolidated Statement of Assets and Liabilities (INR million), page 93
+  - {field: total_assets, unit: INR million, page: 93,
+     values: {Sep-2026: "31079", Sep-2025: "24481", FY26: "27921", FY25: "23001", FY24: "18718"}}
+  - {field: total_equity, unit: INR million, page: 93,
+     values: {Sep-2026: "21784", Sep-2025: "16693", FY26: "19123", FY25: "14929", FY24: "12412"}}
+  - {field: equity_share_capital, unit: INR million, page: 93,
+     values: {Sep-2026: "304", Sep-2025: "101", FY26: "101", FY25: "101", FY24: "101"}}
+  - {field: other_equity, unit: INR million, page: 93,
+     values: {Sep-2026: "21511", Sep-2025: "16614", FY26: "19051", FY25: "14851", FY24: "12333"}}
+  - {field: long_term_borrowings, unit: INR million, page: 93,
+     values: {Sep-2026: "0", Sep-2025: "126", FY26: "13", FY25: "231", FY24: "425"}}
+  - {field: short_term_borrowings, unit: INR million, page: 93,
+     values: {Sep-2026: "2132", Sep-2025: "2065", FY26: "2204", FY25: "2074", FY24: "1856"}}
+
+  # Key Performance Indicators (Basis for Offer Price), page 145
+  - {field: ebitda_reported, unit: INR million, page: 145,
+     values: {Sep-2026: "4105", Sep-2025: "2832", FY26: "6633", FY25: "4521", FY24: "2976"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 145,
+     values: {Sep-2026: "38.56", Sep-2025: "33.24", FY26: "35.88", FY25: "33.62", FY24: "27.41"}}
+  - {field: pat_margin_reported, unit: percent, page: 145,
+     values: {Sep-2026: "26.33", Sep-2025: "21.49", FY26: "23.62", FY25: "18.56", FY24: "14.38"}}
+  - {field: roe_reported, unit: percent, page: 145,
+     values: {FY26: "25.65", FY25: "18.26", FY24: "13.41"}}
+  - {field: roce_reported, unit: percent, page: 145,
+     values: {FY26: "32.30", FY25: "23.66", FY24: "18.47"}}
+
+  # The Offer (page 90), cover (page 1) and Offer Structure (page 514)
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "0"}
+  - {field: offer_for_sale_shares, unit: count, page: 90, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 90, value: "304926240"}
+  - {field: post_offer_shares, unit: count, page: 90, value: "304926240"}
+  - {field: face_value, unit: INR, page: 90, value: "1"}
+  - {field: employee_reservation_shares, unit: count, page: 90, value: "[●]"}
+  - {field: qib_portion_pct, unit: percent, page: 514, value: "50"}
+  - {field: nii_portion_pct, unit: percent, page: 514, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 514, value: "35"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 3, value: "60"}
+  - {field: cap_price_times_face_value, unit: x, page: 139, value: "[●]"}
+
+  # Basis for Offer Price: EPS, P/E, RoNW and NAV (pages 140 to 142)
+  - {field: weighted_average_eps_basic, unit: INR, page: 140, value: "10.79"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 140, value: "10.77"}
+  - {field: peer_pe_highest, unit: x, page: 141, value: "120.89"}
+  - {field: peer_pe_lowest, unit: x, page: 141, value: "17.23"}
+  - {field: peer_average_pe, unit: x, page: 141, value: "45.02"}
+  - {field: ronw_reported, unit: percent, page: 141,
+     values: {Sep-2026: "13.42", Sep-2025: "11.41", FY26: "25.21", FY25: "18.04", FY24: "13.24"}}
+  - {field: weighted_average_ronw, unit: percent, page: 141, value: "20.83"}
+  - {field: nav_per_share, unit: INR, page: 142,
+     values: {Sep-2026: "73.27", Sep-2025: "55.82", FY26: "64.29"}}
+
+  # Comparison of accounting ratios with listed industry peers (pages 142 and 143). Revenue in
+  # INR million for FY26; closing price on BSE as on November 26, 2026.
+  - {field: peer_01_basis, unit: text, page: 142, value: "Consolidated"}
+  - {field: peer_01_revenue, unit: INR million, page: 142, value: "337002"}
+  - {field: peer_01_face_value, unit: INR, page: 142, value: "1"}
+  - {field: peer_01_price, unit: INR, page: 142, value: "1388.00"}
+  - {field: peer_01_pe, unit: x, page: 142, value: "27.57"}
+  - {field: peer_01_eps_basic, unit: INR, page: 142, value: "50.41"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 142, value: "50.35"}
+  - {field: peer_01_ronw, unit: percent, page: 142, value: "11.75"}
+  - {field: peer_01_nav, unit: INR, page: 142, value: "453.98"}
+  - {field: peer_02_basis, unit: text, page: 142, value: "Consolidated"}
+  - {field: peer_02_revenue, unit: INR million, page: 142, value: "279580"}
+  - {field: peer_02_face_value, unit: INR, page: 142, value: "2"}
+  - {field: peer_02_price, unit: INR, page: 142, value: "2006.00"}
+  - {field: peer_02_pe, unit: x, page: 142, value: "17.23"}
+  - {field: peer_02_eps_basic, unit: INR, page: 142, value: "116.75"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 142, value: "116.44"}
+  - {field: peer_02_ronw, unit: percent, page: 142, value: "26.90"}
+  - {field: peer_02_nav, unit: INR, page: 142, value: "489.98"}
+  - {field: peer_03_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_03_revenue, unit: INR million, page: 143, value: "271484"}
+  - {field: peer_03_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_03_price, unit: INR, page: 143, value: "1192.50"}
+  - {field: peer_03_pe, unit: x, page: 143, value: "23.81"}
+  - {field: peer_03_eps_basic, unit: INR, page: 143, value: "50.09"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 143, value: "50.09"}
+  - {field: peer_03_ronw, unit: percent, page: 143, value: "19.74"}
+  - {field: peer_03_nav, unit: INR, page: 143, value: "269.43"}
+  - {field: peer_04_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_04_revenue, unit: INR million, page: 143, value: "336531"}
+  - {field: peer_04_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_04_price, unit: INR, page: 143, value: "1812.00"}
+  - {field: peer_04_pe, unit: x, page: 143, value: "30.03"}
+  - {field: peer_04_eps_basic, unit: INR, page: 143, value: "60.34"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 143, value: "60.34"}
+  - {field: peer_04_ronw, unit: percent, page: 143, value: "9.94"}
+  - {field: peer_04_nav, unit: INR, page: 143, value: "652.39"}
+  - {field: peer_05_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_05_revenue, unit: INR million, page: 143, value: "169825"}
+  - {field: peer_05_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_05_price, unit: INR, page: 143, value: "2743.00"}
+  - {field: peer_05_pe, unit: x, page: 143, value: "56.86"}
+  - {field: peer_05_eps_basic, unit: INR, page: 143, value: "48.26"}
+  - {field: peer_05_eps_diluted, unit: INR, page: 143, value: "48.24"}
+  - {field: peer_05_ronw, unit: percent, page: 143, value: "14.07"}
+  - {field: peer_05_nav, unit: INR, page: 143, value: "372.33"}
+  - {field: peer_06_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_06_revenue, unit: INR million, page: 143, value: "73449"}
+  - {field: peer_06_face_value, unit: INR, page: 143, value: "2"}
+  - {field: peer_06_price, unit: INR, page: 143, value: "1019.20"}
+  - {field: peer_06_pe, unit: x, page: 143, value: "29.69"}
+  - {field: peer_06_eps_basic, unit: INR, page: 143, value: "34.33"}
+  - {field: peer_06_eps_diluted, unit: INR, page: 143, value: "34.33"}
+  - {field: peer_06_ronw, unit: percent, page: 143, value: "12.42"}
+  - {field: peer_06_nav, unit: INR, page: 143, value: "288.70"}
+  - {field: peer_07_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_07_revenue, unit: INR million, page: 143, value: "17540"}
+  - {field: peer_07_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_07_price, unit: INR, page: 143, value: "1850.75"}
+  - {field: peer_07_pe, unit: x, page: 143, value: "120.89"}
+  - {field: peer_07_eps_basic, unit: INR, page: 143, value: "15.52"}
+  - {field: peer_07_eps_diluted, unit: INR, page: 143, value: "15.31"}
+  - {field: peer_07_ronw, unit: percent, page: 143, value: "26.97"}
+  - {field: peer_07_nav, unit: INR, page: 143, value: "77.10"}
+  - {field: peer_08_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_08_revenue, unit: INR million, page: 143, value: "64307"}
+  - {field: peer_08_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_08_price, unit: INR, page: 143, value: "3368.85"}
+  - {field: peer_08_pe, unit: x, page: 143, value: "54.09"}
+  - {field: peer_08_eps_basic, unit: INR, page: 143, value: "62.35"}
+  - {field: peer_08_eps_diluted, unit: INR, page: 143, value: "62.28"}
+  - {field: peer_08_ronw, unit: percent, page: 143, value: "10.53"}
+  - {field: peer_08_nav, unit: INR, page: 143, value: "625.62"}
+  - {field: peer_09_basis, unit: text, page: 143, value: "Consolidated"}
+  - {field: peer_09_revenue, unit: INR million, page: 143, value: "14216"}
+  - {field: peer_09_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_09_price, unit: INR, page: 143, value: "1546.75"}
+  - {field: peer_09_pe, unit: x, page: 143, value: "[●]"}
+  - {field: peer_09_eps_basic, unit: INR, page: 143, value: "-6.44"}
+  - {field: peer_09_eps_diluted, unit: INR, page: 143, value: "-6.44"}
+  - {field: peer_09_ronw, unit: percent, page: 143, value: "-1.26"}
+  - {field: peer_09_nav, unit: INR, page: 143, value: "508.22"}

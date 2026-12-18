@@ -29,7 +29,12 @@ _UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple", "date", "text"}
 _LABEL_NOISE = [
     re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "A)"
     re.compile(r"^\s*\((?:[a-h]|[ivx]{1,4})\)\s*"),  # list markers: "(a) ", "(ii) ", "(i)Total"
-    re.compile(r"\(\d{1,2}\)"),  # footnote markers: "PAT(7)"
+    re.compile(r"\(\s*\d{1,2}\s*(?:\)|$)"),  # footnote markers: "PAT(7)"; "employed(19" cut at the line end
+    # a KPI table's unit and GAAP columns inside the name: "EBITDA % NON-GAAP margin" -> "EBITDA margin"
+    re.compile(r"\s+(?:(?:₹|rs\.?|inr)\s*(?:million|crore|lakh)|%|times|days|number)?\s*(?:NON-GAAP|GAAP|Operational)\b",
+               re.I),
+    # a unit in brackets after the name: "EBITDA (₹ in million)", "EBITDA margin (%)", "(in ₹ million)"
+    re.compile(r"\s*\((?:in\s+)?(?:₹|rs\.?|inr)?\s*(?:in\s+)?(?:million|crore|lakh|mn|%)\)\s*$", re.I),
     re.compile(r"\s+(?:₹\s*million|₹\s*crore|₹\s*lakh|%|times|no of days)\s*$", re.I),  # unit column
     re.compile(r"\s+\d{1,2}[A-Z]?(?:\.\d{1,2})*(?:\s*\([a-z]\))?\s*$"),  # note column: "12", "12A", "9.3.2", "20(a)"
 ]

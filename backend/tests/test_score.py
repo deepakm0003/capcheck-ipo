@@ -113,3 +113,103 @@ def test_tonbo_scores(tmp_path):
     text = out.read_text("utf-8")
     assert "| Tonbo_RHP.pdf | development | 236 | 0 | 100.0% |" in text
     assert "| Tonbo_Price_Band_Ad.pdf | development | 14 | 0 | 100.0% |" in text
+
+
+def test_gvf_answer_key_agrees_with_the_rhps_own_arithmetic():
+    """Read by hand from the GVF RHP before CapCheck was run on it; a misread figure breaks one of
+    these identities. GVF rounds each line, so sums may differ by a paisa or two."""
+    key = load_key(KEYS / "gvf_rhp.yaml")
+    v = {(x.field, x.period): x.value for x in key.values}
+    near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
+    for p in ("Jun-2026", "FY26", "FY25", "FY24"):
+        assert near(v[("total_income", p)], v[("revenue_from_operations", p)] + v[("other_income", p)]), p
+        # profit before tax = total income - total expenses + share of an associate's result (FY26: -0.04)
+        assert near(v[("profit_before_tax", p)], v[("total_income", p)] - v[("total_expenses", p)], "0.05"), p
+        ebitda = (v[("profit_before_tax", p)] + v[("depreciation_amortisation", p)] + v[("finance_costs", p)]
+                  - v[("other_income", p)])
+        assert near(ebitda, v[("ebitda_reported", p)]), p
+        assert near(v[("ebitda_reported", p)] / v[("revenue_from_operations", p)] * 100,
+                    v[("ebitda_margin_reported", p)], "0.01"), p
+        assert near(v[("pat", p)] / v[("revenue_from_operations", p)] * 100, v[("pat_margin_reported", p)], "0.01"), p
+        assert v[("eps_basic", p)] == v[("eps_diluted", p)]  # printed as one "Basic and Diluted" row
+    for p in ("Jun-2026", "FY26"):  # no non-controlling interest in these periods
+        assert v[("total_equity", p)] == v[("equity_share_capital", p)] + v[("other_equity", p)], p
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert near(wavg, v[(target, None)], "0.005"), name
+    assert near(v[("peer_01_price", None)] / v[("peer_01_eps_diluted", None)], v[("peer_01_pe", None)], "0.005")
+    assert v[("peer_pe_highest", None)] == v[("peer_pe_lowest", None)] == v[("peer_average_pe", None)] \
+        == v[("peer_01_pe", None)]  # a single peer
+    assert near(v[("issued_capital_shares", None)] * v[("face_value", None)] / 10**6,
+                v[("equity_share_capital", "Jun-2026")], "0.01")
+    assert v[("fresh_issue_shares", None)] + v[("offer_for_sale_shares", None)] == 18_500_000  # "up to 18,500,000"
+    assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100
+
+
+def test_encube_answer_key_agrees_with_the_rhps_own_arithmetic():
+    """Read by hand from the Encube RHP before CapCheck was run on it. Encube prints whole INR
+    million, so each sum may be out by a unit or two from rounding."""
+    key = load_key(KEYS / "encube_rhp.yaml")
+    v = {(x.field, x.period): x.value for x in key.values}
+    near = lambda a, b, tol="2": abs(a - b) <= Decimal(tol)  # noqa: E731
+    pct = lambda a, b: a / b * 100  # noqa: E731
+    periods = ("Sep-2026", "Sep-2025", "FY26", "FY25", "FY24")
+    for p in periods:
+        assert near(v[("total_income", p)], v[("revenue_from_operations", p)] + v[("other_income", p)]), p
+        assert near(pct(v[("ebitda_reported", p)], v[("revenue_from_operations", p)]),
+                    v[("ebitda_margin_reported", p)], "0.01"), p
+        assert near(pct(v[("pat", p)], v[("revenue_from_operations", p)]), v[("pat_margin_reported", p)], "0.01"), p
+        ebitda = (v[("profit_before_tax", p)] + v[("depreciation_amortisation", p)] + v[("finance_costs", p)]
+                  - v[("other_income", p)])
+        # Encube adds back impairment (FY25: 209) and exceptional items, which the key does not hold
+        assert near(ebitda, v[("ebitda_reported", p)], "215"), p
+        # total equity = share capital + other equity + a small negative non-controlling interest
+        nci = v[("total_equity", p)] - v[("equity_share_capital", p)] - v[("other_equity", p)]
+        assert Decimal(-40) <= nci <= 0, p
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("eps_diluted", "weighted_average_eps_diluted"),
+                         ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert near(wavg, v[(target, None)], "0.005"), name
+    pes = []
+    for n in range(1, 10):
+        price, eps, pe = (v[(f"peer_{n:02d}_{k}", None)] for k in ("price", "eps_diluted", "pe"))
+        if pe is None:  # printed NA: a loss-making peer
+            assert eps < 0
+            continue
+        assert near(price / eps, pe, "0.01"), n
+        pes.append(pe)
+    assert v[("peer_pe_highest", None)] == max(pes) and v[("peer_pe_lowest", None)] == min(pes)
+    assert near(sum(pes) / len(pes), v[("peer_average_pe", None)], "0.005")
+    assert near(v[("issued_capital_shares", None)] * v[("face_value", None)] / 10**6,
+                v[("equity_share_capital", "Sep-2026")], "1")
+    assert v[("issued_capital_shares", None)] == v[("post_offer_shares", None)]  # offer for sale only
+    assert v[("fresh_issue_shares", None)] == 0
+    assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100
+
+
+def test_svatantra_held_out_key_agrees_with_the_rhps_own_arithmetic():
+    """The held-out key, read by hand before CapCheck was ever run on Svatantra."""
+    key = load_key(KEYS / "svatantra_rhp.yaml")
+    assert key.role == "held_out"
+    v = {(x.field, x.period): x.value for x in key.values}
+    near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
+    for p in ("Sep-2026", "Sep-2025", "FY26", "FY25", "FY24"):
+        assert near(v[("total_income", p)], v[("revenue_from_operations", p)] + v[("other_income", p)]), p
+        assert near(v[("profit_before_tax", p)], v[("total_income", p)] - v[("total_expenses", p)]), p
+        # plus "equity share pending for issuance", printed on page 81 and not keyed
+        pending = {"Sep-2025": "2155.60", "FY25": "2155.60", "FY24": "2101.33"}.get(p, "0")
+        assert v[("total_equity", p)] == (v[("equity_share_capital", p)] + v[("other_equity", p)]
+                                          + v[("instruments_entirely_equity", p)] + Decimal(pending)), p
+        assert v[("ronw_reported", p)] == v[("roe_reported", p)], p  # printed twice, one definition
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("eps_diluted", "weighted_average_eps_diluted"),
+                         ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert near(wavg, v[(target, None)], "0.005"), name
+    pes = [v[(f"peer_{n:02d}_pe", None)] for n in (1, 2, 3)]
+    for n in (1, 2, 3):
+        price, eps = v[(f"peer_{n:02d}_price", None)], v[(f"peer_{n:02d}_eps_diluted", None)]
+        assert near(price / eps, pes[n - 1], "0.005"), n
+    assert v[("peer_pe_highest", None)] == max(pes) and v[("peer_pe_lowest", None)] == min(pes)
+    assert near(sum(pes) / 3, v[("peer_average_pe", None)], "0.005")
+    assert near(v[("issued_capital_shares", None)] * v[("face_value", None)] / 10**6,
+                v[("equity_share_capital", "Sep-2026")], "0.01")

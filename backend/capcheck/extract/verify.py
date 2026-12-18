@@ -197,11 +197,17 @@ class Check:
     target: str
     places: int = 2
     applies_to_periods: bool = True
+    # Other definitions an RHP may use for the same stated ratio: (name, fields, compute). The
+    # check passes when the stated figure matches any of them.
+    alternatives: tuple[tuple[str, tuple[str, ...], Callable[[dict[str, Decimal]], Decimal]], ...] = ()
 
 
 CHECKS = [
     Check("PAT margin (reported) = PAT / total income x 100", ("pat", "total_income"),
-          lambda v: v["pat"] / v["total_income"] * 100, "pat_margin_reported"),
+          lambda v: v["pat"] / v["total_income"] * 100, "pat_margin_reported",
+          alternatives=(("PAT margin (reported) = PAT / revenue from operations x 100",
+                         ("pat", "revenue_from_operations"),
+                         lambda v: v["pat"] / v["revenue_from_operations"] * 100),)),
     Check("EBITDA margin (reported) = EBITDA / revenue from operations x 100", ("ebitda_reported",
           "revenue_from_operations"), lambda v: v["ebitda_reported"] / v["revenue_from_operations"] * 100,
           "ebitda_margin_reported"),
@@ -353,7 +359,19 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
                 continue
             q = Decimal(1).scaleb(-check.places)
             ok = abs(computed.quantize(q) - target[0].quantize(q)) <= q
-            _record(results, [check.target, *check.fields], period, check.name, ok,
+            name, fields = check.name, check.fields
+            for alt_name, alt_fields, alt_compute in ([] if ok else check.alternatives):
+                alt_inputs = {f: value(f, period) for f in alt_fields}
+                if any(v is None for v in alt_inputs.values()):
+                    continue
+                try:
+                    alt = alt_compute({f: v[0] for f, v in alt_inputs.items()})
+                except ArithmeticError:
+                    continue
+                if abs(alt.quantize(q) - target[0].quantize(q)) <= q:
+                    ok, name, fields, computed = True, alt_name, alt_fields, alt
+                    break
+            _record(results, [check.target, *fields], period, name, ok,
                     f"computed {computed.quantize(q)} vs stated {target[0]}")
 
 

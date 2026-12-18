@@ -52,6 +52,12 @@ def _section_before(lines: Sequence[str], index: int) -> str | None:
     return None
 
 
+def _has(word: str, text: str) -> bool:
+    """A `locate` word may list spellings separated by "|" ("capitalisation|capitalization",
+    "2,000|2000"); it is found when any of them is."""
+    return any(alt.strip() and alt.strip() in text for alt in word.split("|"))
+
+
 def find_clauses(pages: Sequence[Page], rules: Sequence[dict[str, Any]]) -> list[ClauseHit]:
     """For each rule, the first page whose text holds all of its `locate` words, and the numbered
     heading above the first of them (looking back to earlier pages when the page has none)."""
@@ -67,9 +73,9 @@ def find_clauses(pages: Sequence[Page], rules: Sequence[dict[str, Any]]) -> list
         for i, (number, lines) in enumerate(texts):
             low = [ln.lower() for ln in lines]
             text = "\n".join(low)
-            found = tuple(w for w in words if w in text)
+            found = tuple(w for w in words if _has(w, text))
             if len(found) == len(words):
-                first = next(k for k, ln in enumerate(low) if any(w in ln for w in words))
+                first = next(k for k, ln in enumerate(low) if any(_has(w, ln) for w in words))
                 section = _section_before(lines, first)
                 for _, earlier in reversed(texts[:i]):
                     if section is not None:

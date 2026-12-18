@@ -85,8 +85,28 @@ def test_write_links_fills_the_clause_blocks_and_keeps_the_comments(tmp_path):
     assert rule["clause"] == {"section": "4.2", "page": 1, "linked_by": "deepak"}  # numbers, no wording
 
 
-def test_the_packaged_policy_is_not_linked_yet_and_the_test_says_so():
+def test_the_packaged_policy_carries_section_and_page_only():
+    """Linked on 18 Dec 2026 from the bank's scanned extract with the command below; the repository
+    holds the numbers, never the policy's wording."""
     policy = load_policy()
+    assert policy.unlinked_rules == []
+    for rule in policy.rules:
+        assert set(rule["clause"]) == {"section", "page", "linked_by"}
+        assert isinstance(rule["clause"]["page"], int) and str(rule["clause"]["section"]).replace(".", "").isdigit()
+    tests = {t.rule_id: t for t in evaluate(uuid4(), PolicyFacts(), policy).tests}
+    assert tests["rating_floor"].clause == "clause 3, page 5 of the policy extract"
+    assert tests["rating_floor"].clause_page == 5
+    assert tests["stop_loss_5pct"].clause_page == 6
+
+
+def test_an_unlinked_policy_says_so_on_every_test(tmp_path):
+    text = packaged_policy_path().read_text("utf-8")
+    import re
+    unlinked = re.sub(r'section: "[^"]*"\n      page: \d+\n      linked_by: "[^"]*"',
+                      "section: null\n      page: null\n      linked_by: null", text)
+    path = tmp_path / "policy.yaml"
+    path.write_text(unlinked, "utf-8")
+    policy = load_policy(path)
     assert policy.unlinked_rules == [r["id"] for r in policy.rules]
     tests = evaluate(uuid4(), PolicyFacts(), policy).tests
     assert all(t.clause == "not yet linked to the policy extract" and t.clause_page is None for t in tests)

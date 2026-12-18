@@ -143,7 +143,7 @@ fields:
 
   - id: pat_margin_reported
     kind: table
-    label: 'pat margin'
+    label: 'pat margin|net profit margin ?%?'
     unit: percent
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
@@ -151,7 +151,7 @@ fields:
 
   - id: roe_reported
     kind: table
-    label: 'roe ?%?'
+    label: 'roe ?%?|return on equity ?%?'
     unit: percent
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
@@ -270,7 +270,9 @@ fields:
 
   - id: face_value
     kind: text
-    pattern: 'face value of (?:the Equity Shares? is )?₹\s?(?P<value>\d+(?:\.\d+)?) each'
+    # "(?!\s+to\b)": in "sub-divided from equity shares of face value of ₹ 100 each to ... of ₹ 10
+    # each" the first figure is the old face value, not the one being offered.
+    pattern: 'face value of (?:the Equity Shares? is )?₹\s?(?P<value>\d+(?:\.\d+)?) each(?!\s+to\b)'
     unit: rupee
     criticality: critical
     sections: [THE OFFER, BASIS FOR OFFER PRICE]

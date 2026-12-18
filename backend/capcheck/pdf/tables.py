@@ -204,6 +204,15 @@ def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]]) -> tupl
     return f"{name[:3].title()}-{year}", True
 
 
+def _is_prose(line: list[Word]) -> bool:
+    """A line of running text: many words with no column gap between them. Column headings
+    are short phrases separated by wide gaps."""
+    words = sorted(line, key=lambda w: w.bbox[0])
+    if len(words) < 10:
+        return False
+    return max(b.bbox[0] - a.bbox[2] for a, b in zip(words, words[1:], strict=False)) < 12
+
+
 def _header_block(header: list[Word]) -> list[Word]:
     """The closely spaced lines directly above the table. A sentence further up can also name
     years ("for the six months ended September 30, 2026 and ... March 31, 2025") that happen to
@@ -215,8 +224,8 @@ def _header_block(header: list[Word]) -> list[Word]:
     lowest = with_year[-1]  # the year line; labels such as "ASSETS" may sit between it and the rows
     block = [lines[lowest]]
     for line in reversed(lines[:lowest]):
-        if block[-1][0].bbox[1] - line[0].bbox[1] > _HEADER_LINE_GAP:
-            break
+        if block[-1][0].bbox[1] - line[0].bbox[1] > _HEADER_LINE_GAP or _is_prose(line):
+            break  # a wider gap, or a sentence printed right above the headings
         block.append(line)
     return [w for line in block for w in line]
 
@@ -257,6 +266,8 @@ _EPS_HEADING = re.compile(r"^(?:restated )?(?:basic and diluted )?earnings per (
 _NOTES_HEADING = re.compile(r"^(?:notes?|note\s*no\.?|ref\.?)$", re.I)
 
 # A row name ending in one of these words is unfinished: it continues on the next line.
+_SERIAL = re.compile(r"^\d{1,2}\.?\s+[A-Za-z]")
+_FOOTNOTE = re.compile(r"\(\s*\d{1,2}\s*\)?$|\(\s*\d{1,2}\s*\)")
 _CONTINUES = re.compile(r"(?:\b(?:for|the|of|and|in|on|to|from|by|with|before|after|at|than)|[/,(-])$", re.I)
 
 
@@ -294,6 +305,7 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
     table_rows: list[Row] = []
     pending_label = ""
     context: str | None = None
+    serial_open = False  # the last row read is a numbered row whose name may still wrap
     for words, label_words, vals in parsed:
         label = " ".join(w.text for w in label_words).strip()
         if vals and (is_header(vals) or words[0].bbox[1] < first_y or words[0].bbox[1] > last_y):
@@ -302,6 +314,16 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
             if table_rows and label and _CONTINUES.search(table_rows[-1].label) and len(label) < 60 \
                     and not any(ch.isdigit() for ch in label) and words[0].bbox[1] <= last_y + 20:
                 # The previous row's name runs onto this line: "... after tax for" / "the year/period".
+                table_rows[-1].label = f"{table_rows[-1].label} {label}"
+                pending_label = ""
+                continue
+            if label and _SERIAL.match(label):
+                serial_open = False  # a numbered row read without figures: later lines are not ours
+            if serial_open and label and _SERIAL.match(table_rows[-1].label) and not label[0].isdigit() \
+                    and len(label) < 60 and not any(ch.isdigit() for ch in _FOOTNOTE.sub("", label)) \
+                    and words[0].bbox[1] <= last_y + 20:
+                # Numbered rows ("13 EBITDA % NON-GAAP ..."): a line with no figures and no number of
+                # its own is the rest of the numbered row's name ("margin(13)"); the next row has a number.
                 table_rows[-1].label = f"{table_rows[-1].label} {label}"
                 pending_label = ""
                 continue
@@ -324,5 +346,6 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
                     max(w.bbox[2] for w in label_words), max(w.bbox[3] for w in label_words))
         table_rows.append(Row(full_label, bbox, cells, (words[0].bbox[1] + words[0].bbox[3]) / 2, words,
                               _row_unit(label), context))
+        serial_open = bool(_SERIAL.match(full_label))
         pending_label = ""
     return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows)
