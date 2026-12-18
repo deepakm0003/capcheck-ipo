@@ -1,0 +1,134 @@
+# Answer key: Jindal Supreme (India) Limited, Red Herring Prospectus dated September 07, 2026,
+# downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/sep-2026/1788843844738.PDF).
+#
+# HELD OUT. Written by hand from the page text (PyMuPDF text, no CapCheck code) on 18 December 2026,
+# before the accuracy fixes of that day were made and before CapCheck was ever run on this document.
+# It is scored once, after those fixes, and no code is changed after that run.
+# Held-out result, 18 December 2026: 131 values, 0 verified wrongly, 4 of 130 verified automatically
+# (3.1%), 67 correct and sent to a person, 9 withheld, 50 not read, 1 [●] recognised.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a minus sign as printed, a
+# dash as 0. "[●]" means the document does not disclose the value (printed here as "[]").
+#
+# Figures are in INR lakh. The financial statements are standalone (page 291).
+# Left out on purpose, so the key never holds a value a reader could argue about:
+# - peer EPS: the peer table prints one unqualified "EPS" column, neither basic nor diluted;
+# - peer NAV: not printed;
+# - employee_reservation_shares: the RHP has no employee reservation and does not say "nil";
+# - cash_and_bank_balances: only cash and cash equivalents are printed, other bank balances blank;
+# - instruments_entirely_equity: no such row is printed.
+# The KPI table prints basic EPS for Fiscal 2024 as 3.17; the profit and loss statement prints
+# 3.20. The key holds the statement's figure.
+
+document: Jindal_Supreme_RHP.pdf
+doc_type: rhp
+sha256: 360eded96fcff4cb1a87599d135235d3c19fdb6e4e634cce248f206e26c9f875
+source_url: https://www.sebi.gov.in/sebi_data/attachdocs/sep-2026/1788843844738.PDF
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: held_out
+
+basis:
+  Jun-2026: standalone
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  # Restated Statement of Profit and Loss (INR lakh), page 65
+  - {field: revenue_from_operations, unit: INR lakh, page: 65,
+     values: {Jun-2026: "19093.65", FY26: "67538.72", FY25: "58639.93", FY24: "64543.98"}}
+  - {field: other_income, unit: INR lakh, page: 65,
+     values: {Jun-2026: "15.00", FY26: "55.32", FY25: "1834.15", FY24: "543.71"}}
+  - {field: total_income, unit: INR lakh, page: 65,
+     values: {Jun-2026: "19108.65", FY26: "67594.04", FY25: "60474.07", FY24: "65087.68"}}
+  - {field: total_expenses, unit: INR lakh, page: 65,
+     values: {Jun-2026: "18005.21", FY26: "64578.59", FY25: "57234.95", FY24: "63580.22"}}
+  - {field: finance_costs, unit: INR lakh, page: 65,
+     values: {Jun-2026: "196.35", FY26: "860.04", FY25: "872.95", FY24: "770.42"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 65,
+     values: {Jun-2026: "90.71", FY26: "342.73", FY25: "314.24", FY24: "376.68"}}
+  - {field: profit_before_exceptional_items_and_tax, unit: INR lakh, page: 65,
+     values: {Jun-2026: "1103.45", FY26: "3015.45", FY25: "3239.12", FY24: "1507.47"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 65,
+     values: {Jun-2026: "1103.45", FY26: "3015.45", FY25: "3239.12", FY24: "1507.47"}}
+  - {field: pat, unit: INR lakh, page: 65,
+     values: {Jun-2026: "827.58", FY26: "2252.91", FY25: "2426.84", FY24: "1287.28"}}
+  - {field: eps_basic, unit: INR, page: 65,
+     values: {Jun-2026: "2.05", FY26: "5.59", FY25: "6.02", FY24: "3.20"}}
+  - {field: eps_diluted, unit: INR, page: 65,
+     values: {Jun-2026: "2.05", FY26: "5.59", FY25: "6.02", FY24: "3.20"}}
+
+  # Restated Statement of Assets and Liabilities (INR lakh), page 64
+  - {field: total_assets, unit: INR lakh, page: 64,
+     values: {Jun-2026: "23265.16", FY26: "24841.33", FY25: "20033.21", FY24: "18115.76"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 64,
+     values: {Jun-2026: "4028.26", FY26: "4028.26", FY25: "191.82", FY24: "191.82"}}
+  - {field: other_equity, unit: INR lakh, page: 64,
+     values: {Jun-2026: "6473.92", FY26: "5654.22", FY25: "7271.89", FY24: "4839.27"}}
+  - {field: total_equity, unit: INR lakh, page: 64,
+     values: {Jun-2026: "10502.18", FY26: "9682.48", FY25: "7463.71", FY24: "5031.09"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 64,
+     values: {Jun-2026: "1836.15", FY26: "2041.38", FY25: "3006.63", FY24: "2907.78"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 64,
+     values: {Jun-2026: "7409.92", FY26: "9945.44", FY25: "6577.39", FY24: "7584.06"}}
+
+  # Key Performance Indicators (INR lakh and percent), page 108
+  - {field: ebitda_reported, unit: INR lakh, page: 108,
+     values: {Jun-2026: "1375.50", FY26: "4162.90", FY25: "2592.17", FY24: "2110.86"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 108,
+     values: {Jun-2026: "7.20", FY26: "6.16", FY25: "4.42", FY24: "3.27"}}
+  - {field: pat_margin_reported, unit: percent, page: 108,
+     values: {Jun-2026: "4.33", FY26: "3.33", FY25: "4.01", FY24: "1.98"}}
+  - {field: roe_reported, unit: percent, page: 108,
+     values: {Jun-2026: "8.20", FY26: "26.28", FY25: "38.85", FY24: "27.98"}}
+  - {field: roce_reported, unit: percent, page: 108,
+     values: {Jun-2026: "6.14", FY26: "16.78", FY25: "22.37", FY24: "13.92"}}
+
+  # Cover (pages 1 and 2), The Offer (page 61), Capital Structure (page 78), Offer Structure (page 350)
+  - {field: cin, unit: text, page: 1, value: "U27109HR1974PLC007126"}
+  - {field: designated_stock_exchange, unit: text, page: 2, value: "National Stock Exchange of India Limited"}
+  - {field: registrar, unit: text, page: 2, value: "Bigshare Services Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-09-15"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-09-16"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-09-18"}
+  - {field: issued_capital_shares, unit: count, page: 78, value: "40282620"}
+  - {field: post_offer_shares, unit: count, page: 78, value: "51023769"}
+  - {field: fresh_issue_shares, unit: count, page: 78, value: "10741149"}
+  - {field: offer_for_sale_shares, unit: count, page: 78, value: "2686851"}
+  - {field: face_value, unit: INR, page: 78, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 350, value: "50"}
+  - {field: nii_portion_pct, unit: percent, page: 350, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 350, value: "35"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 62, value: "60"}
+  - {field: cap_price_times_face_value, unit: x, page: 106, value: "[●]"}
+
+  # Basis for Offer Price: EPS, peer P/E, RoNW and NAV (pages 106 and 107)
+  - {field: weighted_average_eps_basic, unit: INR, page: 106, value: "5.34"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 106, value: "5.34"}
+  - {field: peer_pe_highest, unit: x, page: 107, value: "65.55"}
+  - {field: peer_pe_lowest, unit: x, page: 107, value: "22.31"}
+  - {field: peer_average_pe, unit: x, page: 107, value: "36.97"}
+  - {field: ronw_reported, unit: percent, page: 107,
+     values: {Jun-2026: "8.20", FY26: "26.28", FY25: "38.85", FY24: "27.98"}}
+  - {field: weighted_average_ronw, unit: percent, page: 107, value: "30.75"}
+  - {field: nav_per_share, unit: INR, page: 107,
+     values: {Jun-2026: "26.07", FY26: "24.04"}}
+
+  # Comparison with listed industry peers (page 108). Sales in INR lakh; CMP on BSE, 11 August 2026.
+  # Peer 1: Vibhor Steel Tubes Limited; peer 2: Sambhv Steel Tubes Limited; peer 3: Hi-Tech Pipes Limited.
+  - {field: peer_01_face_value, unit: INR, page: 108, value: "10"}
+  - {field: peer_01_revenue, unit: INR lakh, page: 108, value: "115226.09"}
+  - {field: peer_01_pe, unit: x, page: 108, value: "23.06"}
+  - {field: peer_01_ronw, unit: percent, page: 108, value: "4.57"}
+  - {field: peer_01_price, unit: INR, page: 108, value: "107.00"}
+  - {field: peer_02_face_value, unit: INR, page: 108, value: "10"}
+  - {field: peer_02_revenue, unit: INR lakh, page: 108, value: "242046.10"}
+  - {field: peer_02_pe, unit: x, page: 108, value: "65.55"}
+  - {field: peer_02_ronw, unit: percent, page: 108, value: "18.35"}
+  - {field: peer_02_price, unit: INR, page: 108, value: "118.65"}
+  - {field: peer_03_face_value, unit: INR, page: 108, value: "1"}
+  - {field: peer_03_revenue, unit: INR lakh, page: 108, value: "420266.00"}
+  - {field: peer_03_pe, unit: x, page: 108, value: "22.31"}
+  - {field: peer_03_ronw, unit: percent, page: 108, value: "6.07"}
+  - {field: peer_03_price, unit: INR, page: 108, value: "84.09"}

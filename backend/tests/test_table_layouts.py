@@ -149,3 +149,29 @@ def test_fiscal_year_rows_and_a_combined_basic_and_diluted_column():
         assert got[(fld, "FY24")] == Decimal("1.50")
     assert any(v == Decimal("4.25") for (f, p), v in got.items() if f.startswith("weighted_average_eps"))
     assert weights
+
+
+def test_nav_heading_over_the_date_column_does_not_hide_the_amount_column():
+    """"NAV per Equity Share" heads the date column and "Amount (in ₹)" the figures: the NAV is
+    read from the figures, and the RoNW table above (heading left of right-aligned figures) still is."""
+    from capcheck.extract.basis_tables import read_date_tables
+    from capcheck.pdf.model import Page, Word
+
+    def line(y, *items):
+        out = []
+        for text, x0 in items:
+            for i, t in enumerate(text.split()):
+                out.append(Word(t, (x0 + 30.0 * i, y, x0 + 30.0 * i + 26, y + 9), int(y)))
+        return out
+
+    words = (line(100, ("Period ended", 160), ("RoNW (%)", 374), ("Weight", 493))
+             + line(115, ("March 31, 2026", 93), ("15.63", 426), ("3", 557))
+             + line(130, ("March 31, 2025", 93), ("15.00", 426), ("2", 557))
+             + line(145, ("Weighted average", 93), ("15.84", 426), ("-", 559))
+             + line(300, ("NAV per Equity Share", 226), ("Amount (in ₹)", 478))
+             + line(315, ("As at September 30, 2026", 93), ("67.76", 538))
+             + line(330, ("As at March 31, 2026", 93), ("58.82", 538)))
+    cands, _ = read_date_tables(Page(index=131, width=595, height=842, words=words))
+    got = {(c.field, c.period, str(c.value)) for c in cands}
+    assert ("nav_per_share", "Sep-2026", "67.76") in got and ("nav_per_share", "FY26", "58.82") in got
+    assert ("ronw_reported", "FY26", "15.63") in got and ("weighted_average_ronw", None, "15.84") in got

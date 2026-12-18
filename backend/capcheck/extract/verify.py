@@ -152,6 +152,10 @@ class Identity:
     target: str
     terms: tuple[tuple[int, str], ...]  # (+1 / -1, field)
     applies_to_periods: bool = True
+    # Lines that are 0 when the document does not print them (an extra equity line). A line that
+    # is printed but unread is not 0: the sum then misses it, so the check cannot pass. With such a
+    # line taken as 0, only a match is recorded: a mismatch may be a line CapCheck does not know.
+    optional: tuple[str, ...] = ()
 
 
 IDENTITIES = [
@@ -164,8 +168,15 @@ IDENTITIES = [
               (-1, "other_income"))),
     Identity("profit before exceptional items and tax = total income - total expenses",
              "profit_before_exceptional_items_and_tax", ((1, "total_income"), (-1, "total_expenses"))),
-    Identity("total equity = equity share capital + other equity + instruments entirely equity in nature",
-             "total_equity", ((1, "equity_share_capital"), (1, "other_equity"), (1, "instruments_entirely_equity"))),
+    Identity("total equity = equity share capital + other equity + instruments entirely equity in nature"
+             " + equity shares pending issuance + non-controlling interest", "total_equity",
+             ((1, "equity_share_capital"), (1, "other_equity"), (1, "instruments_entirely_equity"),
+              (1, "equity_pending_issuance"), (1, "non_controlling_interest")),
+             optional=("instruments_entirely_equity", "equity_pending_issuance", "non_controlling_interest")),
+    # The balance sheet balances: assets are printed again as "total equity and liabilities".
+    Identity("total assets = total equity and liabilities", "total_assets", ((1, "total_equity_and_liabilities"),)),
+    Identity("total assets = total liabilities + total equity", "total_assets",
+             ((1, "total_liabilities"), (1, "total_equity"))),
     # NSE post-anchor parameters: the category split must add up to the issue.
     Identity("issue size after anchor = QIB (net of anchor) + NII + retail + employee reservation",
              "total_issue_shares_ex_anchor", ((1, "qib_shares_net_of_anchor"), (1, "nii_shares"), (1, "retail_shares"),
@@ -338,13 +349,18 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
         for period in periods:
             target = value(ident.target, period)
             terms = [(sign, value(f, period)) for sign, f in ident.terms]
-            if target is None or any(t is None for _, t in terms):
+            absent = {f for _, f in ident.terms if f in ident.optional and _not_printed(results.get((f, period)))}
+            terms = [(sign, t) for (sign, f), (_, t) in zip(ident.terms, terms, strict=True) if f not in absent]
+            if target is None or not terms or any(t is None for _, t in terms):
                 continue
+            used = [f for _, f in ident.terms if f not in absent]
             unit = target[1]
             total = sum((sign * comparable(t[0], t[1]) for sign, t in terms), Decimal(0))
             gap = abs(comparable(target[0], unit) - total)
             tolerance = comparable(_ROUNDING * len(terms), unit)
-            _record(results, [ident.target, *(f for _, f in ident.terms)], period, ident.name, gap <= tolerance,
+            if absent and gap > tolerance:
+                continue
+            _record(results, [ident.target, *used], period, ident.name, gap <= tolerance,
                     f"off by {convert(gap, Unit.RUPEE, unit) if unit in _MONEY else gap} {unit.value if unit else ''}")
 
     for check in CHECKS:
@@ -460,11 +476,19 @@ def verify(specs: Sequence[FieldSpec], candidates: dict[str, list[Candidate]],
     return list(results.values())
 
 
+def _not_printed(r) -> bool:
+    """No line was found for the field at all (not a placeholder, not a conflict)."""
+    return r is None or (r.value is None and r.status is ValidationStatus.MISSING and not r.sources)
+
+
 def to_records(results: Sequence[FieldResult], specs: Sequence[FieldSpec], ipo_id: UUID, document_id: UUID,
                file_name: str) -> list[ExtractedField]:
     crit = {s.id: s.criticality for s in specs}
+    supporting = {s.id for s in specs if s.supporting}
     records = []
     for r in results:
+        if r.field in supporting and _not_printed(r):
+            continue  # a line read only for a check, which this document does not print
         src = r.sources[0] if r.sources else None
         records.append(ExtractedField(
             ipo_id=ipo_id, field=r.field, period=r.period, basis=r.basis,

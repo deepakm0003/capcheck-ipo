@@ -274,3 +274,60 @@ def test_text_printings_agree_across_case_and_punctuation():
     p3, c3 = _line(400, ["Ankit", "Kumar", "and", "Cecilia"], (0, 3), "promoters")
     r = verify([SPEC["promoters"]], {"promoters": [c1, c2, c3]}, [p1, p2, p3], None)[0]
     assert r.confidence is Confidence.RED and r.status is ValidationStatus.CONFLICT and r.value is None
+
+
+def test_equity_with_a_pending_issuance_line_adds_up():
+    """A lender's balance sheet prints "Equity share pending for issuance" inside equity, and no
+    instruments line: the sum counts the printed extra line and treats the unprinted one as 0."""
+    d = Doc()
+    d.add("equity_share_capital", "4,922.75", 81)
+    d.add("equity_pending_issuance", "2,155.60", 81)
+    d.add("other_equity", "28,618.84", 81)
+    d.add("total_equity", "35,697.19", 81)
+    fields = ["equity_share_capital", "equity_pending_issuance", "other_equity", "instruments_entirely_equity",
+              "total_equity"]
+    res = d.run(fields)
+    for f in ("equity_share_capital", "other_equity", "total_equity", "equity_pending_issuance"):
+        assert res[(f, "FY26")].confidence is Confidence.GREEN, (f, res[(f, "FY26")].checks_failed)
+
+
+def test_an_equity_line_that_is_printed_but_left_out_never_passes():
+    """Optional lines are 0 only when not printed: equity that does not add up is not confirmed,
+    and the mismatch is not held against it either (the missing line may be one CapCheck does not
+    know), so the values stay as single printings for a person."""
+    d = Doc()
+    d.add("equity_share_capital", "4,922.75", 81)
+    d.add("other_equity", "28,618.84", 81)
+    d.add("total_equity", "35,697.19", 81)  # 2,155.60 of pending issuance not read
+    res = d.run(["equity_share_capital", "other_equity", "instruments_entirely_equity", "equity_pending_issuance",
+                 "non_controlling_interest", "total_equity"])
+    for f in ("equity_share_capital", "other_equity", "total_equity"):
+        assert res[(f, "FY26")].confidence is Confidence.AMBER
+        assert not any("identity" in c for c in res[(f, "FY26")].checks_failed)
+
+
+def test_equity_with_a_non_controlling_interest_adds_up():
+    d = Doc()
+    d.add("equity_share_capital", "1.73", 85)
+    d.add("other_equity", "868.37", 85)
+    d.add("non_controlling_interest", "(30.53)", 85)
+    d.add("total_equity", "839.56", 85)
+    res = d.run(["equity_share_capital", "other_equity", "non_controlling_interest", "instruments_entirely_equity",
+                 "equity_pending_issuance", "total_equity"])
+    assert res[("total_equity", "FY26")].confidence is Confidence.GREEN
+
+
+def test_total_assets_confirmed_by_total_equity_and_liabilities():
+    d = Doc()
+    d.add("total_assets", "1,59,338.30", 80)
+    d.add("total_equity_and_liabilities", "1,59,338.30", 81)
+    res = d.run(["total_assets", "total_equity_and_liabilities"])
+    assert res[("total_assets", "FY26")].confidence is Confidence.GREEN
+
+
+def test_a_supporting_line_the_document_does_not_print_is_not_reported_missing():
+    d = Doc()
+    d.add("total_assets", "1,59,338.30", 80)
+    results = list(d.run(["total_assets", "total_equity_and_liabilities", "equity_pending_issuance"]).values())
+    records = to_records(results, SPECS, uuid4(), uuid4(), "rhp.pdf")
+    assert {r.field for r in records} == {"total_assets"}

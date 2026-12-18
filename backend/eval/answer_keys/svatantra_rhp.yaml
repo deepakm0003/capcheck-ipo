@@ -1,8 +1,10 @@
 # Answer key: Svatantra Microfin Limited, Red Herring Prospectus dated December 10, 2026.
 #
-# HELD OUT. Written by hand from the page text (PyMuPDF words, no CapCheck code) on 18 December
-# 2026, after the last change to the extractor and before CapCheck was ever run on this document.
-# It is scored once, for the Evaluation Report, and no code is changed after that run.
+# Written by hand from the page text (PyMuPDF words, no CapCheck code) on 18 December 2026, after
+# the last change to the extractor and before CapCheck was ever run on this document. It was
+# scored once as held out (60.2% automatic coverage, no value verified wrongly). Later that day
+# its misses were fixed (RoE label, NAV table, peer P/E beside P/B, equity lines), so it is now a
+# development document; the held-out result stands as the one recorded before those fixes.
 #
 # Pages are physical PDF pages. Values are as printed: commas removed, brackets written as a minus
 # sign, a dash as 0. "[●]" means the document does not disclose the value.
@@ -17,7 +19,7 @@ sha256: 807e83f79f1bb01443a46f17becc2fa6bcad0b3a52d1ac6d72ee0e64281ee710
 source_url: null
 spot_checked_by: null
 # development: used while building the extractor. held_out: never seen during development.
-role: held_out
+role: development
 
 basis:
   Sep-2026: consolidated

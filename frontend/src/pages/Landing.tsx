@@ -16,7 +16,8 @@ const ROWS = [
 ];
 
 // RHPs scored against a hand-built answer key (public documents filed with SEBI).
-const RUN_ON = ["Tonbo Imaging", "Gujarat Victory Forgings", "Encube Ethicals", "Svatantra Microfin (held out)"];
+const RUN_ON = ["Tonbo Imaging", "Gujarat Victory Forgings", "Encube Ethicals", "Svatantra Microfin",
+  "Jindal Supreme (held out)"];
 
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
@@ -218,9 +219,10 @@ export function Landing() {
       <section className="section">
         <h2 data-reveal>Measured, not claimed</h2>
         <p className="muted" data-reveal>
-          Scored on 18 December 2026 against hand-built answer keys for four IPOs: 962 values. Tonbo, GVF and Encube
-          were used to improve the extractor. Svatantra was held out: its key was written first and CapCheck was run
-          on it once, with no code changed afterwards.
+          Scored on 18 December 2026 against hand-built answer keys for five IPOs: 1,093 values. Four were used to
+          improve the extractor. Jindal Supreme was held out: its key was written first and CapCheck was run on it
+          once, with no code changed afterwards. There it verified only 4 values by itself and sent 67 to a person;
+          59 were not read or were withheld. None was wrong.
         </p>
         <div className="grid3">
           <div className="card stat-card lift" data-reveal style={d(0)}>
@@ -228,12 +230,12 @@ export function Landing() {
             <p className="muted">Tonbo values extracted correctly or sent to a person</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(120)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 962</span></div>
-            <p className="muted">wrong values marked verified, across all four IPOs</p>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 1,093</span></div>
+            <p className="muted">wrong values marked verified, across all five IPOs</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(240)}>
-            <div className="stat"><CountUp value={74} /><span className="dim"> / 123</span></div>
-            <p className="muted">values verified automatically on the held-out RHP; the rest went to a person</p>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 131</span></div>
+            <p className="muted">wrong values marked verified on the held-out RHP, which CapCheck had never seen</p>
           </div>
         </div>
       </section>

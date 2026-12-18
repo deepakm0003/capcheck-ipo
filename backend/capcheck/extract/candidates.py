@@ -59,6 +59,14 @@ class FieldSpec:
     # Statements that the value is nil ("The Offer comprises of an Offer for Sale": no fresh
     # issue). The field is 0, cited at the statement; never assumed when nothing is stated.
     zero_when: tuple[re.Pattern[str], ...] = ()
+    # A line read only so a check can use it (a total printed twice, an extra equity line). It is
+    # stored when found; when the document does not print it, nothing is reported as missing.
+    supporting: bool = False
+    # A match counts only under the right heading: among the headings that match `heading` or
+    # `not_heading` in the text before it, the nearest must be a `heading` one (a P/E list is not
+    # the P/B list printed just below it with the same Highest / Lowest / Average words).
+    heading: re.Pattern[str] | None = None
+    not_heading: re.Pattern[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +131,9 @@ def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
             whole_line=bool(f.get("whole_line")),
             primary_source=f.get("primary_source"), note=f.get("note"), cell=f.get("cell"),
             zero_when=tuple(re.compile(_flexible_spaces(p), re.I | re.S) for p in f.get("zero_when", ())),
+            supporting=bool(f.get("supporting")),
+            heading=re.compile(f["heading"], re.I) if f.get("heading") else None,
+            not_heading=re.compile(f["not_heading"], re.I) if f.get("not_heading") else None,
         ))
     version = raw["version"]
     if extra_labels and learned_version is not None:
@@ -304,10 +315,23 @@ def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidat
     return _matches(spec, page, section, " ".join(page.lines), 0)
 
 
+def _under_heading(spec: FieldSpec, text: str, at: int, reach: int = 400) -> bool:
+    if spec.not_heading is None:
+        return True
+    before = text[max(0, at - reach):at]
+    bad = [m.end() for m in spec.not_heading.finditer(before)]
+    if not bad:
+        return True
+    good = [m.end() for m in spec.heading.finditer(before)] if spec.heading else []
+    return bool(good) and max(good) > max(bad)
+
+
 def _matches(spec: FieldSpec, page: Page, section: str, joined: str, offset: int) -> list[Candidate]:
     out = []
     for pattern in spec.patterns:
         for m in pattern.finditer(joined):
+            if not _under_heading(spec, joined, m.start()):
+                continue
             token = m.group("value")
             value: Decimal | str | None
             try:

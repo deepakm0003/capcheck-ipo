@@ -21,15 +21,23 @@ Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer key
 |---|---|---|---|---|
 | Tonbo: RHP, price band ad, anchor letter, two NSE sheets | 510 | 0 | 432 of 504 (85.7%) | 0 |
 | GVF RHP | 117 | 0 | 88 of 115 (76.5%) | 2 |
-| Encube RHP | 207 | 0 | 135 of 203 (66.5%) | 1 |
-| Svatantra RHP, held out (key written first, scored once, no code changed afterwards) | 128 | 0 | 74 of 123 (60.2%) | 10 |
+| Encube RHP | 207 | 0 | 137 of 203 (67.5%) | 1 |
+| Svatantra RHP | 128 | 0 | 104 of 123 (84.6%) | 0 |
+| Jindal Supreme RHP, held out (key written first, scored once, no code changed afterwards) | 131 | 0 | 4 of 130 (3.1%) | 59 |
 
 A value printed once with nothing to check it against goes to a person even when it is right, which is why
 coverage is lower on RHPs whose peer and KPI figures appear only once. A figure invented where the document
-prints [●] counts as a wrong value. Tonbo, GVF and Encube are development scores (the extractor was improved while
-they were measured). Svatantra's 10 misses: 7 values not read (RoE printed as "Return on Average Equity",
-a NAV table laid out differently) and 3 peer P/E figures withheld because a P/B table beside them prints the
-same words; none was wrong.
+prints [●] counts as a wrong value. Tonbo, GVF, Encube and Svatantra are development scores (the extractor was
+improved while they were measured). Svatantra was first scored once as held out at 60.2%; its misses were then
+fixed, so it is now a development document.
+
+Jindal Supreme (downloaded from SEBI; figures in INR lakh, standalone accounts) is the held-out result and it
+shows the gap on an RHP laid out unlike the others: no value was wrong, but 67 correct values went to a person
+and 59 were not read or were withheld. The causes, found after the run and not yet fixed: the RHP names its
+statements "Restated Financial Information" and says "standalone" only deep in the notes, so CapCheck could not
+confirm the basis and held every financial figure for review; rows labelled with roman numerals ("Total Revenue
+(I + II)", "Profit before tax (V - VI)") were not read; and the peer table, with "Sales" and "CMP" columns, was
+not read.
 
 | Component | State |
 |---|---|

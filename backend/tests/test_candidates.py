@@ -178,3 +178,21 @@ def test_issue_wording_matches_the_offer_patterns():
     assert got["offer_open_date"] == ["2026-10-14"] and got["offer_close_date"] == ["2026-10-16"]
     assert got["post_offer_shares"] == [Decimal("57282100")] and got["qib_portion_pct"] == [Decimal("75")]
     assert got["cap_price_times_face_value"] == [Decimal("350")]
+
+
+def test_peer_pe_is_not_read_from_the_price_to_book_list_below_it():
+    """Two lists print the same words: Highest / Lowest / Average. Only the one under the P/E
+    heading gives the peer P/E figures."""
+    from capcheck.extract.candidates import _matches, load_specs
+    from capcheck.pdf.model import Page, Word
+    _, specs = load_specs()
+    spec = {s.id: s for s in specs}
+    text = ("C. Industry Peer Group P/E ratio: Particulars P/E ratio Highest 20.07 Lowest 8.04 Average 14.52 "
+            "Notes: (1) The industry average has been calculated as the arithmetic average P/E. "
+            "D. Industry Peer Group Price/Book (P/B) ratio: Particulars P/B ratio Highest 2.02 Lowest 0.94 "
+            "Average 1.30 Notes:")
+    words = [Word(t, (10.0 * i, 100.0, 10.0 * i + 8, 110.0), 0) for i, t in enumerate(text.split())]
+    page = Page(index=130, width=595, height=842, words=words)
+    for fid, want in (("peer_pe_highest", "20.07"), ("peer_pe_lowest", "8.04"), ("peer_average_pe", "14.52")):
+        got = {str(c.value) for c in _matches(spec[fid], page, "BASIS FOR OFFER PRICE", text, 0)}
+        assert got == {want}, (fid, got)

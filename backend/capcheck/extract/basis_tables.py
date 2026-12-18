@@ -425,9 +425,17 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
         previous = (table[-1][0], header)
         kinds: dict[int, list[tuple[str, Unit]]] = {}
         weight_group = next((gi for gi, g in enumerate(header) if "weight" in g.text.lower()), None)
+        # The heading over the date column names the table ("NAV per Equity Share"); it is not a
+        # value column, so it must not take the field from the column that holds the figures.
+        # Only a heading with figures beneath it is a value column: the heading over the dates
+        # ("NAV per Equity Share") names the table and must not take the field from "Amount".
+        with_values = {header.index(g) for _, _, _, words in table for w in words
+                       if _cell(w.text)[0] and (g := _nearest(header, w)) is not None}
         for gi, g in enumerate(header):
             text = g.text.lower()
             if gi == weight_group:
+                continue
+            if with_values and gi not in with_values:
                 continue
             used = {k for ks in kinds.values() for k, _ in ks}
             # A "Basic and Diluted EPS" column holds both figures; otherwise the first match wins.
