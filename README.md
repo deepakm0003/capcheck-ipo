@@ -60,7 +60,9 @@ same words; none was wrong.
 | Anchor book, valuation against peers, actual subscription from NSE bid details | done, tested |
 | Source ranking for conflicts (exchange, then offer documents, then market data sites); a person chooses | done, tested |
 | Scanned pages read on this machine with Tesseract (values held for review) | done, tested |
-| Quick check: drop the files, one button, results | done |
+| Abridged prospectus read as a second source after the RHP (Tonbo: 36 values, all correct; Steamhouse India: verified values 63 to 72) | done, tested |
+| Quick check: drop the files or paste SEBI/BSE links, one button, results; company name read from the cover | done, tested |
+| Open-weight model through Ollama (Qwen3 8B, Apache 2.0) for local-only mode | done, run on Tonbo |
 | IC note, review UI, decision page, approval flow | done |
 
 ## Design principles
@@ -77,6 +79,23 @@ same words; none was wrong.
   compares the log with it, which catches deleted recent events and a rebuilt chain.
 - **Data stays in the bank:** confidential documents are processed only by local models;
   an AI kill switch offers remote, local-only and deterministic-only modes.
+
+## AI models
+
+The AI does two jobs only: a second check of table row labels (it can send a value to review,
+never verify one) and short background paragraphs for the IC note (rejected if they contain a
+number or advice wording). Every figure is read by rules in code, so accuracy is the same with
+the AI off. Measured on the five Tonbo documents, 18 December 2026:
+
+| Mode | Model | Values changed | Background paragraphs kept | Time | Cost |
+|---|---|---|---|---|---|
+| remote (public documents only) | OpenAI, configured in `CAPCHECK_OPENAI_MODEL` | 0 | 6 of 6 | about 1.5 minutes | about USD 0.013 per IPO |
+| local_only | Qwen3 8B through Ollama, on a laptop CPU without a GPU | 0 | 3 of 6 (3 rejected by the number and advice guards) | about 7 minutes | none |
+| deterministic_only | none | n/a | RHP passages shown as printed | about 30 seconds | none |
+
+To run the local model: install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and
+set `CAPCHECK_AI_MODE=local_only` (`CAPCHECK_OLLAMA_URL` and `CAPCHECK_OLLAMA_MODEL` choose the
+server and model). A server with a GPU brings the local time close to the remote one.
 
 ## Repository layout
 
