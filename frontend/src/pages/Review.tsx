@@ -9,6 +9,7 @@ import { PdfViewer } from "../components/PdfViewer";
 import { plainCheck } from "../checks";
 import { fieldName } from "../fields";
 import { display, indian, unitLabel } from "../format";
+import { useReading } from "../reading";
 import type { Doc, Field, FieldsOut, LearnedRule } from "../types";
 import "./review.css";
 
@@ -76,6 +77,35 @@ function StatusDot({ f }: { f: Field }) {
 }
 
 // --- detail and actions ------------------------------------------------------------------
+
+/** A blank value: what it means and the ways to settle it. CapCheck never guesses a figure, so a person decides. */
+function BlankGuide({ f }: { f: Field }) {
+  const kind = f.note?.startsWith("printed as [●]") ? "later" : f.note?.startsWith("printed as NA") ? "na" : "missed";
+  const documents = `/ipos/${f.ipo_id}/documents`;
+  return (
+    <div className="d-blank small">
+      <strong>{{ later: "The document leaves this blank, printed as [●]", na: "The document prints NA here",
+        missed: "Blank: CapCheck did not find this value" }[kind]}</strong>
+      <p>{{ later: "It was not fixed when the document was filed, which is normal for anything that depends on the price.",
+        na: "The company did not state it, so there is no figure to read.",
+        missed: "It never guesses a figure, so a person settles it in one of these ways." }[kind]}</p>
+      <ol>
+        {kind === "later" && <li><Link to={documents}>Add the later document</Link>, such as the price band advertisement, and
+          press Read everything. CapCheck fills the value in and checks it.</li>}
+        {kind === "missed" && <li><b>Look for it.</b> Type a word from its name in “Find in document”, above the page.</li>}
+        <li><b>{{ later: "Or enter it yourself.", na: "Printed somewhere else?", missed: "Found it?" }[kind]}</b> Press “Enter the
+          value”, type it as printed, and give the document and page as the reason.</li>
+        {kind === "missed" && <li><b>Set only after pricing?</b> <Link to={documents}>Add the price band
+          advertisement</Link> and press Read everything.</li>}
+        {kind === "missed" && kindOf(f.unit) === "number" && <li><b>The document says there is none?</b> Enter 0 and give
+          the page that says so.</li>}
+        <li><b>Cannot settle it?</b> Leave it blank; nothing is invented. {f.criticality === "critical"
+          ? "This is a critical field, so the note cannot be submitted until it is settled."
+          : "This field does not stop the note from being submitted."}</li>
+      </ol>
+    </div>
+  );
+}
 
 type View = { doc: string; name: string; n: number };
 type Notice = { text: string; tone: "ok" | "bad" };
@@ -223,25 +253,28 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
               <blockquote><Quote quote={f.source.quote} value={f.value} unit={f.unit} /></blockquote>
             </div>
           )
-          : <div className="d-source empty small">No location in the document: the value is printed as [●] or was not found.</div>}
+          : f.value === null ? null
+            : <div className="d-source empty small">No location in the document for this value.</div>}
+        {f.value === null && f.status !== "conflict" && <BlankGuide f={f} />}
         {f.readings?.length > 0 && (
           <Readings f={f} canChoose={me.role === "maker"} busy={review.isPending} onView={onView}
             onChoose={(reading, reason) => review.mutate({ action: "resolve", reading, reason })} />
         )}
-        <ul className="d-checks small">
+        {(f.value !== null || f.status === "conflict" || f.created_by !== "system") && <ul className="d-checks small">
           {f.checks_failed.map((c, i) => <li key={`f${i}`} className="bad"><span className="ci">!</span>{plainCheck(c)}</li>)}
           {f.checks_passed.map((c, i) => <li key={`p${i}`} className="ok"><span className="ci">✓</span>{plainCheck(c)}</li>)}
           {f.note && <li className="info"><span className="ci">i</span>{f.note}</li>}
           {f.reason && f.created_by !== "system" && <li className="info"><span className="ci">i</span>Reason: {f.reason}</li>}
-        </ul>
+        </ul>}
       </div>
       {me.role === "maker" && !correcting && (
         <div className="rowflex d-actions">
           {f.created_by === me.name && f.status !== "corrected"
             ? <span className="small done-note">✓ You confirmed this value</span>
-            : <button className="btn primary accept" disabled={review.isPending || f.value === null}
+            : f.value !== null && <button className="btn primary accept" disabled={review.isPending}
                 onClick={() => review.mutate({ action: "accept" })}>Accept as printed <kbd>A</kbd></button>}
-          <button className="btn" onClick={() => setCorrecting(true)}>Correct <kbd>E</kbd></button>
+          <button className={`btn${f.value === null ? " primary" : ""}`} onClick={() => setCorrecting(true)}>
+            {f.value === null ? "Enter the value" : "Correct"} <kbd>E</kbd></button>
           <span className="spacer" />
           <span className="small muted">Next <kbd>J</kbd> · previous <kbd>K</kbd></span>
         </div>
@@ -260,7 +293,7 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
             <input name="reason" required minLength={10} placeholder="Offer table on page 7 prints 35" />
           </label>
           <div className="rowflex">
-            <button className="btn small primary" disabled={review.isPending}>Save correction</button>
+            <button className="btn small primary" disabled={review.isPending}>{f.value === null ? "Save the value" : "Save correction"}</button>
             <button type="button" className="btn small" onClick={() => setCorrecting(false)}>Cancel</button>
           </div>
           <div className="teach-row small">
@@ -291,6 +324,7 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
 
 export function Review({ ipoId }: { ipoId: string }) {
   const me = useUser();
+  const reading = useReading(ipoId);
   const { data, isLoading } = useQuery({ queryKey: ["fields", ipoId], queryFn: () => api.get<FieldsOut>(`/api/ipos/${ipoId}/fields`) });
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -346,6 +380,14 @@ export function Review({ ipoId }: { ipoId: string }) {
   });
 
   if (isLoading) return <main className="page muted">Loading…</main>;
+  if (!all.length && reading) {
+    return (
+      <main className="page card stack" aria-busy>
+        <h3>Reading the documents…</h3>
+        <p className="muted">A long prospectus takes a few minutes. The values appear here when it is done.</p>
+      </main>
+    );
+  }
   if (!all.length) {
     return (
       <main className="page card stack">

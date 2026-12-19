@@ -197,6 +197,14 @@ bash deploy/aws/deploy.sh OWNER             # creates the server once, installs 
 bash deploy/aws/deploy.sh --delete          # removes everything
 ```
 
+Some office networks block `sslip.io` addresses. `deploy/aws/cdn.yaml` adds a `cloudfront.net` address in
+front of the same server (nothing is cached):
+
+```bash
+aws cloudformation deploy --profile capcheck --region ap-south-1 --stack-name capcheck-ipo-cdn \
+    --template-file deploy/aws/cdn.yaml --parameter-overrides Site=HOST --tags Owner=OWNER Project=capcheck-ipo
+```
+
 The server makes the passwords for `maker.1` and `checker.1` and keeps them in SSM Parameter Store
 under `/capcheck/password/`. Without `/capcheck/openai-api-key` (a SecureString) the AI stays off.
 

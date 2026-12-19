@@ -6,7 +6,7 @@ import { api, ApiError } from "../api";
 import { useUser } from "../auth";
 import { DOC_TYPES } from "../fields";
 import type { Classification, Doc, InputsOut, Ipo, LimitsBook, RunOut } from "../types";
-import { ResultsPanel, UploadSafety, useResults } from "./Documents";
+import { ResultsPanel, UploadSafety, UploadTime, useResults } from "./Documents";
 import "./documents.css";
 import "./quick.css";
 
@@ -51,6 +51,7 @@ function Collect() {
   const [nameTouched, setNameTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string[]>([]);
+  const [now, setNow] = useState(""); // what is happening at this moment, since a scan can take a minute
   const [failure, setFailure] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const set = (key: string, patch: Partial<Item>) => setItems((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -121,6 +122,9 @@ function Collect() {
       let ipo = await api.post<Ipo>("/api/ipos", { issuer_name: fromCover ? "Company from linked documents" : name.trim() });
       log(`Started the IPO "${ipo.issuer_name}"`);
       for (const it of items.filter((i) => i.state === "ready")) {
+        setNow(it.kind === "book" ? `Loading ${it.name}…` : it.kind === "link"
+          ? "Downloading and virus-scanning the linked file… keep this page open, it can take a minute"
+          : `Uploading and virus-scanning ${it.name}… keep this page open, a large file can take a minute`);
         try {
           if (it.kind === "pdf") {
             const form = new FormData();
@@ -150,6 +154,7 @@ function Collect() {
             : `${it.name}: ${err.status === 409 ? "already uploaded" : err.message}`);
         }
       }
+      setNow("Starting to read…");
       await api.post<RunOut>(`/api/ipos/${ipo.id}/run`, { again: false });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       navigate(`/quick/${ipo.id}`, { state: { notes } });
@@ -228,7 +233,9 @@ function Collect() {
           <span className="small muted">Uploads and scans every file, reads them in order, checks each value against
             the other documents, then runs the calculations, policy checks, allotment and limits.</span>
         </div>
+        <UploadTime />
         {progress.length > 0 && <ul className="qc-progress small">{progress.map((p) => <li key={p}>✓ {p}</li>)}</ul>}
+        {busy && now && <p className="small" role="status">{now}</p>}
         {failure && <p className="error">{failure}</p>}
         <p className="small muted">Nothing is stored until you press Get results. <UploadSafety /> Values are read by rules in code; the AI
           never supplies a number, and internal or confidential files never go to a remote model.</p>

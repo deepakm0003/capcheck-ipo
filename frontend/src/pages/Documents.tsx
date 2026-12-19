@@ -82,6 +82,18 @@ export function UploadSafety() {
       server (no ClamAV configured), and each upload records that.</>;
 }
 
+/** How big a file may be and how long a person will wait, said before they press the button. */
+export function UploadTime() {
+  const { data } = useQuery({ queryKey: ["ai-mode"], queryFn: () => api.get<AiMode>("/api/ai-mode") });
+  return (
+    <p className="small up-time" role="note">
+      <strong>This takes a few minutes.</strong> A full prospectus of about 550 pages usually needs 2 to 3 minutes: up to
+      a minute for the virus scan, then 1 to 2 minutes to read. Longer files and scanned pages take more.
+      {data && <> PDFs up to {data.max_upload_mb} MB and {data.max_pdf_pages.toLocaleString("en-IN")} pages.</>}
+    </p>
+  );
+}
+
 /** Drop zone and link box. Each PDF is typed from its own text before it is stored; an unsure
  * guess waits for the person. A limits book (JSON) goes into the analyst inputs. */
 function Intake({ ipoId }: { ipoId: string }) {
@@ -237,6 +249,7 @@ function Intake({ ipoId }: { ipoId: string }) {
           ))}
         </ul>
       )}
+      <UploadTime />
       <p className="small muted"><UploadSafety /> Values are read by rules in code; the AI only checks table labels on
         public documents and never supplies a number.</p>
     </section>
@@ -289,7 +302,9 @@ export function ResultsPanel({ ipoId, r }: { ipoId: string; r: Results }) {
           <div className="dk-label">Results</div>
           <h3>{r.running > 0 ? `Reading the documents… ${read} of ${r.jobs.length} done` : r.conclusion
             ? headline(r.conclusion) : "Upload the documents and press Read everything"}</h3>
-          <p className="small muted">{r.approval}</p>
+          <p className="small muted">{r.running > 0
+            ? "A full prospectus usually takes 1 to 2 minutes to read. This page updates by itself, and the reading goes on if you leave it."
+            : r.approval}</p>
         </div>
         <div className="rowflex">
           <button type="button" className="btn small" disabled={!r.conclusion} onClick={() => get("working.xlsx")}>Excel working</button>
@@ -336,7 +351,10 @@ export function Documents({ ipoId }: { ipoId: string }) {
   const results = useResults(ipoId);
   const run = useMutation({
     mutationFn: (again: boolean) => api.post<RunOut>(`/api/ipos/${ipoId}/run`, { again }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["results", ipoId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["results", ipoId] });
+      qc.invalidateQueries({ queryKey: ["jobs", ipoId] });
+    },
   });
   const r = results.data;
   const jobs = new Map((r?.jobs ?? []).map((j) => [j.document_id, j]));

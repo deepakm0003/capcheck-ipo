@@ -11,6 +11,8 @@ out() { aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0
 
 if [ "${1:-}" = "--delete" ]; then
   aws s3 rm --quiet --recursive "s3://$(out BundleBucket)"
+  aws cloudformation delete-stack --stack-name $STACK-cdn  # the optional cdn.yaml; no error when absent
+  aws cloudformation wait stack-delete-complete --stack-name $STACK-cdn
   aws cloudformation delete-stack --stack-name $STACK
   aws cloudformation wait stack-delete-complete --stack-name $STACK
   for p in password/maker.1 password/checker.1 openai-api-key; do aws ssm delete-parameter --name "/capcheck/$p" 2>/dev/null || true; done

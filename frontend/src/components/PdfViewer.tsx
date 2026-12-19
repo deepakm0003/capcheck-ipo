@@ -21,15 +21,65 @@ function load(documentId: string): Promise<PDFDocumentProxy> {
   return p;
 }
 
+type Box = [number, number, number, number];
+
+/** The next page after `from` (wrapping round) whose text holds the words, and where on it. */
+async function findText(doc: PDFDocumentProxy, words: string, from: number, stop: () => boolean): Promise<{ page: number; box: Box } | null> {
+  const want = words.toLowerCase().replace(/\s+/g, " ").trim();
+  for (let i = 1; i <= doc.numPages; i += 1) {
+    if (stop()) return null;
+    const page = ((from - 1 + i) % doc.numPages) + 1;
+    const p = await doc.getPage(page);
+    const items = (await p.getTextContent()).items.filter((t) => "str" in t);
+    let text = "";
+    const starts = items.map((t) => {
+      const at = text.length;
+      text += `${t.str.toLowerCase().replace(/\s+/g, " ")} `;
+      return at;
+    });
+    // Print runs are often split mid-phrase, with extra spaces: compare with single spaces, keeping positions.
+    const at: number[] = [];
+    let flat = "";
+    for (let k = 0; k < text.length; k += 1) {
+      if (text[k] === " " && (flat === "" || flat.endsWith(" "))) continue;
+      flat += text[k];
+      at.push(k);
+    }
+    const hit = flat.indexOf(want);
+    if (hit >= 0) {
+      const first = at[hit];
+      const item = items[starts.findLastIndex((s) => s <= first)];
+      const [, , , , x, y] = item.transform as number[];
+      const v = p.getViewport({ scale: 1 });
+      const r = [...v.convertToViewportPoint(x, y), ...v.convertToViewportPoint(x + item.width, y + item.height)] as number[];
+      return { page, box: [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])] };
+    }
+    // Let the page stay responsive on a long document.
+    if (i % 20 === 0) await new Promise((done) => setTimeout(done));
+  }
+  return null;
+}
+
 interface Props {
   documentId: string;
   fileName: string;
   page: number; // physical page, 1-based
-  bbox: [number, number, number, number] | null; // PDF points, origin top-left (PyMuPDF)
+  bbox: Box | null; // PDF points, origin top-left (PyMuPDF)
   onPage: (page: number) => void;
 }
 
-export function PdfViewer({ documentId, fileName, page, bbox, onPage }: Props) {
+export function PdfViewer({ documentId, fileName, page, bbox: cited, onPage }: Props) {
+  const [words, setWords] = useState("");
+  const [finding, setFinding] = useState<"" | "busy" | "none">("");
+  const [found, setFound] = useState<{ doc: string; page: number; box: Box } | null>(null);
+  const run = useRef(0); // a newer search, another document or leaving the page stops the older search
+  useEffect(() => {
+    setFound(null);
+    setFinding("");
+    return () => { run.current += 1; };
+  }, [documentId]);
+  // The words just found are marked, until the person turns to another page.
+  const bbox = found && found.doc === documentId && found.page === page ? found.box : cited;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -100,6 +150,15 @@ export function PdfViewer({ documentId, fileName, page, bbox, onPage }: Props) {
   }, [doc, page, width, zoom, bbox]);
 
   const go = (n: number) => doc && onPage(Math.min(Math.max(n, 1), doc.numPages));
+  const find = async () => {
+    if (!doc || words.trim().length < 2) return;
+    const mine = (run.current += 1);
+    setFinding("busy");
+    const hit = await findText(doc, words, page, () => run.current !== mine).catch(() => null);
+    if (run.current !== mine) return;
+    setFinding(hit ? "" : "none");
+    if (hit) { setFound({ doc: documentId, ...hit }); onPage(hit.page); }
+  };
   const factor = scale / fit;
   const zoomTo = (z: number) => setZoom(Math.min(Math.max(Math.round(z * 4) / 4, 0.5), 6));
   const pad = 3;
@@ -121,13 +180,20 @@ export function PdfViewer({ documentId, fileName, page, bbox, onPage }: Props) {
         <span className="muted num">of {doc?.numPages ?? "…"}</span>
         <button className="btn small" onClick={() => go(page + 1)} disabled={!doc || page >= doc.numPages} aria-label="Next page">→</button>
       </div>
+      <form className="viewer-find small" role="search" onSubmit={(e) => { e.preventDefault(); void find(); }}>
+        <input aria-label="Find in document" placeholder="Find in document" value={words} maxLength={100}
+          onChange={(e) => { setWords(e.target.value); setFinding(""); }} />
+        <button className="btn small" disabled={!doc || words.trim().length < 2 || finding === "busy"}>
+          {finding === "busy" ? "Looking…" : found && found.page === page ? "Next page with it" : "Find"}</button>
+        {finding === "none" && <span className="muted" role="status">Not found as typed. Try fewer words; scanned pages cannot be searched.</span>}
+      </form>
       <div className="viewer-page" ref={wrap}>
         {error && <p className="error" style={{ padding: 16 }}>Couldn't open the document: {error}</p>}
         {!doc && !error && <p className="muted" style={{ padding: 16 }}>Opening the document…</p>}
         <div style={{ position: "relative", width: "fit-content" }}>
           <canvas ref={canvas} />
           {bbox && doc && (
-            <div ref={box} className="hl-box" aria-label="Where this value was read" style={{
+            <div ref={box} className="hl-box" aria-label={found && bbox === found.box ? "The words you searched for" : "Where this value was read"} style={{
               left: bbox[0] * scale - pad, top: bbox[1] * scale - pad,
               width: (bbox[2] - bbox[0]) * scale + 2 * pad, height: (bbox[3] - bbox[1]) * scale + 2 * pad,
             }} />

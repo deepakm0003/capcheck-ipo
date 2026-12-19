@@ -19,7 +19,7 @@ from capcheck.pipeline.extraction import run_job, run_job_by_id, run_label_check
 
 PARSE_QUEUE = "parse"
 LLM_QUEUE = "llm"
-JOB_TIMEOUT_SECONDS = 600
+JOB_TIMEOUT_SECONDS = 3600  # a 2,000-page file, or one with many scanned pages
 LLM_TIMEOUT_SECONDS = 300
 
 

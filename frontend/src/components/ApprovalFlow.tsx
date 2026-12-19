@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
+import { useReading } from "../reading";
 import type { Approval, Doc, FieldsOut } from "../types";
 
 /** Where the IPO stands, shown on every tab, with the one action the signed-in person can take next. */
@@ -13,6 +14,7 @@ export function ApprovalFlow({ ipoId }: { ipoId: string }) {
   const { data } = useQuery({ queryKey: ["approval", ipoId], queryFn: () => api.get<Approval>(`/api/ipos/${ipoId}/approval`) });
   const docs = useQuery({ queryKey: ["docs", ipoId], queryFn: () => api.get<Doc[]>(`/api/ipos/${ipoId}/documents`) });
   const fields = useQuery({ queryKey: ["fields", ipoId], queryFn: () => api.get<FieldsOut>(`/api/ipos/${ipoId}/fields`) });
+  const reading = useReading(ipoId);
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState<"approve" | "return" | null>(null);
   const refresh = () => {
@@ -49,6 +51,7 @@ export function ApprovalFlow({ ipoId }: { ipoId: string }) {
   if (me.role === "maker") {
     if (s === "submitted") action = <span className="flow-msg">Sent to a checker. Waiting for their decision.</span>;
     else if (s === "approved") action = <span className="flow-msg ok">Approved. Any change now needs a new approval.</span>;
+    else if (reading) action = <span className="flow-msg">Reading the documents… this page updates by itself.</span>;
     else if (!hasDocs) action = (
       <>
         {(docs.data?.length ?? 0) > 0 && <span className="flow-msg">No values read yet.</span>}

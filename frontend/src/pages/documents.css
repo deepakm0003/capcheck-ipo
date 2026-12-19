@@ -44,3 +44,6 @@
 .up-todo ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 .up-counts { display: flex; gap: 8px; flex-wrap: wrap; }
 .up-src a { color: var(--ink2); }
+
+/* how long a person will wait */
+.up-time { margin: 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--chip); color: var(--ink); line-height: 1.45; }

@@ -1,0 +1,37 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: A cloudfront.net address in front of the CapCheck server, for networks that block sslip.io.
+
+Parameters:
+  Site:
+    Type: String
+    Description: The server's own host name, printed by deploy.sh.
+
+Resources:
+  Cdn:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: CapCheck IPO
+        HttpVersion: http2and3
+        PriceClass: PriceClass_200  # the cheapest class with edges in India
+        Origins:
+          - Id: server
+            DomainName: !Ref Site
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 120  # the first virus scan of a large RHP takes about 46 s
+              OriginKeepaliveTimeout: 60
+        # Nothing is cached: every page and value comes from the server, after its own sign-in check.
+        DefaultCacheBehavior:
+          TargetOriginId: server
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad  # managed: CachingDisabled
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac  # managed: AllViewerExceptHostHeader
+
+Outputs:
+  Address:
+    Value: !Sub "https://${Cdn.DomainName}"

@@ -57,6 +57,7 @@ export interface FieldsOut { ipo_id: string; counts: Record<Confidence, number>;
 export interface AiMode {
   ai_mode: "remote" | "local_only" | "deterministic_only";
   remote_model: string | null; local_model: string | null; label_check: boolean; virus_scan: boolean;
+  max_upload_mb: number; max_pdf_pages: number;
 }
 
 export interface Approval {

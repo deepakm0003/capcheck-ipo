@@ -166,6 +166,7 @@ def ai_mode() -> dict[str, Any]:
     return {"ai_mode": s.ai_mode.value, "remote_model": s.openai_model if s.openai_api_key else None,
             "local_model": s.ollama_model if s.ollama_url else None, "label_check": s.ai_label_check,
             "max_tokens_per_ipo": s.llm_max_tokens_per_ipo, "virus_scan": bool(s.clamd_host),
+            "max_upload_mb": s.max_upload_mb, "max_pdf_pages": s.max_pdf_pages,
             "rule": "public documents may use the remote model; internal and confidential stay local"}
 
 
@@ -462,8 +463,10 @@ async def classify_before_ipo(file: Annotated[UploadFile, File()], _user: MakerD
 async def _classify_upload(file: UploadFile) -> Classification:
     max_bytes = get_settings().max_upload_mb * 1024 * 1024
     data = await file.read(max_bytes + 1)
-    if len(data) > max_bytes or not data.startswith(b"%PDF-"):
-        raise HTTPException(status_code=422, detail="not a PDF within the size limit")
+    if len(data) > max_bytes:
+        raise HTTPException(status_code=422, detail=f"the file is larger than the {max_bytes // 1048576} MB limit")
+    if not data.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="this is not a PDF file")
     try:
         return await run_in_threadpool(classify, data, _safe_name(file.filename))
     except Exception as exc:  # noqa: BLE001 - a damaged file is reported, the upload checks say why

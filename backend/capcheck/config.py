@@ -70,8 +70,8 @@ class Settings(BaseSettings):
     audit_signing_key_path: str | None = None  # Ed25519 PEM key that signs audit checkpoints
     audit_checkpoint_path: str | None = None  # append-only file of checkpoints, outside the database
 
-    max_upload_mb: int = 60
-    max_pdf_pages: int = 800
+    max_upload_mb: int = 100  # ClamAV's own limit for one stream: anything larger could not be scanned
+    max_pdf_pages: int = 2000
     link_downloads: bool = True  # fetch a pasted PDF link from the API (one request, public hosts only)
 
     @field_validator("openai_price_input_usd_per_mtok", "openai_price_output_usd_per_mtok", mode="before")
