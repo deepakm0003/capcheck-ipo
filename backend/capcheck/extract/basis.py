@@ -23,7 +23,25 @@ _STANDALONE = re.compile(
 # The sentence every RHP's "Certain Conventions" opens with. When no standalone statements are
 # listed, it states that all periods are consolidated.
 _CONSOLIDATED = re.compile(
-    r"derived from (?:the |our )?restated consolidated (?:summary statements|financial (?:information|statements))",
+    r"derived from (?:the |our )?restated consolidated (?:summary statements|financial (?:information|statements))"
+    # The same statement made by defining the restated information as the Group's: "The restated
+    # financial information of our Company and its Subsidiaries (... 'the Group')".
+    r"|restated (?:consolidated )?financial (?:information|statements) of (?:our|the) Company"
+    r" and its Subsidiar(?:y|ies)",
+    re.I,
+)
+# A company with no subsidiaries can only publish standalone statements. Used only when the
+# conventions name neither basis, the document never mentions restated consolidated statements,
+# and it says in so many words that the statements are standalone.
+_NO_SUBSIDIARY = re.compile(r"(?:our |the )?Company (?:does not have any|has no) subsidiar(?:y|ies)[^.]{0,40}", re.I)
+_STANDALONE_STATED = re.compile(
+    r"(?:Company['’]s )?standalone financial statements are presented"
+    r"|restated standalone financial (?:information|statements)",
+    re.I,
+)
+_ANY_CONSOLIDATED = re.compile(
+    r"restated consolidated"
+    r"|consolidated (?:restated )?financial (?:statements|information) of (?:our|the) (?:Company|Group)",
     re.I,
 )
 _DATE = re.compile(r"([A-Z][a-z]+)\s+\d{1,2},\s+(\d{4})")
@@ -34,6 +52,7 @@ class BasisStatement:
     standalone_periods: frozenset[str]
     page: int
     quote: str
+    all_standalone: bool = False  # the company has no subsidiaries: every period is standalone
 
 
 def _period(month: str, year: str) -> str:
@@ -55,4 +74,19 @@ def find_basis_statement(pages: Sequence[Page], sections: SectionMap) -> BasisSt
         if m:
             start = text.rfind(". ", 0, m.start()) + 2 if ". " in text[:m.start()] else 0
             return BasisStatement(frozenset(), page.number, text[start:m.end()].strip()[-300:])
+    return _no_subsidiaries(pages)
+
+
+def _no_subsidiaries(pages: Sequence[Page]) -> BasisStatement | None:
+    texts = [(p.number, " ".join(p.lines)) for p in pages]
+    if any(_ANY_CONSOLIDATED.search(t) for _, t in texts):
+        return None
+    stated = next((n for n, t in texts if _STANDALONE_STATED.search(t)), None)
+    if stated is None:
+        return None
+    for number, text in texts:
+        m = _NO_SUBSIDIARY.search(text)
+        if m:
+            quote = f"{m.group(0).strip()} (standalone statements stated on page {stated})"
+            return BasisStatement(frozenset(), number, quote[:300], all_standalone=True)
     return None

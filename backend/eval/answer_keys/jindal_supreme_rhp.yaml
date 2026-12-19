@@ -1,11 +1,12 @@
 # Answer key: Jindal Supreme (India) Limited, Red Herring Prospectus dated September 07, 2026,
 # downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/sep-2026/1788843844738.PDF).
 #
-# HELD OUT. Written by hand from the page text (PyMuPDF text, no CapCheck code) on 18 December 2026,
-# before the accuracy fixes of that day were made and before CapCheck was ever run on this document.
-# It is scored once, after those fixes, and no code is changed after that run.
-# Held-out result, 18 December 2026: 131 values, 0 verified wrongly, 4 of 130 verified automatically
-# (3.1%), 67 correct and sent to a person, 9 withheld, 50 not read, 1 [●] recognised.
+# Written by hand from the page text (PyMuPDF text, no CapCheck code) on 18 December 2026, before
+# CapCheck was ever run on this document. It was the held-out test of 18 December 2026, scored once:
+# 131 values, 0 verified wrongly, 4 of 130 verified automatically (3.1%), 67 correct and sent to a
+# person, 9 withheld, 50 not read, 1 [●] recognised (61.5% right or sent to a person).
+# DEVELOPMENT since then: the reader was then fixed on this document, so later scores are
+# development scores, not held-out results.
 #
 # Pages are physical PDF pages. Values are as printed: commas removed, a minus sign as printed, a
 # dash as 0. "[●]" means the document does not disclose the value (printed here as "[]").
@@ -26,7 +27,7 @@ sha256: 360eded96fcff4cb1a87599d135235d3c19fdb6e4e634cce248f206e26c9f875
 source_url: https://www.sebi.gov.in/sebi_data/attachdocs/sep-2026/1788843844738.PDF
 spot_checked_by: null
 # development: used while building the extractor. held_out: never seen during development.
-role: held_out
+role: development
 
 basis:
   Jun-2026: standalone

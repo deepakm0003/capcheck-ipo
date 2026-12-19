@@ -1,0 +1,136 @@
+# Answer key: Carlsberg India Limited, Red Herring Prospectus (December 2026),
+# downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797245667057.pdf).
+#
+# HELD OUT. Written by hand from the page text (PyMuPDF text, no CapCheck code) on 19 December 2026,
+# after the reader fixes of that day were finished and before CapCheck was ever run on this document.
+# It is scored once, and no code is changed after that run.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+#
+# Figures are in INR million. The restated financial information is consolidated for all periods
+# (the summary chapter is "Summary of Restated Consolidated Financial Information"). The stub periods
+# are the six months to September 30, 2026 and 2025 (not annualised).
+# Left out on purpose, so the key never holds a value a reader could argue about:
+# - short_term_borrowings for Sep-2026: printed as "-";
+# - post_offer_shares: printed as [●] on page 88 and as 576,125,910 on page 110;
+# - peer revenue: the peer table prints two revenue columns (revenue from operations and net revenue);
+# - peer basis: one basis is stated for all peers in a footnote, not per row;
+# - RoCE: only an "Adjusted ROCE" is printed; there is no RoE row.
+
+document: Carlsberg_RHP.pdf
+doc_type: rhp
+sha256: 04de22df59b8721b11bbab4bd00ebc4355d9b33fc6668dcd7b49c31d48f0ece3
+source_url: https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797245667057.pdf
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: held_out
+
+basis:
+  Sep-2026: consolidated
+  Sep-2025: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  # Summary of restated consolidated statement of profit and loss (INR million), page 93
+  - {field: revenue_from_operations, unit: INR million, page: 93,
+     values: {Sep-2026: "54964.62", Sep-2025: "44666.55", FY26: "87087.90", FY25: "89064.95", FY24: "79424.91"}}
+  - {field: other_income, unit: INR million, page: 93,
+     values: {Sep-2026: "469.14", Sep-2025: "609.05", FY26: "1061.70", FY25: "1116.51", FY24: "800.51"}}
+  - {field: total_income, unit: INR million, page: 93,
+     values: {Sep-2026: "55433.76", Sep-2025: "45275.60", FY26: "88149.60", FY25: "90181.46", FY24: "80225.42"}}
+  - {field: finance_costs, unit: INR million, page: 93,
+     values: {Sep-2026: "21.92", Sep-2025: "61.53", FY26: "98.66", FY25: "156.61", FY24: "134.68"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 93,
+     values: {Sep-2026: "448.40", Sep-2025: "393.38", FY26: "777.04", FY25: "735.16", FY24: "751.79"}}
+  - {field: total_expenses, unit: INR million, page: 93,
+     values: {Sep-2026: "51338.07", Sep-2025: "41270.25", FY26: "80908.05", FY25: "84262.28", FY24: "76108.99"}}
+  - {field: profit_before_exceptional_items_and_tax, unit: INR million, page: 93,
+     values: {Sep-2026: "4106.23", Sep-2025: "4011.68", FY26: "7256.76", FY25: "5933.69", FY24: "4132.43"}}
+  - {field: profit_before_tax, unit: INR million, page: 93,
+     values: {Sep-2026: "4106.23", Sep-2025: "4011.68", FY26: "7174.18", FY25: "5933.69", FY24: "4132.43"}}
+  - {field: pat, unit: INR million, page: 93,
+     values: {Sep-2026: "3063.87", Sep-2025: "2907.58", FY26: "5345.07", FY25: "4379.43", FY24: "3210.25"}}
+  # Summary of restated consolidated balance sheet (INR million), page 91
+  - {field: total_assets, unit: INR million, page: 91,
+     values: {Sep-2026: "36036.42", Sep-2025: "36638.92", FY26: "33505.52", FY25: "32324.91", FY24: "26420.12"}}
+  - {field: equity_share_capital, unit: INR million, page: 91,
+     values: {Sep-2026: "576.13", Sep-2025: "576.13", FY26: "576.13", FY25: "576.13", FY24: "576.13"}}
+  - {field: other_equity, unit: INR million, page: 91,
+     values: {Sep-2026: "24467.30", Sep-2025: "22643.20", FY26: "21682.06", FY25: "22165.57", FY24: "17784.96"}}
+  - {field: total_equity, unit: INR million, page: 91,
+     values: {Sep-2026: "25043.43", Sep-2025: "23219.33", FY26: "22258.19", FY25: "22741.70", FY24: "18361.09"}}
+  - {field: short_term_borrowings, unit: INR million, page: 91,
+     values: {Sep-2025: "336.10", FY26: "9.60", FY25: "333.65", FY24: "245.11"}}
+  # Basis for Offer Price, page 127: EPS (stub periods not annualised), P/E of peers, RoNW
+  - {field: eps_basic, unit: INR, page: 127,
+     values: {Sep-2026: "5.32", Sep-2025: "5.05", FY26: "9.28", FY25: "7.60", FY24: "5.57"}}
+  - {field: eps_diluted, unit: INR, page: 127,
+     values: {Sep-2026: "5.32", Sep-2025: "3.54", FY26: "6.75", FY25: "5.44", FY24: "3.91"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 127, value: "8.10"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 127, value: "5.84"}
+  - {field: peer_pe_highest, unit: x, page: 127, value: "103.72"}
+  - {field: peer_pe_lowest, unit: x, page: 127, value: "59.83"}
+  - {field: peer_average_pe, unit: x, page: 127, value: "87.13"}
+  - {field: ronw_reported, unit: percent, page: 127,
+     values: {Sep-2026: "12.46", Sep-2025: "12.68", FY26: "24.87", FY25: "19.37", FY24: "17.61"}}
+  - {field: weighted_average_ronw, unit: percent, page: 127, value: "21.82"}
+  # NAV per equity share, page 128
+  - {field: nav_per_share, unit: INR, page: 128,
+     values: {Sep-2026: "42.68", FY26: "37.31"}}
+  # Key performance indicators, page 129 (margins are on net revenue, as the notes say)
+  - {field: ebitda_reported, unit: INR million, page: 129,
+     values: {Sep-2026: "4576.55", Sep-2025: "4466.59", FY26: "8132.46", FY25: "6825.46", FY24: "5018.90"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 129,
+     values: {Sep-2026: "18.15", Sep-2025: "22.11", FY26: "20.90", FY25: "19.85", FY24: "16.94"}}
+  - {field: pat_margin_reported, unit: percent, page: 129,
+     values: {Sep-2026: "12.15", Sep-2025: "14.40", FY26: "13.73", FY25: "12.74", FY24: "10.84"}}
+  # Comparison with listed industry peers, page 131 (closing price as on December 10, 2026)
+  - {field: peer_01_name, unit: text, page: 131, value: "United Breweries Limited"}
+  - {field: peer_01_face_value, unit: INR, page: 131, value: "1"}
+  - {field: peer_01_price, unit: INR, page: 131, value: "1302.10"}
+  - {field: peer_01_eps_basic, unit: INR, page: 131, value: "15.63"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 131, value: "15.63"}
+  - {field: peer_01_ronw, unit: percent, page: 131, value: "9.14"}
+  - {field: peer_01_nav, unit: INR, page: 131, value: "171.03"}
+  - {field: peer_01_pe, unit: x, page: 131, value: "83.31"}
+  - {field: peer_02_name, unit: text, page: 131, value: "United Spirits Limited"}
+  - {field: peer_02_face_value, unit: INR, page: 131, value: "2"}
+  - {field: peer_02_price, unit: INR, page: 131, value: "1440.00"}
+  - {field: peer_02_eps_basic, unit: INR, page: 131, value: "24.07"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 131, value: "24.07"}
+  - {field: peer_02_ronw, unit: percent, page: 131, value: "21.73"}
+  - {field: peer_02_nav, unit: INR, page: 131, value: "116.30"}
+  - {field: peer_02_pe, unit: x, page: 131, value: "59.83"}
+  - {field: peer_03_name, unit: text, page: 131, value: "Radico Khaitan Limited"}
+  - {field: peer_03_face_value, unit: INR, page: 131, value: "2"}
+  - {field: peer_03_price, unit: INR, page: 131, value: "4680.00"}
+  - {field: peer_03_eps_basic, unit: INR, page: 131, value: "45.16"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 131, value: "45.12"}
+  - {field: peer_03_ronw, unit: percent, page: 131, value: "18.23"}
+  - {field: peer_03_nav, unit: INR, page: 131, value: "247.63"}
+  - {field: peer_03_pe, unit: x, page: 131, value: "103.72"}
+  - {field: peer_04_name, unit: text, page: 131, value: "Allied Blenders and Distillers Limited"}
+  - {field: peer_04_face_value, unit: INR, page: 131, value: "2"}
+  - {field: peer_04_price, unit: INR, page: 131, value: "829.55"}
+  - {field: peer_04_eps_basic, unit: INR, page: 131, value: "8.16"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 131, value: "8.16"}
+  - {field: peer_04_ronw, unit: percent, page: 131, value: "13.25"}
+  - {field: peer_04_nav, unit: INR, page: 131, value: "59.41"}
+  - {field: peer_04_pe, unit: x, page: 131, value: "101.66"}
+  # Cover pages 1 to 3, The Offer (page 88) and Capital Structure (page 110)
+  - {field: cin, unit: text, page: 1, value: "U15111DL2006PLC148579"}
+  - {field: designated_stock_exchange, unit: text, page: 2, value: "NSE"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-16"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-17"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-21"}
+  - {field: face_value, unit: INR, page: 3, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: nii_portion_pct, unit: percent, page: 3, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 3, value: "35"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 3, value: "60"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "86418887"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 110, value: "576125910"}

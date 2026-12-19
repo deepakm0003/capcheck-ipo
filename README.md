@@ -15,29 +15,31 @@ Team IIIT Delhi · AUreka 2026 · UC2 (AI-Powered IPO Note and Investment Workin
 
 ## Status
 
-Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer keys on 18 December 2026:
+Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer keys on 19 December 2026:
 
-| Document set | Values in key | Wrong values marked verified | Verified automatically | Missed (withheld or not read; none wrong) |
+| Document set | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
 |---|---|---|---|---|
-| Tonbo: RHP, price band ad, anchor letter, two NSE sheets | 510 | 0 | 432 of 504 (85.7%) | 0 |
-| GVF RHP | 117 | 0 | 88 of 115 (76.5%) | 2 |
-| Encube RHP | 207 | 0 | 137 of 203 (67.5%) | 1 |
-| Svatantra RHP | 128 | 0 | 104 of 123 (84.6%) | 0 |
-| Jindal Supreme RHP, held out (key written first, scored once, no code changed afterwards) | 131 | 0 | 4 of 130 (3.1%) | 59 |
+| Tonbo: RHP, price band ad, anchor letter, two NSE sheets | 510 | 0 | 432 of 504 (85.7%) | 100% |
+| GVF RHP | 117 | 0 | 89 of 115 (77.4%) | 99.1% |
+| Encube RHP | 207 | 0 | 137 of 203 (67.5%) | 100% |
+| Svatantra RHP | 128 | 0 | 104 of 123 (84.6%) | 100% |
+| Jindal Supreme RHP | 131 | 0 | 107 of 130 (82.3%) | 100% |
+| Molbio Diagnostics RHP | 120 | 0 | 84 of 118 (71.2%) | 100% |
+| Carlsberg India RHP, held out (key written first, scored once, no code changed afterwards) | 153 | 0 | 78 of 153 (51.0%) | 86.9% |
 
 A value printed once with nothing to check it against goes to a person even when it is right, which is why
 coverage is lower on RHPs whose peer and KPI figures appear only once. A figure invented where the document
-prints [●] counts as a wrong value. Tonbo, GVF, Encube and Svatantra are development scores (the extractor was
-improved while they were measured). Svatantra was first scored once as held out at 60.2%; its misses were then
-fixed, so it is now a development document.
+prints [●] counts as a wrong value. Every RHP except Carlsberg is a development score (the extractor was
+improved while it was measured). Svatantra, Jindal Supreme and Molbio were each first scored once as held out
+(60.2%, 3.1% and 9.3% verified automatically; 100%, 61.5% and 54.2% right or sent to a person); their misses were
+then fixed with general rules, so all three are now development documents.
 
-Jindal Supreme (downloaded from SEBI; figures in INR lakh, standalone accounts) is the held-out result and it
-shows the gap on an RHP laid out unlike the others: no value was wrong, but 67 correct values went to a person
-and 59 were not read or were withheld. The causes, found after the run and not yet fixed: the RHP names its
-statements "Restated Financial Information" and says "standalone" only deep in the notes, so CapCheck could not
-confirm the basis and held every financial figure for review; rows labelled with roman numerals ("Total Revenue
-(I + II)", "Profit before tax (V - VI)") were not read; and the peer table, with "Sales" and "CMP" columns, was
-not read.
+Carlsberg India (downloaded from SEBI) is the current held-out result. No value was marked verified wrongly:
+78 were verified automatically, 39 correct values and 6 wrongly read values went to a person, and 30 were not
+read or were withheld. The causes, found after the run and not yet fixed: the KPI table was not read because
+each row's note number sits on its own line; rows labelled with workings such as "(VII + VIII = IX)" were not
+read, so total income and profit were withheld; borrowings labelled "i. Borrowings" were not read; and total
+expenses and the QIB share were read wrongly (caught, sent to a person).
 
 | Component | State |
 |---|---|
@@ -57,7 +59,7 @@ not read.
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (Tonbo, GVF, Encube, Svatantra held out: 962 values, 0 silent errors) | done, tested |
+| Accuracy scoring against hand-built answer keys (six IPOs, 1,213 values, 0 silent errors; Molbio held out) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |

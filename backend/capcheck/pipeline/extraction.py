@@ -69,6 +69,7 @@ class Analysis:
             "section_warnings": list(self.sections.warnings),
             "basis_statement_page": self.basis.page if self.basis else None,
             "standalone_periods": sorted(self.basis.standalone_periods) if self.basis else [],
+            "all_standalone": bool(self.basis and self.basis.all_standalone),
             "GREEN": tiers.get("GREEN", 0),
             "AMBER": tiers.get("AMBER", 0),
             "RED": tiers.get("RED", 0),

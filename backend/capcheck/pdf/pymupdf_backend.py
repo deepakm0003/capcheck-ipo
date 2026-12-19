@@ -136,7 +136,7 @@ class PyMuPDFBackend:
             if not text or any(_overlap(bbox, h.bbox) > 0.5 for h in hidden):
                 continue  # hidden text never reaches extraction or the LLM
             line_no = line_ids.setdefault((block, line), len(line_ids))
-            words.append(Word(text, bbox, line_no, *_style_of(bbox, styles)))
+            words.append(Word(text, bbox, line_no, *_style_of(bbox, styles), reading=(block, line)))
 
         result = Page(
             index=index,

@@ -5,7 +5,7 @@ backend can be swapped (PyMuPDF is AGPL; pdfplumber/pypdfium2 are permissive).""
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from typing import Protocol
 
@@ -28,6 +28,7 @@ class Word:
     size: float = 0.0
     bold: bool = False
     conf: float | None = None  # OCR confidence, 0 to 100; None for a word from a text layer
+    reading: tuple[int, int] | None = None  # (block, line) in the text layer: the order it is read in
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,18 @@ class Page:
     def text(self) -> str:
         return "\n".join(self.lines)
 
+    def in_reading_order(self) -> Page | None:
+        """The page with its lines in the text layer's own order. A boxed cover table ("BID/OFFER
+        OPENS ON" over its date, three boxes side by side) is scrambled when lines are grouped by
+        height; read block by block it says "BID/ OFFER OPENS ON* Wednesday, September 16, 2026".
+        None when the text layer gives no order."""
+        if not self.words or any(w.reading is None for w in self.words):
+            return None
+        ordered = sorted(self.words, key=lambda w: (w.reading, w.bbox[0]))
+        ids: dict[tuple[int, int] | None, int] = {}
+        words = [replace(w, line_no=ids.setdefault(w.reading, len(ids))) for w in ordered]
+        return replace(self, words=words)
+
 
 _DASH_WORDS = {"-", "–", "—", "−"}
 _FIGURE = re.compile(r"^\d[\d,]*(?:\.\d+)?[#*^]?$")
@@ -97,7 +110,7 @@ def join_spaced_minus(words: list[Word]) -> list[Word]:
                          and (_FIGURE.match(prev.text.strip("#*^")) or prev.text in _DASH_WORDS)
                          and 0 <= w.bbox[0] - prev.bbox[2] <= _MINUS_GAP)):
             box = (w.bbox[0], min(w.bbox[1], nxt.bbox[1]), nxt.bbox[2], max(w.bbox[3], nxt.bbox[3]))
-            out.append(Word("-" + nxt.text, box, w.line_no, nxt.size, nxt.bold, nxt.conf))
+            out.append(Word("-" + nxt.text, box, w.line_no, nxt.size, nxt.bold, nxt.conf, nxt.reading))
             i += 2
             continue
         out.append(w)

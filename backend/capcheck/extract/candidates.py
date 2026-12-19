@@ -28,14 +28,20 @@ from capcheck.pdf.tables import PLACEHOLDER, Row, Table, group_rows, read_table
 _UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple", "date", "text"}
 _LABEL_NOISE = [
     re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "A)"
+    re.compile(r"^\s*[IVX]{1,5}\.\s+"),  # roman serial numbers: "IX. Restated profit for the year"
     re.compile(r"^\s*\((?:[a-h]|[ivx]{1,4})\)\s*"),  # list markers: "(a) ", "(ii) ", "(i)Total"
     re.compile(r"\(\s*\d{1,2}\s*(?:\)|$)"),  # footnote markers: "PAT(7)"; "employed(19" cut at the line end
+    # roman-numeral working in a statement row: "Total Revenue (I + II)", "Profit before tax (V - VI)"
+    re.compile(r"\s*\(\s*[IVX]{1,5}(?:\s*[+\-]\s*[IVX]{1,5})+\s*\)"),
+    # the same working in arabic numerals: "Total assets (1+2)", "Total equity and liabilities (1+2+3)"
+    re.compile(r"\s*\(\s*\d{1,2}(?:\s*[+\-]\s*\d{1,2})+\s*\)"),
     # a KPI table's unit and GAAP columns inside the name: "EBITDA % NON-GAAP margin" -> "EBITDA margin"
     re.compile(r"\s+(?:(?:₹|rs\.?|inr)\s*(?:million|crore|lakh)|%|times|days|number)?\s*(?:NON-GAAP|GAAP|Operational)\b",
                re.I),
     # a unit in brackets after the name: "EBITDA (₹ in million)", "EBITDA margin (%)", "(in ₹ million)"
     re.compile(r"\s*\((?:in\s+)?(?:₹|rs\.?|inr)?\s*(?:in\s+)?(?:million|crore|lakh|mn|%)\)\s*$", re.I),
     re.compile(r"\s+(?:₹\s*million|₹\s*crore|₹\s*lakh|%|times|no of days)\s*$", re.I),  # unit column
+    re.compile(r"(?<=[a-z]{2})\d{1,2}$|(?<=[A-Z]{3})\d{1,2}$"),  # footnote glued to the name: "EBITDA1", "Equity11"
     re.compile(r"\s+\d{1,2}[A-Z]?(?:\.\d{1,2})*(?:\s*\([a-z]\))?\s*$"),  # note column: "12", "12A", "9.3.2", "20(a)"
 ]
 
@@ -171,7 +177,9 @@ def _unit_for(spec: FieldSpec, table: Table, row: Row) -> Unit | None:
     return row.unit if row.unit not in (None, Unit.PERCENT, Unit.MULTIPLE, Unit.RUPEE) else table.unit
 
 
-_BARE_EPS = re.compile(r"^(basic|diluted)\s*(?:\((?:in )?(?:₹|rs\.?|inr)\))?$", re.I)
+# "Basic (₹)", or "Basic, computed on the basis of restated profit / (loss) for the year"
+_BARE_EPS = re.compile(r"^(basic|diluted)\s*(?:\((?:in )?(?:₹|rs\.?|inr)\))?(?:\s*,\s*computed on the basis of\b.*)?$",
+                       re.I)
 
 
 def label_matches(spec: FieldSpec, row: Row) -> bool:
@@ -240,7 +248,7 @@ def _is_token(word: Word, token: str) -> bool:
 def bare(text: str) -> str:
     """A printed word without the quote marks and punctuation that wrap it, so the words of a
     name or a sentence compare with the words on the page ('"Sarnoff' with 'Sarnoff')."""
-    return text.strip("\"“”'‘’()[]").rstrip(",.;:")
+    return text.strip("\"“”'‘’()[]").rstrip(",.;:#*^")  # a footnote mark ends a word: "2026#"
 
 
 def _locate(page: Page, token: str, start: int) -> tuple[Word | None, BBox | None]:
@@ -312,6 +320,13 @@ def _text_candidates(spec: FieldSpec, page: Page, section: str) -> list[Candidat
             out += _matches(spec, page, section, line, offset)
             offset += line.count(" ") + 1
         return out
+    if spec.front_pages and page.number <= spec.front_pages and (ordered := page.in_reading_order()) is not None:
+        # Cover boxes print a label over its value, boxes side by side at staggered heights: lines
+        # grouped by height can put one box's label beside another box's date. The text layer's
+        # own order keeps each label with its value, so it is used when it finds the field.
+        found = _matches(spec, ordered, section, " ".join(ordered.lines), 0)
+        if found:
+            return found
     return _matches(spec, page, section, " ".join(page.lines), 0)
 
 
@@ -430,7 +445,7 @@ def _continue_header(table: Table, prev: Table) -> Table:
     """A statement that runs onto the next page often omits the period header. Reuse the
     previous page's periods only when every column lines up with one of its columns."""
     labelled = [c for c in prev.columns if c.period]
-    if not labelled:
+    if not labelled or table.company_columns or prev.company_columns:
         return table
     columns = []
     for col in table.columns:

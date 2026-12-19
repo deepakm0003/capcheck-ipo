@@ -71,6 +71,8 @@ class SectionMap:
             matches = [s for s in self.sections if _loose(key, _BASIS_WORDS) in _loose(s.key, _BASIS_WORDS)]
         if not matches and key.startswith(_RESTATED):
             matches = [s for s in self.sections if s.key.startswith(_RESTATED)]
+        if not matches and key.startswith(_RESTATED):  # "RESTATED FINANCIAL INFORMATION", no basis named
+            matches = [s for s in self.sections if s.key.startswith("RESTATED ") and "FINANCIAL" in s.key]
         if not matches and not _swapped and any(w in _OFFER_ISSUE for w in key.split()):
             other = " ".join(_OFFER_ISSUE.get(w, w) for w in key.split())
             return self.find(other, _swapped=True)

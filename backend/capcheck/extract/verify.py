@@ -221,7 +221,9 @@ CHECKS = [
                          lambda v: v["pat"] / v["revenue_from_operations"] * 100),)),
     Check("EBITDA margin (reported) = EBITDA / revenue from operations x 100", ("ebitda_reported",
           "revenue_from_operations"), lambda v: v["ebitda_reported"] / v["revenue_from_operations"] * 100,
-          "ebitda_margin_reported"),
+          "ebitda_margin_reported",
+          alternatives=(("EBITDA margin (reported) = EBITDA / total income x 100", ("ebitda_reported", "total_income"),
+                         lambda v: v["ebitda_reported"] / v["total_income"] * 100),)),
     Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
           ("issued_capital_shares",), lambda v: v["issued_capital_shares"], "post_offer_shares", places=0,
           applies_to_periods=False),
@@ -450,10 +452,10 @@ def _apply_basis(results: dict, specs: Sequence[FieldSpec], statement: BasisStat
             if r.confidence is Confidence.GREEN:
                 r.confidence, r.status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW
             continue
-        standalone = period in statement.standalone_periods
+        standalone = statement.all_standalone or period in statement.standalone_periods
         r.basis = Basis.STANDALONE if standalone else Basis.CONSOLIDATED
         r.checks_passed.append(f"basis: {r.basis.value} (stated on page {statement.page})")
-        if standalone:
+        if standalone and not statement.all_standalone:
             extra = f"{period} figures are standalone; other periods are consolidated (not like-for-like)"
             r.note = f"{r.note} {extra}" if r.note else extra
 

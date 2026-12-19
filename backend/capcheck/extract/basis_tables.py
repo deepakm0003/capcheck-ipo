@@ -34,10 +34,11 @@ from capcheck.pdf.tables import _numeric, group_rows
 SECTION = "BASIS FOR OFFER PRICE"
 # Peer table columns: key, header words that name the column, unit kind of the values.
 PEER_COLUMNS: tuple[tuple[str, str, str], ...] = (
-    ("revenue", r"revenue|turnover|total income", "money"),
+    ("revenue", r"revenue|turnover|total income|sales", "money"),
     ("face_value", r"face", "rupee"),
+    # P/E before price: "Price / earnings ratio" names the multiple, not the share price.
+    ("pe", r"p\s*/\s*e\b|price\s*/\s*earnings?|price to earnings?", "multiple"),
     ("price", r"closing|price|cmp", "rupee"),
-    ("pe", r"p\s*/\s*e", "multiple"),
     ("eps_basic", r"basic", "rupee"),
     ("eps_diluted", r"diluted", "rupee"),
     ("ronw", r"ronw|return on net worth|roe", "percent"),
@@ -57,19 +58,23 @@ DATE_COLUMNS: tuple[tuple[str, str, Unit], ...] = (
 WEIGHTED = {"eps_basic": "weighted_average_eps_basic", "eps_diluted": "weighted_average_eps_diluted",
             "ronw_reported": "weighted_average_ronw"}
 
-_HEADER_KEYS = ("revenue", "face", "closing", "p/e", "eps", "ronw", "nav")
+_HEADER_KEYS = ("revenue", "sales", "face", "closing", "cmp", "p/e", "eps", "ronw", "nav")
 _NA = {"na", "n.a.", "n.a", "nil", "-", "–", "—", "n/a"}
 _GAP = 8.0  # points between header words that belong to different columns
 _REACH = 6.0  # a token may sit this far outside its column's header span
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
            "november", "december"]
 _DATE_ROW = re.compile(r"^(?:as (?:on|at) )?"
-                       r"(?:(?:for )?(?:the )?(?:three|six|nine|3|6|9)[- ]months?(?: period)? ended,? )?"
+                       r"(?:(?:for )?(?:the )?(?:(?:three|six|nine|3|6|9)[- ]months?(?: period)?|period|quarter)"
+                       r" ended,? )?"
                        r"(?P<month>[A-Za-z]+) (?P<day>\d{1,2}),? (?P<year>\d{4})\b", re.I)
 # "Fiscal 2026", "Financial Year 2026", "FY 2026": a year ending 31 March.
 _FISCAL_ROW = re.compile(r"^(?:as (?:on|at) |for )?(?:fiscal(?: year)?|financial year|fy)\s*(?:ended\s+)?"
                          r"(?:march 31,?\s*)?(?P<year>\d{4})\b", re.I)
 _WEIGHTED_ROW = re.compile(r"^weighted average\b", re.I)
+# A bare year ("2024 27.98 1") is a row only under a column headed "Fiscal" / "Financial Year".
+_BARE_YEAR_ROW = re.compile(r"^(?P<year>(?:19|20)\d{2})\b(?!\s*[-–]\s*\d)")
+_FISCAL_HEADING = re.compile(r"^(?:fiscal|financial year|fy)\b(?!\s*\d)", re.I)
 _END_OF_TABLE = re.compile(r"^(?:source|notes?\b|\(\w{1,4}\)|\d{1,2}\.|[#*%^])", re.I)
 _ISSUER = re.compile(r"\bour company\b|\bthe company\b|\bissuer\b", re.I)
 _LISTED_PEERS = re.compile(r"^\s*(?:listed\s+)?(?:industry\s+)?peers?\b", re.I)
@@ -175,12 +180,36 @@ def _key(text: str) -> str:
 # --- the peer comparison table ------------------------------------------------------------
 
 
+def _is_peer_header(text: str) -> bool:
+    return bool(re.search(r"name|compan(?:y|ies)", text)) and sum(k in text for k in _HEADER_KEYS) >= 4
+
+
 def _peer_header_line(lines: Sequence[list[Word]]) -> int | None:
+    found = _peer_header(lines)
+    return found[0] if found else None
+
+
+def _peer_header(lines: Sequence[list[Word]]) -> tuple[int, int] | None:
+    """(first line, number of lines) of the peer table's heading. Most RHPs print it on one line;
+    some centre each heading vertically, so the name and the other headings sit on lines up to
+    four apart. A line holding figures ends the heading."""
     for i, line in enumerate(lines):
-        text = " ".join(w.text for w in line).lower()
-        if "name" in text and sum(k in text for k in _HEADER_KEYS) >= 4:
-            return i
+        if _is_peer_header(" ".join(w.text for w in line).lower()):
+            return i, 1
+    for i in range(len(lines)):
+        for span in (2, 3, 4, 5):
+            window = lines[i:i + span]
+            if len(window) < span or any(sum(bool(_cell(w.text)[0]) for w in ln) >= 3 for ln in window):
+                break
+            if _is_peer_header(" ".join(w.text for ln in window for w in ln).lower()) \
+                    and _is_peer_header_start(window[0]):
+                return i, span
     return None
+
+
+def _is_peer_header_start(line: list[Word]) -> bool:
+    text = " ".join(w.text for w in line).lower()
+    return any(k in text for k in _HEADER_KEYS) or bool(re.search(r"name|compan", text))
 
 
 def _column_kinds(groups: Sequence[_Group]) -> dict[int, str]:
@@ -227,34 +256,62 @@ def _split_eps_group(groups: list[_Group], lines: Sequence[list[Word]]) -> None:
 
 def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
     lines = group_rows(page.words)
-    start = _peer_header_line(lines)
-    if start is None:
+    found = _peer_header(lines)
+    if found is None:
         return None
-    groups = _cluster(lines[start])
+    start, span = found
+    groups = _cluster([w for line in lines[start:start + span] for w in line])
     if len(groups) < 4:
         return None
     name_group = groups[0]
 
+    def figures(line: list[Word]) -> int:
+        return sum(1 for w in line if not name_group.holds(w) and bool(_cell(w.text)[0]))
+
     def is_data_row(line: list[Word]) -> bool:
-        if not any(name_group.holds(w) for w in line):
+        # A row's figures, usually with its name. Some tables centre each row vertically, so the
+        # figures sit on a line of their own between the lines of the name (see centred_name).
+        return figures(line) >= 3 and (any(name_group.holds(w) for w in line) or centred_row(line))
+
+    def centred_row(line: list[Word]) -> bool:
+        k = lines.index(line)
+        near = [ln for ln in lines[max(0, k - 1):k + 2] if ln is not line
+                and abs(ln[0].bbox[1] - line[0].bbox[1]) <= 8 and all(name_group.holds(w) for w in ln)]
+        return figures(line) >= 4 and bool(near)
+
+    def centred_name(k: int) -> bool:
+        """A name line just above a row whose figures have no name beside them."""
+        if k + 1 >= len(lines) or not all(name_group.holds(w) for w in lines[k]):
             return False
-        values = [w for w in line if not name_group.holds(w) and _cell(w.text)[0]]
-        return len(values) >= 3
+        nxt = lines[k + 1]
+        return is_data_row(nxt) and not any(name_group.holds(w) for w in nxt) \
+            and nxt[0].bbox[1] - lines[k][0].bbox[1] <= 8
+
+    # A short heading ("Companies") centred over long, left-aligned names: when the rows start
+    # left of the heading, the name column runs from the rows' left edge to the next column.
+    below = lines[start + span:start + span + 12]
+    if len(groups) > 1:
+        rows_left = [ln for ln in below if sum(bool(_cell(w.text)[0]) for w in ln) >= 3
+                     and ln[0].bbox[2] < groups[1].x0 and ln[0].bbox[0] < name_group.x0 - _REACH]
+        if rows_left:
+            name_group.x0 = min(name_group.x0, min(ln[0].bbox[0] for ln in rows_left))
+            name_group.x1 = max(name_group.x1, groups[1].x0 - _GAP)
 
     # Header words on the lines below the header line, up to the first data row.
-    i = start + 1
+    i = start + span
     end = i
-    while end < len(lines) and not is_data_row(lines[end]):
+    while end < len(lines) and not is_data_row(lines[end]) and not centred_name(end):
         end += 1
-    _split_eps_group(groups, lines[start + 1:end])
-    while i < len(lines) and not is_data_row(lines[i]):
+    _split_eps_group(groups, lines[start + span:end])
+    while i < end:
         for w in lines[i]:
             g = _nearest(groups, w)
             if g is not None:
                 g.take(w)
         i += 1
     kinds = _column_kinds(groups)
-    if "pe" not in kinds.values() or "eps_diluted" not in kinds.values():
+    # A peer table states P/E with what it is worked from: diluted EPS, or the market price.
+    if "pe" not in kinds.values() or not {"eps_diluted", "price"} & set(kinds.values()):
         return None
 
     rows: list[PeerRow] = []
@@ -286,11 +343,32 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
         rows.append(PeerRow(0, name, basis, _union(current["name"]), cells, page.number, quote,
                             bool(_ISSUER.search(name)) or current["before_listed"] or unlisted_first))
 
+    # Name lines that belong to the next row: the lines just above a row whose figures sit on a
+    # line with no name, when that row is nearer than the row above.
+    data_y = [ln[0].bbox[1] for ln in lines[i:] if is_data_row(ln)]
+    to_next: set[int] = set()
+    for k in range(i, len(lines)):
+        ln = lines[k]
+        if is_data_row(ln) or not all(name_group.holds(w) for w in ln):
+            continue
+        y = ln[0].bbox[1]
+        nxt = next((j for j in range(k + 1, len(lines)) if is_data_row(lines[j])), None)
+        if nxt is None or any(name_group.holds(w) for w in lines[nxt]):
+            continue
+        prev_y = max((d for d in data_y if d < y), default=None)
+        if prev_y is None or lines[nxt][0].bbox[1] - y < y - prev_y:
+            to_next.add(k)
+    carried: list[Word] = []  # name words waiting for the row below
+
     while i < len(lines):
         line = lines[i]
         text = " ".join(w.text for w in line)
         if line[0].bbox[0] < name_group.x0 - 6 or _END_OF_TABLE.match(text):
             break
+        if i in to_next:
+            carried += line
+            i += 1
+            continue
         if not is_data_row(line) and _LISTED_PEERS.search(text) and not any(_cell(w.text)[1] for w in line):
             # A sub-heading between the issuer and the listed peers: note it and read on.
             if current is not None:
@@ -302,8 +380,9 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
             continue
         if is_data_row(line):
             close()
-            current = {"name": [], "basis": [], "values": [], "all": list(line), "group_basis": group_basis,
-                       "before_listed": False}
+            current = {"name": list(carried), "basis": [], "values": [], "all": carried + list(line),
+                       "group_basis": group_basis, "before_listed": False}
+            carried = []
             for w in line:
                 g = _nearest(groups, w)
                 kind = kinds.get(groups.index(g)) if g is not None else None
@@ -366,9 +445,19 @@ def _period(month: str, year: str) -> str | None:
 def _date_rows(page: Page) -> list[tuple[int, str | None, bool, list[Word]]]:
     """(line index, period or None for a weighted-average row, is_weighted, value words)."""
     out = []
+    fiscal_column = False  # the table above is headed "Fiscal": its rows are bare years
     for i, line in enumerate(group_rows(page.words)):
         text = " ".join(w.text for w in line)
+        if _FISCAL_HEADING.match(text):
+            fiscal_column = True
+            continue
+        bare = _BARE_YEAR_ROW.match(text) if fiscal_column else None
+        if bare and len(line) >= 2:
+            out.append((i, f"FY{int(bare.group('year')) % 100:02d}", False, line[1:]))
+            continue
         m = _DATE_ROW.match(text) or _FISCAL_ROW.match(text)
+        if not m and not _WEIGHTED_ROW.match(text):
+            fiscal_column = False
         if m:
             period = (_period(m.group("month"), m.group("year")) if "month" in m.groupdict()
                       else f"FY{int(m.group('year')) % 100:02d}")
@@ -429,8 +518,15 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
         # value column, so it must not take the field from the column that holds the figures.
         # Only a heading with figures beneath it is a value column: the heading over the dates
         # ("NAV per Equity Share") names the table and must not take the field from "Amount".
+        def column(w: Word, words: list[Word], header: list[_Group] = header) -> _Group | None:
+            g = _nearest(header, w)
+            if g is None and w.bbox[0] > header[-1].x1 and (w.bbox[0] + w.bbox[2]) / 2 - header[-1].x1 <= 60 \
+                    and sum(bool(_cell(x.text)[0]) for x in words) == 1:
+                g = header[-1]  # the only figure in the row, right-aligned past the last heading
+            return g
+
         with_values = {header.index(g) for _, _, _, words in table for w in words
-                       if _cell(w.text)[0] and (g := _nearest(header, w)) is not None}
+                       if _cell(w.text)[0] and (g := column(w, words)) is not None}
         for gi, g in enumerate(header):
             text = g.text.lower()
             if gi == weight_group:
@@ -453,7 +549,7 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
                 is_value, value = _cell(w.text)
                 if not is_value or value is None:
                     continue
-                g = _nearest(header, w)
+                g = _nearest(header, w) if weight_group is not None else column(w, words)
                 if g is None and weight_group == len(header) - 1 and w.bbox[0] > header[-1].x1 \
                         and re.fullmatch(r"\d", w.text.strip()):
                     g = header[-1]  # a single-digit weight printed at the far right, past its "Weight" heading
@@ -520,6 +616,8 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
                 if r.is_issuer:
                     if key not in ISSUER_FIELDS or value is None:
                         continue
+                    if key == "revenue" and not re.search(r"revenue", table.headings.get(key, ""), re.I):
+                        continue  # a "Sales" or "Total income" column is not revenue from operations
                     period = None if key == "face_value" else issuer_year
                     if period is None and key != "face_value":
                         continue  # the table does not say which year the issuer's figures are for

@@ -1,0 +1,145 @@
+# Answer key: Molbio Diagnostics Limited, Red Herring Prospectus (August 2026),
+# downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1786084999541.pdf).
+#
+# Written by hand from the page text (PyMuPDF text, no CapCheck code) on 18 December 2026, after the
+# reader fixes of that day were finished and before CapCheck was ever run on this document. It was
+# scored once as held out: 120 values, 0 verified wrongly, 9.3% verified automatically, 54.2% right
+# or sent to a person. Its misses were then fixed on 19 December (a consolidated basis stated as "the
+# Company and its Subsidiaries", numbered and worked row labels, a centred KPI table, a peer heading
+# over several lines, "BID / OFFER" with spaces), so it is now a development document.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value.
+#
+# Figures are in INR million. The restated financial information is consolidated for all three years
+# (definitions, page 9). There is no stub period.
+# Left out on purpose, so the key never holds a value a reader could argue about:
+# - profit_before_exceptional_items_and_tax: the statement prints two such lines, "before tax, share of
+#   loss of associates and exceptional items" (2,338.20) and "before tax and exceptional items" (2,316.22);
+# - non_controlling_interest and cash balances: supporting lines, not fields the note uses;
+# - peer basis: the table states one basis for all peers in a footnote, not per row;
+# - cap_price_times_face_value: the price band is not printed in this RHP.
+
+document: Molbio_RHP.pdf
+doc_type: rhp
+sha256: 528ab05602479bc5db29f305cd76256ec48702a9550cf6ebd9c8f2d0a227c9d2
+source_url: https://www.sebi.gov.in/sebi_data/attachdocs/aug-2026/1786084999541.pdf
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  # Restated summary of statement of profit & loss (INR million), page 80; EPS on page 81
+  - {field: revenue_from_operations, unit: INR million, page: 80,
+     values: {FY26: "14456.87", FY25: "10204.18", FY24: "8365.61"}}
+  - {field: other_income, unit: INR million, page: 80,
+     values: {FY26: "94.83", FY25: "75.18", FY24: "40.98"}}
+  - {field: total_income, unit: INR million, page: 80,
+     values: {FY26: "14551.70", FY25: "10279.36", FY24: "8406.59"}}
+  - {field: total_expenses, unit: INR million, page: 80,
+     values: {FY26: "12213.50", FY25: "8204.06", FY24: "6578.34"}}
+  - {field: finance_costs, unit: INR million, page: 80,
+     values: {FY26: "334.66", FY25: "176.58", FY24: "144.46"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 80,
+     values: {FY26: "636.40", FY25: "445.53", FY24: "410.08"}}
+  - {field: profit_before_tax, unit: INR million, page: 80,
+     values: {FY26: "2311.37", FY25: "1944.28", FY24: "1296.39"}}
+  - {field: pat, unit: INR million, page: 80,
+     values: {FY26: "1641.40", FY25: "1385.79", FY24: "835.42"}}
+  - {field: eps_basic, unit: INR, page: 81,
+     values: {FY26: "14.77", FY25: "12.87", FY24: "9.05"}}
+  - {field: eps_diluted, unit: INR, page: 81,
+     values: {FY26: "14.77", FY25: "12.87", FY24: "9.04"}}
+
+  # Restated summary of statement of assets and liabilities (INR million), pages 78 and 79
+  - {field: total_assets, unit: INR million, page: 78,
+     values: {FY26: "21484.24", FY25: "14615.55", FY24: "12210.56"}}
+  - {field: equity_share_capital, unit: INR million, page: 78,
+     values: {FY26: "112.76", FY25: "22.56", FY24: "22.54"}}
+  - {field: other_equity, unit: INR million, page: 78,
+     values: {FY26: "11580.60", FY25: "9661.35", FY24: "8211.27"}}
+  - {field: total_equity, unit: INR million, page: 78,
+     values: {FY26: "13087.76", FY25: "9672.85", FY24: "8288.37"}}
+  - {field: long_term_borrowings, unit: INR million, page: 78,
+     values: {FY26: "2124.06", FY25: "61.44", FY24: "151.23"}}
+  - {field: short_term_borrowings, unit: INR million, page: 79,
+     values: {FY26: "2002.32", FY25: "1170.19", FY24: "1594.54"}}
+
+  # Key performance indicators, Basis for Offer Price, page 144
+  - {field: ebitda_reported, unit: INR million, page: 144,
+     values: {FY26: "3282.43", FY25: "2566.39", FY24: "1850.93"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 144,
+     values: {FY26: "22.56", FY25: "24.97", FY24: "22.02"}}
+  - {field: pat_margin_reported, unit: percent, page: 144,
+     values: {FY26: "11.28", FY25: "13.48", FY24: "9.94"}}
+  - {field: roe_reported, unit: percent, page: 144,
+     values: {FY26: "15.59", FY25: "16.20", FY24: "13.20"}}
+  - {field: roce_reported, unit: percent, page: 144,
+     values: {FY26: "17.55", FY25: "20.98", FY24: "15.80"}}
+
+  # Cover (pages 1 to 3), The Offer (page 76), Offer document summary (page 101)
+  - {field: cin, unit: text, page: 3, value: "U33125GA2000PLC002909"}
+  - {field: designated_stock_exchange, unit: text, page: 3, value: "BSE"}
+  - {field: registrar, unit: text, page: 2, value: "KFin Technologies Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-08-07"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-08-10"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-08-12"}
+  - {field: issued_capital_shares, unit: count, page: 76, value: "112759750"}
+  - {field: post_offer_shares, unit: count, page: 76, value: "[●]"}
+  - {field: fresh_issue_shares, unit: count, page: 101, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 101, value: "9166000"}
+  - {field: face_value, unit: INR, page: 1, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: nii_portion_pct, unit: percent, page: 3, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 3, value: "35"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 3, value: "60"}
+
+  # Basis for Offer Price, pages 141 to 143
+  - {field: weighted_average_eps_basic, unit: INR, page: 141, value: "13.18"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 141, value: "13.18"}
+  - {field: peer_pe_highest, unit: x, page: 142, value: "81.02"}
+  - {field: peer_pe_lowest, unit: x, page: 142, value: "52.61"}
+  - {field: peer_average_pe, unit: x, page: 142, value: "64.89"}
+  - {field: ronw_reported, unit: percent, page: 142,
+     values: {FY26: "14.55", FY25: "15.23", FY24: "12.62"}}
+  - {field: weighted_average_ronw, unit: percent, page: 142, value: "14.46"}
+  - {field: nav_per_share, unit: INR, page: 142, values: {FY26: "101.51"}}
+
+  # Comparison with listed industry peers, page 143 (FY26, INR million)
+  - {field: peer_01_name, unit: text, page: 143, value: "Poly Medicure Limited"}
+  - {field: peer_01_revenue, unit: INR million, page: 143, value: "18752.59"}
+  - {field: peer_01_face_value, unit: INR, page: 143, value: "5"}
+  - {field: peer_01_eps_basic, unit: INR, page: 143, value: "31.79"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 143, value: "31.75"}
+  - {field: peer_01_pe, unit: x, page: 143, value: "52.61"}
+  - {field: peer_01_ronw, unit: percent, page: 143, value: "10.37"}
+  - {field: peer_01_nav, unit: INR, page: 143, value: "306.45"}
+  - {field: peer_02_name, unit: text, page: 143, value: "Dr. Lal Pathlabs Limited"}
+  - {field: peer_02_revenue, unit: INR million, page: 143, value: "27629.11"}
+  - {field: peer_02_face_value, unit: INR, page: 143, value: "10"}
+  - {field: peer_02_eps_basic, unit: INR, page: 143, value: "30.24"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 143, value: "30.20"}
+  - {field: peer_02_pe, unit: x, page: 143, value: "62.20"}
+  - {field: peer_02_ronw, unit: percent, page: 143, value: "20.78"}
+  - {field: peer_02_nav, unit: INR, page: 143, value: "145.00"}
+  - {field: peer_03_name, unit: text, page: 143, value: "Metropolis Healthcare Limited"}
+  - {field: peer_03_revenue, unit: INR million, page: 143, value: "16458.46"}
+  - {field: peer_03_face_value, unit: INR, page: 143, value: "2"}
+  - {field: peer_03_eps_basic, unit: INR, page: 143, value: "9.19"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 143, value: "9.19"}
+  - {field: peer_03_pe, unit: x, page: 143, value: "63.72"}
+  - {field: peer_03_ronw, unit: percent, page: 143, value: "12.56"}
+  - {field: peer_03_nav, unit: INR, page: 143, value: "72.98"}
+  - {field: peer_04_name, unit: text, page: 143, value: "Vijaya Diagnostics Centre Limited"}
+  - {field: peer_04_revenue, unit: INR million, page: 143, value: "8142.02"}
+  - {field: peer_04_face_value, unit: INR, page: 143, value: "1"}
+  - {field: peer_04_eps_basic, unit: INR, page: 143, value: "16.81"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 143, value: "16.79"}
+  - {field: peer_04_pe, unit: x, page: 143, value: "81.02"}
+  - {field: peer_04_ronw, unit: percent, page: 143, value: "18.07"}
+  - {field: peer_04_nav, unit: INR, page: 143, value: "93.02"}

@@ -17,7 +17,7 @@ const ROWS = [
 
 // RHPs scored against a hand-built answer key (public documents filed with SEBI).
 const RUN_ON = ["Tonbo Imaging", "Gujarat Victory Forgings", "Encube Ethicals", "Svatantra Microfin",
-  "Jindal Supreme (held out)"];
+  "Jindal Supreme", "Molbio Diagnostics", "Carlsberg India (held out)"];
 
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
@@ -118,7 +118,7 @@ export function Landing() {
         {[
           { n: <CountUp value={554} />, l: "pages of the Tonbo RHP read" },
           { n: <>~<CountUp value={30} /> s</>, l: "to read all five Tonbo documents" },
-          { n: <CountUp value={0} />, l: "wrong values marked verified, on 4 IPOs" },
+          { n: <CountUp value={0} />, l: "wrong values marked verified, on 6 IPOs" },
           { n: <CountUp value={9} />, l: "investment policy checks, with headroom" },
         ].map((m, k) => (
           <div key={k} className="metric" data-reveal style={d(k * 90)}>
@@ -219,10 +219,10 @@ export function Landing() {
       <section className="section">
         <h2 data-reveal>Measured, not claimed</h2>
         <p className="muted" data-reveal>
-          Scored on 18 December 2026 against hand-built answer keys for five IPOs: 1,093 values. Four were used to
-          improve the extractor. Jindal Supreme was held out: its key was written first and CapCheck was run on it
-          once, with no code changed afterwards. There it verified only 4 values by itself and sent 67 to a person;
-          59 were not read or were withheld. None was wrong.
+          Scored on 19 December 2026 against hand-built answer keys for seven IPOs: 1,366 values. Six were used to
+          improve the extractor. Carlsberg India was held out: its key was written first and CapCheck was run on it
+          once, with no code changed afterwards. There it verified 78 values by itself and sent 45 to a person (6 of
+          them read wrongly, all caught); 30 were not read or were withheld. None was marked verified wrongly.
         </p>
         <div className="grid3">
           <div className="card stat-card lift" data-reveal style={d(0)}>
@@ -230,11 +230,11 @@ export function Landing() {
             <p className="muted">Tonbo values extracted correctly or sent to a person</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(120)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 1,093</span></div>
-            <p className="muted">wrong values marked verified, across all five IPOs</p>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 1,366</span></div>
+            <p className="muted">wrong values marked verified, across all seven IPOs</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(240)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 131</span></div>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 153</span></div>
             <p className="muted">wrong values marked verified on the held-out RHP, which CapCheck had never seen</p>
           </div>
         </div>

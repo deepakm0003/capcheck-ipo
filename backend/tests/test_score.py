@@ -216,10 +216,10 @@ def test_svatantra_key_agrees_with_the_rhps_own_arithmetic():
                 v[("equity_share_capital", "Sep-2026")], "0.01")
 
 
-def test_jindal_supreme_held_out_key_agrees_with_the_rhps_own_arithmetic():
-    """The held-out key, read by hand from the SEBI copy before CapCheck was ever run on it."""
+def test_jindal_supreme_key_agrees_with_the_rhps_own_arithmetic():
+    """Read by hand from the SEBI copy before CapCheck was ever run on it; held out once, development since."""
     key = load_key(KEYS / "jindal_supreme_rhp.yaml")
-    assert key.role == "held_out"
+    assert key.role == "development"
     v = {(x.field, x.period): x.value for x in key.values}
     near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
     for p in ("Jun-2026", "FY26", "FY25", "FY24"):
@@ -238,4 +238,48 @@ def test_jindal_supreme_held_out_key_agrees_with_the_rhps_own_arithmetic():
     assert v[("post_offer_shares", None)] == v[("issued_capital_shares", None)] + v[("fresh_issue_shares", None)]
     assert near(v[("issued_capital_shares", None)] * v[("face_value", None)] / 10**5,
                 v[("equity_share_capital", "FY26")], "0.01")
+    assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100
+
+
+def test_molbio_key_agrees_with_the_rhps_own_arithmetic():
+    """Read by hand from the SEBI copy before CapCheck was ever run on it; held out for one run,
+    then used for development."""
+    key = load_key(KEYS / "molbio_rhp.yaml")
+    assert key.role == "development"
+    v = {(x.field, x.period): x.value for x in key.values}
+    near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
+    for p in ("FY26", "FY25", "FY24"):
+        assert near(v[("total_income", p)], v[("revenue_from_operations", p)] + v[("other_income", p)]), p
+        assert near(v[("ebitda_margin_reported", p)], v[("ebitda_reported", p)] / v[("total_income", p)] * 100,
+                    "0.01"), p
+        assert near(v[("pat_margin_reported", p)], v[("pat", p)] / v[("total_income", p)] * 100, "0.01"), p
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("eps_diluted", "weighted_average_eps_diluted"),
+                         ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert near(wavg, v[(target, None)], "0.005"), name
+    pes = [v[(f"peer_{n:02d}_pe", None)] for n in (1, 2, 3, 4)]
+    assert v[("peer_pe_highest", None)] == max(pes) and v[("peer_pe_lowest", None)] == min(pes)
+    assert near(sum(pes) / 4, v[("peer_average_pe", None)], "0.005")
+    assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100
+
+
+def test_carlsberg_key_agrees_with_the_rhps_own_arithmetic():
+    """Read by hand from the SEBI copy on 19 December 2026, after that day's reader fixes and before
+    CapCheck was ever run on it; held out, scored once."""
+    key = load_key(KEYS / "carlsberg_rhp.yaml")
+    assert key.role == "held_out"
+    v = {(x.field, x.period): x.value for x in key.values}
+    near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
+    for p in ("Sep-2026", "Sep-2025", "FY26", "FY25", "FY24"):
+        assert near(v[("total_income", p)], v[("revenue_from_operations", p)] + v[("other_income", p)]), p
+        assert near(v[("total_equity", p)], v[("equity_share_capital", p)] + v[("other_equity", p)]), p
+    for p in ("Sep-2026", "Sep-2025", "FY25", "FY24"):  # no exceptional item in these periods
+        assert v[("profit_before_tax", p)] == v[("profit_before_exceptional_items_and_tax", p)], p
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("eps_diluted", "weighted_average_eps_diluted"),
+                         ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert near(wavg, v[(target, None)], "0.01"), name  # the RHP prints 21.82 for 21.827
+    pes = [v[(f"peer_{n:02d}_pe", None)] for n in (1, 2, 3, 4)]
+    assert v[("peer_pe_highest", None)] == max(pes) and v[("peer_pe_lowest", None)] == min(pes)
+    assert near(sum(pes) / 4, v[("peer_average_pe", None)], "0.005")
     assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100

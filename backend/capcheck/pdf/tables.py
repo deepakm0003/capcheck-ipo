@@ -9,7 +9,7 @@ period cannot be read is labelled None and its values are flagged downstream.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from capcheck.domain.numbers import NumberParseError, Unit, detect_unit, parse_number
@@ -68,6 +68,7 @@ class Table:
     unit_caption: str | None
     columns: list[Column]
     rows: list[Row]
+    company_columns: bool = False  # columns are companies (a peer comparison), never periods
 
     def find_rows(self, label_pattern: re.Pattern[str]) -> list[Row]:
         return [r for r in self.rows if label_pattern.search(r.label)]
@@ -262,7 +263,10 @@ def _row_unit(label: str) -> Unit | None:
 # so a plain "Borrowings" row can be told apart from the other "Borrowings" row.
 _GROUP = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*)?(non[- ]?current|current)\s+(liabilities|assets)$", re.I)
 _HEADER_LINE_GAP = 18.0  # points between the tops of two lines of one column heading
-_EPS_HEADING = re.compile(r"^(?:restated )?(?:basic and diluted )?earnings per (?:equity )?share\b", re.I)
+# "Earnings per equity share", also numbered ("XV. Restated earnings per equity") and wrapped
+# before "share".
+_EPS_HEADING = re.compile(r"^(?:[IVX]{1,5}\.\s+|\d{1,2}\.?\s+)?(?:restated )?(?:basic and diluted )?"
+                          r"earnings per (?:equity(?: share\b|$)|share\b)", re.I)
 _NOTES_HEADING = re.compile(r"^(?:notes?|note\s*no\.?|ref\.?)$", re.I)
 
 # A row name ending in one of these words is unfinished: it continues on the next line.
@@ -271,8 +275,33 @@ _FOOTNOTE = re.compile(r"\(\s*\d{1,2}\s*\)?$|\(\s*\d{1,2}\s*\)")
 _CONTINUES = re.compile(r"(?:\b(?:for|the|of|and|in|on|to|from|by|with|before|after|at|than)|[/,(-])$", re.I)
 
 
+_COMPANY_WORD = re.compile(r"^(?:Limited|Ltd\.?|Inc\.?|PLC)$", re.I)
+
+
 def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
     """Read the main numeric table on a page, or None if the page has none."""
+    table = _read_table(page, min_value_columns)
+    if table is None or any(c.period for c in table.columns):
+        return table
+    # Two tables on one page (a peer comparison above a KPI table): the first sets the columns and
+    # no period is found. Read the part below a later line of period headings on its own.
+    lines = sorted(group_rows(page.words), key=lambda line: line[0].bbox[1])
+    year_lines = [line for line in lines if sum(_year_of(w) is not None for w in line) >= 2]
+    rows_y = [r.y for r in table.rows]
+    for line in reversed(year_lines):
+        y = line[0].bbox[1]
+        above = [ry for ry in rows_y if ry < y]
+        if not above or not any(ry > y for ry in rows_y):
+            continue
+        cut = max(above) + 4  # just below the last row of the table above
+        part = replace(page, words=[w for w in page.words if w.bbox[1] > cut])
+        lower = _read_table(part, min_value_columns)
+        if lower is not None and any(c.period for c in lower.columns):
+            return lower
+    return table
+
+
+def _read_table(page: Page, min_value_columns: int) -> Table | None:
     rows = group_rows(page.words)
     label_limit = page.width * 0.25  # values never start in the left quarter of the page
     parsed = [(r, *_split_row(r, label_limit)) for r in rows]
@@ -297,7 +326,10 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
                   for r, lw, vals in parsed]
     if len(rights) < min_value_columns:
         return None
-    columns = _periods(header, rights)
+    # Columns headed by company names ("... Limited") compare peers for one period: a year in the
+    # caption above names that period, not the columns.
+    company_columns = sum(bool(_COMPANY_WORD.match(w.text)) for w in header) >= 2
+    columns = [Column(r, None, False) for r in rights] if company_columns else _periods(header, rights)
 
     caption_text = " ".join(w.text for w in header) or page.text[:600]
     unit = detect_unit(caption_text)
@@ -348,4 +380,98 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
                               _row_unit(label), context))
         serial_open = bool(_SERIAL.match(full_label))
         pending_label = ""
-    return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows)
+    numbered = _centred_numbered_rows(parsed, rights, header, first_y, last_y, label_limit)
+    if numbered is not None:
+        table_rows = numbered
+    return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows, company_columns)
+
+
+_SERIAL_WORD = re.compile(r"^\d{1,2}\.?$")
+_UNIT_HEADING = re.compile(r"^units?$", re.I)
+
+
+def _centred_numbered_rows(parsed: list[tuple[list[Word], list[Word], list[tuple[Word, object]]]],
+                           rights: list[float], header: list[Word], first_y: float, last_y: float,
+                           label_limit: float) -> list[Row] | None:
+    """Rows of a numbered table whose names wrap above and below the line with the number.
+
+    Some KPI tables centre each row vertically: "Return on Capital Employed" on one line, then
+    "12  (in %)  17.55%  20.98%" on the next, then "(ROCE) (%)" below it, with a Unit column
+    between the name and the figures. Read line by line, the name's first line joins the row
+    above. Here every name line goes to the nearest numbered row instead. Used only when at
+    least two numbered rows print their figures on a line that has no name of its own (the
+    sign of this layout), and never if a row would end up with two figures in one column.
+    """
+    unit_head = next((w for w in header if _UNIT_HEADING.match(w.text)), None)
+    unit_x0 = unit_head.bbox[0] - 12 if unit_head is not None else None
+    lines = []
+    for words, label_words, vals in parsed:
+        y = (words[0].bbox[1] + words[0].bbox[3]) / 2
+        if y < first_y - 25 or y > last_y + 25:
+            continue
+        name = [w for w in label_words if unit_x0 is None or w.bbox[0] < unit_x0]
+        units = [w for w in label_words if unit_x0 is not None and w.bbox[0] >= unit_x0]
+        serial = name[0] if name and _SERIAL_WORD.match(name[0].text) and name[0].bbox[0] < label_limit \
+            and (len(name) == 1 or name[1].bbox[0] > name[0].bbox[2]) else None
+        if serial is not None:
+            name = name[1:]
+        if any(_YEAR.match(w.text) for w, _ in vals) and len(vals) == len([v for v in vals if _YEAR.match(v[0].text)]):
+            vals = []  # header years
+        lines.append((y, serial, name, units, vals, words))
+    serial_x = [ln[1].bbox[0] for ln in lines if ln[1] is not None]
+    if len(serial_x) < 4:
+        return None
+    col_x = max(set(round(x) for x in serial_x), key=lambda x: sum(abs(s - x) <= 3 for s in serial_x))
+    lines = [(y, sr if sr is not None and abs(sr.bbox[0] - col_x) <= 3 else None,
+              ([sr] if sr is not None and abs(sr.bbox[0] - col_x) > 3 else []) + nm, un, vals, words)
+             for y, sr, nm, un, vals, words in lines]
+    if sum(1 for _, sr, nm, _, vals, _ in lines if sr is not None and vals and not nm) < 2:
+        return None
+
+    items: list[dict] = []  # one per numbered line, and one per unnumbered line with a name and figures
+    for y, sr, nm, un, vals, words in lines:
+        if sr is not None or (nm and vals):
+            items.append({"y": y, "serial": sr, "names": [(y, nm)] if nm else [], "units": list(un),
+                          "vals": list(vals), "words": list(words)})
+    if not items:
+        return None
+    anchors = [it for it in items if it["serial"] is not None]
+    for y, sr, nm, un, vals, words in lines:
+        if sr is not None or (nm and vals):
+            continue
+        if vals:  # figures with no name: they belong to the nearest numbered row
+            target = min(anchors, key=lambda it: abs(it["y"] - y))
+            target["vals"].extend(vals)
+        elif nm:
+            target = min(items, key=lambda it: abs(it["y"] - y))
+            if abs(target["y"] - y) > 14:
+                continue  # a note or caption below the table, not part of a row's name
+            target["names"].append((y, nm))
+        else:
+            target = min(items, key=lambda it: abs(it["y"] - y))
+        target["units"].extend(un)
+        target["words"].extend(words)
+
+    rows: list[Row] = []
+    for it in sorted(items, key=lambda it: it["y"]):
+        if not it["vals"]:
+            continue
+        cells, used = [], set()
+        for w, v in sorted(it["vals"], key=lambda wv: wv[0].bbox[0]):
+            col = min(range(len(rights)), key=lambda i: abs(rights[i] - w.bbox[2]))
+            if col in used:
+                return None  # two figures in one column: not this layout after all
+            used.add(col)
+            cells.append(Cell(w.text, v, w.bbox, col))
+        name_words = [w for _, nm in sorted(it["names"], key=lambda t: t[0]) for w in nm]
+        label = " ".join(w.text for w in name_words)
+        if it["serial"] is not None:
+            label = f"{it['serial'].text} {label}".strip()
+        bbox = None
+        if name_words:
+            bbox = (min(w.bbox[0] for w in name_words), min(w.bbox[1] for w in name_words),
+                    max(w.bbox[2] for w in name_words), max(w.bbox[3] for w in name_words))
+        unit_text = " ".join(w.text for w in it["units"])
+        rows.append(Row(label, bbox, cells, it["y"], sorted(it["words"], key=lambda w: (w.bbox[1], w.bbox[0])),
+                        _row_unit(f"{label} {unit_text}".strip())))
+    return rows
