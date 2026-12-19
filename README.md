@@ -15,7 +15,7 @@ Team IIIT Delhi · AUreka 2026 · UC2 (AI-Powered IPO Note and Investment Workin
 
 ## Status
 
-Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer keys on 19 December 2026:
+Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer keys on 19 and 20 December 2026:
 
 | Document set | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
 |---|---|---|---|---|
@@ -27,14 +27,16 @@ Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer key
 | Molbio Diagnostics RHP | 120 | 0 | 84 of 118 (71.2%) | 100% |
 | Carlsberg India RHP | 153 | 0 | 109 of 153 (71.2%) | 100% |
 | Krishna Buildspace RHP | 151 | 0 | 111 of 150 (74.0%) | 100% |
+| Atomberg Technologies RHP | 115 | 0 | 75 of 113 (66.4%) | 91.2% |
+| Sagar Defence Engineering RHP (held out) | 165 | 0 | 100 of 157 (63.7%) | 96.8% |
 
 A value printed once with nothing to check it against goes to a person even when it is right, which is why
 coverage is lower on RHPs whose peer and KPI figures appear only once. A figure invented where the document
-prints [●] counts as a wrong value. These are development scores: the extractor was improved while it was
-measured on these documents.
+prints [●] counts as a wrong value. All but the last are development scores: the extractor was
+improved while it was measured on those documents. Nothing in it has been changed because of Sagar Defence.
 
-Five RHPs were first held out: the key was written by hand before CapCheck had seen the document, and
-CapCheck was then scored on it once. Only afterwards were the misses fixed, with general rules.
+Six RHPs were first held out: the key was written by hand before CapCheck had seen the document, and
+CapCheck was then scored on it once. For the first five, the misses were fixed afterwards with general rules.
 
 | RHP, first run | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
 |---|---|---|---|---|
@@ -42,10 +44,11 @@ CapCheck was then scored on it once. Only afterwards were the misses fixed, with
 | Jindal Supreme | 131 | 0 | 3.1% | 61.5% |
 | Molbio Diagnostics | 120 | 0 | 9.3% | 54.2% |
 | Carlsberg India | 153 | 0 | 51.0% | 86.9% |
-| Krishna Buildspace (latest) | 151 | 3 | 32.0% | 80.7% |
+| Krishna Buildspace | 151 | 3 | 32.0% | 80.7% |
+| Sagar Defence Engineering (latest) | 165 | 0 | 63.7% | 96.8% |
 
-On the last two first runs, a third to a half of the values were verified automatically. That, not the first
-table, is what to expect on an RHP whose layout CapCheck has not met. The three wrong values on Krishna Buildspace were peer
+On the last three first runs, between a third and two thirds of the values were verified automatically. That, not
+the first table, is what to expect on an RHP whose layout CapCheck has not met. The three wrong values on Krishna Buildspace were peer
 company names, each joined from parts of two names that wrap over several lines; no figure was wrong and marked
 verified. The reader now splits such names correctly, and a name that reads like parts of two names can no
 longer be marked verified.
@@ -68,7 +71,7 @@ longer be marked verified.
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (eight IPOs, 1,517 values; five RHPs first scored once as held out) | done, tested |
+| Accuracy scoring against hand-built answer keys (ten IPOs, 1,797 values; six RHPs first scored once as held out) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |
@@ -112,7 +115,7 @@ the AI off. Measured on the five Tonbo documents, 18 December 2026:
 | local_only | Qwen3 8B through Ollama, on a laptop CPU without a GPU | 0 | 3 of 6 (3 rejected by the number and advice guards) | about 7 minutes | none |
 | deterministic_only | none | n/a | RHP passages shown as printed | about 30 seconds | none |
 
-Two open-weight models were then measured on the eight scored RHPs, on one Tesla P100 GPU (19 and 20 December
+Two open-weight models were then measured on the eight RHPs scored by then, on one Tesla P100 GPU (19 and 20 December
 2026, Ollama 0.12.6, `python -m capcheck.evaluation.ai_check`). Swapped labels are real row labels offered on
 purpose as a field they are easily confused with; the model should reject them.
 

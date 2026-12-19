@@ -1,0 +1,158 @@
+# Answer key: Sagar Defence Engineering Limited, Red Herring Prospectus (dated December 16, 2026),
+# downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797484057446.pdf).
+#
+# Written by hand from the page text (no CapCheck code) on 20 December 2026, with the reader code
+# already frozen (commit f47cca8) and before CapCheck was ever run on this document. It was chosen
+# because it was the newest RHP on a SEBI list saved earlier, not for its layout.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value ("NA" in the tables included).
+#
+# Figures are in INR million. The basis is mixed: September 30, 2026 is consolidated and the three
+# full years are standalone (Certain Conventions, page 23; column headings on pages 325 and 326).
+# The stub period is six months and its ratios are not annualised.
+# Left out on purpose, as in the other keys: cash balances, total liabilities and the basis of each
+# peer. Return on equity appears only in a ratio note, not among the KPIs, and is left out too.
+
+document: Sagar_Defence_RHP.pdf
+doc_type: rhp
+sha256: 68225d9e95d51bdba2f1b712b948935196e3b6dace8e04131d42eca4a218511e
+source_url: https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797484057446.pdf
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: held_out
+
+basis:
+  Sep-2026: consolidated
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  # Restated statement of profit and loss (INR million), page 326
+  - {field: revenue_from_operations, unit: INR million, page: 326,
+     values: {Sep-2026: "2222.41", FY26: "2545.88", FY25: "1038.77", FY24: "395.01"}}
+  - {field: other_income, unit: INR million, page: 326,
+     values: {Sep-2026: "90.22", FY26: "103.64", FY25: "151.32", FY24: "5.84"}}
+  - {field: total_income, unit: INR million, page: 326,
+     values: {Sep-2026: "2312.63", FY26: "2649.52", FY25: "1190.09", FY24: "400.85"}}
+  - {field: finance_costs, unit: INR million, page: 326,
+     values: {Sep-2026: "62.29", FY26: "119.08", FY25: "149.47", FY24: "128.16"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 326,
+     values: {Sep-2026: "64.15", FY26: "90.59", FY25: "40.92", FY24: "14.41"}}
+  - {field: total_expenses, unit: INR million, page: 326,
+     values: {Sep-2026: "1008.96", FY26: "1546.27", FY25: "733.69", FY24: "484.66"}}
+  - {field: profit_before_tax, unit: INR million, page: 326,
+     values: {Sep-2026: "1303.67", FY26: "1103.25", FY25: "456.40", FY24: "-83.81"}}
+  - {field: pat, unit: INR million, page: 326,
+     values: {Sep-2026: "1016.12", FY26: "879.03", FY25: "308.58", FY24: "-62.60"}}
+  # Restated statement of assets and liabilities (INR million), page 325
+  - {field: total_assets, unit: INR million, page: 325,
+     values: {Sep-2026: "10008.94", FY26: "6195.55", FY25: "3516.03", FY24: "762.25"}}
+  - {field: equity_share_capital, unit: INR million, page: 325,
+     values: {Sep-2026: "4107.78", FY26: "1.03", FY25: "1.03", FY24: "1.03"}}
+  - {field: other_equity, unit: INR million, page: 325,
+     values: {Sep-2026: "2410.26", FY26: "4513.18", FY25: "2678.58", FY24: "-15.40"}}
+  - {field: total_equity, unit: INR million, page: 325,
+     values: {Sep-2026: "6518.04", FY26: "4514.42", FY25: "2679.78", FY24: "-14.37"}}
+  - {field: long_term_borrowings, unit: INR million, page: 325,
+     values: {Sep-2026: "73.33", FY26: "195.63", FY25: "156.50", FY24: "604.10"}}
+  - {field: short_term_borrowings, unit: INR million, page: 325,
+     values: {Sep-2026: "1631.30", FY26: "350.57", FY25: "127.79", FY24: "117.99"}}
+  # Basis for Offer Price, pages 147 and 148 (stub period not annualised)
+  - {field: eps_basic, unit: INR, page: 147,
+     values: {Sep-2026: "0.70", FY26: "0.61", FY25: "0.21", FY24: "-0.04"}}
+  - {field: eps_diluted, unit: INR, page: 147,
+     values: {Sep-2026: "0.49", FY26: "0.49", FY25: "0.17", FY24: "-0.04"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 147, value: "0.37"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 147, value: "0.29"}
+  - {field: peer_pe_highest, unit: x, page: 148, value: "229.89"}
+  - {field: peer_pe_lowest, unit: x, page: 148, value: "30.35"}
+  - {field: peer_average_pe, unit: x, page: 148, value: "109.75"}
+  - {field: ronw_reported, unit: percent, page: 148,
+     values: {Sep-2026: "15.59", FY26: "19.47", FY25: "11.52", FY24: "[●]"}}
+  - {field: weighted_average_ronw, unit: percent, page: 148, value: "16.29"}
+  - {field: nav_per_share, unit: INR, page: 148,
+     values: {Sep-2026: "3.17", FY26: "3.14"}}
+  # Key performance indicators, pages 149 and 150
+  - {field: ebitda_reported, unit: INR million, page: 149,
+     values: {Sep-2026: "1339.89", FY26: "1209.28", FY25: "495.47", FY24: "52.92"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 149,
+     values: {Sep-2026: "60.29", FY26: "47.50", FY25: "47.70", FY24: "13.40"}}
+  - {field: pat_margin_reported, unit: percent, page: 149,
+     values: {Sep-2026: "45.72", FY26: "34.53", FY25: "29.71", FY24: "-15.85"}}
+  - {field: roce_reported, unit: percent, page: 149,
+     values: {Sep-2026: "18.28", FY26: "24.31", FY25: "16.37", FY24: "6.88"}}
+  - {field: order_book, unit: INR million, page: 150,
+     values: {Sep-2026: "8900.50", FY26: "11078.00", FY25: "[●]", FY24: "[●]"}}
+  # Comparison with listed industry peers, pages 148 and 149 (closing price on BSE, December 8, 2026)
+  - {field: peer_01_name, unit: text, page: 148, value: "Data Patterns (India) Limited"}
+  - {field: peer_01_face_value, unit: INR, page: 148, value: "2.00"}
+  - {field: peer_01_price, unit: INR, page: 148, value: "4806.40"}
+  - {field: peer_01_revenue, unit: INR million, page: 148, value: "9247.70"}
+  - {field: peer_01_eps_basic, unit: INR, page: 148, value: "48.47"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 148, value: "48.47"}
+  - {field: peer_01_nav, unit: INR, page: 148, value: "310.08"}
+  - {field: peer_01_pe, unit: x, page: 148, value: "99.16"}
+  - {field: peer_01_ronw, unit: percent, page: 148, value: "16.70"}
+  - {field: peer_02_name, unit: text, page: 148, value: "Ideaforge Technology Limited"}
+  - {field: peer_02_face_value, unit: INR, page: 148, value: "10.00"}
+  - {field: peer_02_price, unit: INR, page: 148, value: "877.20"}
+  - {field: peer_02_revenue, unit: INR million, page: 148, value: "2261.29"}
+  - {field: peer_02_eps_basic, unit: INR, page: 148, value: "-3.90"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 148, value: "-3.90"}
+  - {field: peer_02_nav, unit: INR, page: 148, value: "138.42"}
+  - {field: peer_02_pe, unit: x, page: 148, value: "[●]"}
+  - {field: peer_02_ronw, unit: percent, page: 148, value: "-3.00"}
+  - {field: peer_03_name, unit: text, page: 148, value: "MTAR Technologies Limited"}
+  - {field: peer_03_face_value, unit: INR, page: 148, value: "10.00"}
+  - {field: peer_03_price, unit: INR, page: 148, value: "7027.80"}
+  - {field: peer_03_revenue, unit: INR million, page: 148, value: "8762.00"}
+  - {field: peer_03_eps_basic, unit: INR, page: 148, value: "30.57"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 148, value: "30.57"}
+  - {field: peer_03_nav, unit: INR, page: 148, value: "267.42"}
+  - {field: peer_03_pe, unit: x, page: 148, value: "229.89"}
+  - {field: peer_03_ronw, unit: percent, page: 148, value: "12.10"}
+  - {field: peer_04_name, unit: text, page: 148, value: "Apollo Micro Systems Limited"}
+  - {field: peer_04_face_value, unit: INR, page: 148, value: "1.00"}
+  - {field: peer_04_price, unit: INR, page: 148, value: "441.10"}
+  - {field: peer_04_revenue, unit: INR million, page: 148, value: "9043.24"}
+  - {field: peer_04_eps_basic, unit: INR, page: 148, value: "3.18"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 148, value: "3.15"}
+  - {field: peer_04_nav, unit: INR, page: 148, value: "35.41"}
+  - {field: peer_04_pe, unit: x, page: 148, value: "140.03"}
+  - {field: peer_04_ronw, unit: percent, page: 148, value: "11.21"}
+  - {field: peer_05_name, unit: text, page: 149, value: "Mazagon Dock Shipbuilders Limited"}
+  - {field: peer_05_face_value, unit: INR, page: 149, value: "5.00"}
+  - {field: peer_05_price, unit: INR, page: 149, value: "1943.30"}
+  - {field: peer_05_revenue, unit: INR million, page: 149, value: "130063.10"}
+  - {field: peer_05_eps_basic, unit: INR, page: 149, value: "64.04"}
+  - {field: peer_05_eps_diluted, unit: INR, page: 149, value: "64.04"}
+  - {field: peer_05_nav, unit: INR, page: 149, value: "247.51"}
+  - {field: peer_05_pe, unit: x, page: 149, value: "30.35"}
+  - {field: peer_05_ronw, unit: percent, page: 149, value: "[●]"}
+  - {field: peer_06_name, unit: text, page: 149, value: "Bharat Electronics Limited"}
+  - {field: peer_06_face_value, unit: INR, page: 149, value: "1.00"}
+  - {field: peer_06_price, unit: INR, page: 149, value: "409.00"}
+  - {field: peer_06_revenue, unit: INR million, page: 149, value: "276101.10"}
+  - {field: peer_06_eps_basic, unit: INR, page: 149, value: "8.29"}
+  - {field: peer_06_eps_diluted, unit: INR, page: 149, value: "8.29"}
+  - {field: peer_06_nav, unit: INR, page: 149, value: "32.84"}
+  - {field: peer_06_pe, unit: x, page: 149, value: "49.34"}
+  - {field: peer_06_ronw, unit: percent, page: 149, value: "25.52"}
+  # Cover pages 1 to 4, The Offer (page 69) and Capital Structure (page 86)
+  - {field: cin, unit: text, page: 1, value: "U29253MH2015PLC264539"}
+  - {field: designated_stock_exchange, unit: text, page: 2, value: "BSE"}
+  - {field: registrar, unit: text, page: 3, value: "MUFG Intime India Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2026-12-21"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2026-12-22"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2026-12-24"}
+  - {field: face_value, unit: INR, page: 2, value: "2"}
+  - {field: qib_portion_pct, unit: percent, page: 4, value: "75"}
+  - {field: nii_portion_pct, unit: percent, page: 4, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 4, value: "10"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 4, value: "60"}
+  - {field: fresh_issue_shares, unit: count, page: 69, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 69, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 86, value: "2084731257"}
+  - {field: post_offer_shares, unit: count, page: 69, value: "[●]"}

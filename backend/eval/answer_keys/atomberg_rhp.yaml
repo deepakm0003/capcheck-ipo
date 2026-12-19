@@ -1,0 +1,96 @@
+# Answer key: Atomberg Technologies Limited, Red Herring Prospectus (December 2026), published by SEBI
+# (https://www.sebi.gov.in/filings/public-issues/dec-2026/atomberg-technologies-limited-rhp_91873.html).
+#
+# Written by hand from the page text (no CapCheck code) on 20 December 2026. It is a development
+# document and was never held out: its layout was used on 13 December for reader tests and it was run
+# through Quick check without a key. This key measures how much of that reading was right.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value.
+#
+# Figures are in INR million. The restated financial information is consolidated for all periods
+# (Certain Conventions, page 25). The stub periods are six months to September 30 (not annualised).
+# Read with care: there are two loss lines. The key holds the loss before tax after exceptional items.
+# The RHP says there are no listed peers, so no peer table or peer P/E exists (pages 200, 201, 203).
+# EBITDA and its margin are the RHP's own plain EBITDA (page 33), not "Adjusted EBITDA" (page 202).
+# Left out on purpose, as in the other keys: cash balances, total liabilities, non-controlling interest.
+
+document: Atomberg_RHP.pdf
+doc_type: rhp
+sha256: 44cac0e37ba89e0c748e8bb20d9a768542d670cb401a8301a891b630a5c6117f
+source_url: https://www.sebi.gov.in/filings/public-issues/dec-2026/atomberg-technologies-limited-rhp_91873.html
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Sep-2026: consolidated
+  Sep-2025: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  # Restated consolidated summary statement of profit and loss (INR million), page 363
+  - {field: revenue_from_operations, unit: INR million, page: 363,
+     values: {Sep-2026: "9636.10", Sep-2025: "6518.55", FY26: "12937.67", FY25: "9595.12", FY24: "7969.76"}}
+  - {field: other_income, unit: INR million, page: 363,
+     values: {Sep-2026: "155.49", Sep-2025: "148.64", FY26: "302.67", FY25: "411.41", FY24: "289.49"}}
+  - {field: total_income, unit: INR million, page: 363,
+     values: {Sep-2026: "9791.59", Sep-2025: "6667.19", FY26: "13240.34", FY25: "10006.53", FY24: "8259.25"}}
+  - {field: finance_costs, unit: INR million, page: 363,
+     values: {Sep-2026: "299.78", Sep-2025: "183.20", FY26: "449.07", FY25: "476.33", FY24: "276.16"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 363,
+     values: {Sep-2026: "443.34", Sep-2025: "326.18", FY26: "709.70", FY25: "489.78", FY24: "391.32"}}
+  - {field: total_expenses, unit: INR million, page: 363,
+     values: {Sep-2026: "10563.05", Sep-2025: "7284.41", FY26: "14600.08", FY25: "11180.58", FY24: "10250.05"}}
+  - {field: profit_before_tax, unit: INR million, page: 363,
+     values: {Sep-2026: "158.96", Sep-2025: "-699.72", FY26: "-1488.81", FY25: "-1174.05", FY24: "-1990.80"}}
+  - {field: pat, unit: INR million, page: 363,
+     values: {Sep-2026: "158.96", Sep-2025: "-699.72", FY26: "-1488.81", FY25: "-1174.05", FY24: "-1990.80"}}
+  # Restated consolidated summary statement of assets and liabilities (INR million), page 362
+  - {field: total_assets, unit: INR million, page: 362,
+     values: {Sep-2026: "13205.27", Sep-2025: "9980.08", FY26: "11946.38", FY25: "9511.25", FY24: "8449.72"}}
+  - {field: equity_share_capital, unit: INR million, page: 362,
+     values: {Sep-2026: "150.62", Sep-2025: "0.59", FY26: "0.60", FY25: "0.58", FY24: "0.56"}}
+  - {field: other_equity, unit: INR million, page: 362,
+     values: {Sep-2026: "2293.27", Sep-2025: "370.62", FY26: "2043.72", FY25: "903.46", FY24: "1838.93"}}
+  - {field: total_equity, unit: INR million, page: 362,
+     values: {Sep-2026: "2647.40", Sep-2025: "304.76", FY26: "1861.46", FY25: "947.09", FY24: "2013.71"}}
+  - {field: long_term_borrowings, unit: INR million, page: 362,
+     values: {Sep-2026: "143.40", Sep-2025: "239.97", FY26: "142.25", FY25: "87.11", FY24: "164.42"}}
+  - {field: short_term_borrowings, unit: INR million, page: 362,
+     values: {Sep-2026: "3437.18", Sep-2025: "2337.86", FY26: "2433.03", FY25: "1676.02", FY24: "1431.57"}}
+  # Basis for Offer Price, pages 200 and 201
+  - {field: eps_basic, unit: INR, page: 200,
+     values: {Sep-2026: "0.61", Sep-2025: "-1.49", FY26: "-3.09", FY25: "-2.62", FY24: "-5.07"}}
+  - {field: eps_diluted, unit: INR, page: 200,
+     values: {Sep-2026: "0.49", Sep-2025: "-1.49", FY26: "-3.09", FY25: "-2.62", FY24: "-5.07"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 200, value: "-3.26"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 200, value: "-3.26"}
+  - {field: ronw_reported, unit: percent, page: 201,
+     values: {Sep-2026: "5.86", Sep-2025: "-128.20", FY26: "-67.05", FY25: "-108.80", FY24: "-98.83"}}
+  - {field: weighted_average_ronw, unit: percent, page: 201, value: "-86.26"}
+  - {field: nav_per_share, unit: INR, page: 201,
+     values: {Sep-2026: "6.36", FY26: "5.21"}}
+  # EBITDA and its margin (on total income), page 33
+  - {field: ebitda_reported, unit: INR million, page: 33,
+     values: {Sep-2026: "902.08", Sep-2025: "-190.34", FY26: "-330.04", FY25: "-207.94", FY24: "-1323.32"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 33,
+     values: {Sep-2026: "9.21", Sep-2025: "-2.85", FY26: "-2.49", FY25: "-2.08", FY24: "-16.02"}}
+  # Cover pages 1 to 3, The Offer (page 89) and Capital Structure (page 114)
+  - {field: cin, unit: text, page: 1, value: "U72900MH2012PLC229788"}
+  - {field: designated_stock_exchange, unit: text, page: 2, value: "NSE"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-10"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-11"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-15"}
+  - {field: face_value, unit: INR, page: 3, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "75"}
+  - {field: nii_portion_pct, unit: percent, page: 3, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 3, value: "10"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 3, value: "60"}
+  - {field: fresh_issue_shares, unit: count, page: 89, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 89, value: "71225656"}
+  - {field: issued_capital_shares, unit: count, page: 89, value: "515251381"}
+  - {field: post_offer_shares, unit: count, page: 89, value: "[●]"}
