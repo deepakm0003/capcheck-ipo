@@ -132,3 +132,25 @@ def test_real_rhp_sections():
     fin = m.find("RESTATED CONSOLIDATED FINANCIAL STATEMENTS")
     assert (fin.start, fin.end) == (327, 408)
     assert m.find("MANAGEMENT'S DISCUSSION AND ANALYSIS").title.endswith("RESULTS OF OPERATIONS")
+
+
+def test_parse_toc_with_the_page_number_on_its_own_line():
+    """Some contents pages are set so that the leader, the page number or both are separate lines."""
+    lines = ["TABLE OF CONTENTS", "SECTION I", "-", "GENERAL......................1",
+             "DEFINITIONS AND ABBREVIATIONS", "......................", "1",
+             "CERTAIN", "CONVENTIONS, CURRENCY OF PRESENTATION, USE OF FINANCIAL",
+             "INFORMATION AND MARKET DATA................", "16",
+             "FORWARD LOOKING STATEMENTS.................", "20"]
+    assert parse_toc(lines) == [
+        ("SECTION I - GENERAL", 1),
+        ("DEFINITIONS AND ABBREVIATIONS", 1),
+        ("CERTAIN CONVENTIONS, CURRENCY OF PRESENTATION, USE OF FINANCIAL INFORMATION AND MARKET DATA", 16),
+        ("FORWARD LOOKING STATEMENTS", 20)]
+
+
+def test_the_issue_chapter_is_not_taken_for_offer_related_information():
+    """"The Offer" without its filler word is also in "Offer Related Information"."""
+    def chapter(title: str, start: int) -> Section:
+        return Section(title, title, 2, start, start, start + 1, True)
+    smap = SectionMap([chapter("THE ISSUE", 69), chapter("SECTION IX OFFER RELATED INFORMATION", 367)], 5, 0)
+    assert smap.find("THE OFFER").start == 69

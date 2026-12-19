@@ -142,7 +142,7 @@ def test_a_peer_table_whose_names_wrap_round_their_figures():
     assert table.headings["pe"].lower().startswith("price")  # "Price / earnings ratio" is the multiple
     issuer = [r for r in table.rows if r.is_issuer]
     peers = [r for r in table.rows if not r.is_issuer]
-    assert [r.name for r in issuer] == ["Issuer Diagnostics Limited*"]
+    assert [r.name for r in issuer] == ["Issuer Diagnostics Limited"]
     assert [r.name for r in peers] == ["Alpha Medical Limited", "Beta Healthcare Limited"]
     assert peers[1].cells["pe"][1] == Decimal("63.72")
     assert peers[1].cells["nav"][1] == Decimal("72.98")

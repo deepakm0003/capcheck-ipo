@@ -17,7 +17,7 @@ const ROWS = [
 
 // RHPs scored against a hand-built answer key (public documents filed with SEBI).
 const RUN_ON = ["Tonbo Imaging", "Gujarat Victory Forgings", "Encube Ethicals", "Svatantra Microfin",
-  "Jindal Supreme", "Molbio Diagnostics", "Carlsberg India (held out)"];
+  "Jindal Supreme", "Molbio Diagnostics", "Carlsberg India", "Krishna Buildspace"];
 
 const d = (ms: number) => ({ "--d": `${ms}ms` }) as React.CSSProperties;
 
@@ -219,10 +219,10 @@ export function Landing() {
       <section className="section">
         <h2 data-reveal>Measured, not claimed</h2>
         <p className="muted" data-reveal>
-          Scored on 19 December 2026 against hand-built answer keys for seven IPOs: 1,366 values. Six were used to
-          improve the extractor. Carlsberg India was held out: its key was written first and CapCheck was run on it
-          once, with no code changed afterwards. There it verified 78 values by itself and sent 45 to a person (6 of
-          them read wrongly, all caught); 30 were not read or were withheld. None was marked verified wrongly.
+          Scored on 19 December 2026 against hand-built answer keys for eight IPOs: 1,517 values, all of them used to
+          improve the extractor. The latest was first scored once, before CapCheck had seen it: Krishna Buildspace,
+          151 values. That first run verified 32.0% by itself, 80.7% were right or sent to a person, and 3 peer
+          company names were marked verified wrongly. No figure was. The cause is fixed.
         </p>
         <div className="grid3">
           <div className="card stat-card lift" data-reveal style={d(0)}>
@@ -230,12 +230,12 @@ export function Landing() {
             <p className="muted">Tonbo values extracted correctly or sent to a person</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(120)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 1,366</span></div>
-            <p className="muted">wrong values marked verified, across all seven IPOs</p>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 1,517</span></div>
+            <p className="muted">wrong values marked verified today, across all eight IPOs</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(240)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 153</span></div>
-            <p className="muted">wrong values marked verified on the held-out RHP, which CapCheck had never seen</p>
+            <div className="stat"><CountUp value={3} /><span className="dim"> / 151</span></div>
+            <p className="muted">wrong values marked verified on the first run of an RHP CapCheck had never seen</p>
           </div>
         </div>
       </section>

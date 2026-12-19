@@ -24,6 +24,7 @@ _ENTRY = re.compile(r"^(?P<title>.*?)\s*(?:\.{3,}|…{2,}|\s{2,})\s*(?P<page>\d{
 # must then end in a letter or a bracket, so a number that is part of the title is not taken
 # for the page.
 _ENTRY_PLAIN = re.compile(r"^(?P<title>.*?[A-Za-z)\]])\s+(?P<page>\d{1,4})\s*$")
+_LEADER_END = re.compile(r"(?:\.{3,}|…{2,})\s*$")  # a leader whose page number is on the next line
 _MIN_ENTRIES = 3  # fewer than this from the dot-leader form means the page is set another way
 _OFFER_ISSUE = {"OFFER": "ISSUE", "ISSUE": "OFFER"}  # RHPs with a fresh issue call the offer "the Issue"
 log = logging.getLogger(__name__)
@@ -64,7 +65,10 @@ class SectionMap:
         An RHP with a fresh issue says "THE ISSUE" and "BASIS FOR ISSUE PRICE" where another says
         "OFFER": the other word is tried when the given one finds nothing."""
         key = heading_key(name)
+        other = " ".join(_OFFER_ISSUE.get(w, w) for w in key.split())
         matches = [s for s in self.sections if key in s.key]
+        if not matches:  # before the looser forms: "OFFER" alone is also in "OFFER RELATED INFORMATION"
+            matches = [s for s in self.sections if other in s.key]
         if not matches:
             matches = [s for s in self.sections if _loose(key) in _loose(s.key)]
         if not matches:  # "SUMMARY OF RESTATED CONSOLIDATED FINANCIAL INFORMATION"
@@ -73,10 +77,9 @@ class SectionMap:
             matches = [s for s in self.sections if s.key.startswith(_RESTATED)]
         if not matches and key.startswith(_RESTATED):  # "RESTATED FINANCIAL INFORMATION", no basis named
             matches = [s for s in self.sections if s.key.startswith("RESTATED ") and "FINANCIAL" in s.key]
-        if not matches and not _swapped and any(w in _OFFER_ISSUE for w in key.split()):
-            other = " ".join(_OFFER_ISSUE.get(w, w) for w in key.split())
+        if not matches and not _swapped and other != key:
             return self.find(other, _swapped=True)
-        matches.sort(key=lambda s: (s.key != key, -s.level))  # exact first, chapters before parts
+        matches.sort(key=lambda s: (s.key not in (key, other), -s.level))  # exact first, chapters before parts
         return matches[0] if matches else None
 
     @property
@@ -121,6 +124,10 @@ def _entries(lines: Sequence[str], entry: re.Pattern[str]) -> list[tuple[str, in
         line = raw.strip()
         if not line or _TOC_TITLE.search(heading_key(line)):
             continue
+        # Some contents pages are set so that the page number, or the leader and the number, are
+        # lines of their own.
+        if line.isdigit() and len(line) <= 4 and _LEADER_END.search(pending):
+            line, pending = f"{pending} {line}", ""
         m = entry.match(line)
         if m and m.group("title").strip(" .") or (m and pending):
             title = f"{pending} {m.group('title')}".strip(" .")

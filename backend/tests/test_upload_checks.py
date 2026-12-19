@@ -78,12 +78,17 @@ def test_embedded_files_removed():
     [
         (b"", "empty"),
         (b"MZ\x90\x00 this is an exe renamed to .pdf", "not a PDF"),
-        (b"%PDF-1.7\nthis is not a real pdf", "damaged"),
+        (b"%PDF-1.7\nthis is not a real pdf\n%%EOF", "damaged"),
+        (make_pdf(3)[:-40], "incomplete"),  # a download cut off before the end
     ],
 )
 def test_bad_files_rejected(data, message):
     with pytest.raises(UploadRejected, match=message):
         check_pdf(data, **LIMITS)
+
+
+def test_padding_after_the_end_is_accepted():
+    assert check_pdf(make_pdf(2) + b"\r\n" + b"\x00" * 8192, **LIMITS).page_count == 2
 
 
 def test_encrypted_pdf_rejected():

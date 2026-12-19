@@ -265,9 +265,9 @@ def test_molbio_key_agrees_with_the_rhps_own_arithmetic():
 
 def test_carlsberg_key_agrees_with_the_rhps_own_arithmetic():
     """Read by hand from the SEBI copy on 19 December 2026, after that day's reader fixes and before
-    CapCheck was ever run on it; held out, scored once."""
+    CapCheck was ever run on it; held out for one run, development since."""
     key = load_key(KEYS / "carlsberg_rhp.yaml")
-    assert key.role == "held_out"
+    assert key.role == "development"
     v = {(x.field, x.period): x.value for x in key.values}
     near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
     for p in ("Sep-2026", "Sep-2025", "FY26", "FY25", "FY24"):
@@ -283,3 +283,35 @@ def test_carlsberg_key_agrees_with_the_rhps_own_arithmetic():
     assert v[("peer_pe_highest", None)] == max(pes) and v[("peer_pe_lowest", None)] == min(pes)
     assert near(sum(pes) / 4, v[("peer_average_pe", None)], "0.005")
     assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100
+
+
+def test_krishna_key_agrees_with_the_rhps_own_arithmetic():
+    """Read by hand from the SEBI copy on 19 December 2026, after that day's reader fixes and before
+    CapCheck was ever run on it; scored once as held out, then used for fixes."""
+    key = load_key(KEYS / "krishna_buildspace_rhp.yaml")
+    assert key.role == "development"
+    v = {(x.field, x.period): x.value for x in key.values}
+    near = lambda a, b, tol="0.02": abs(a - b) <= Decimal(tol)  # noqa: E731
+    nci = {"Sep-2026": "40.96", "FY26": "38.31", "FY25": "34.80", "FY24": "20.95"}
+    for p in ("Sep-2026", "FY26", "FY25", "FY24"):
+        assert near(v[("total_income", p)], v[("revenue_from_operations", p)] + v[("other_income", p)]), p
+        assert near(v[("profit_before_tax", p)], v[("total_income", p)] - v[("total_expenses", p)]), p
+        assert near(v[("total_equity", p)],
+                    v[("equity_share_capital", p)] + v[("other_equity", p)] + Decimal(nci[p])), p
+        # EBITDA = PAT + finance costs + depreciation + tax, with other income left in (page 166)
+        assert near(v[("ebitda_reported", p)], v[("profit_before_tax", p)] + v[("finance_costs", p)]
+                    + v[("depreciation_amortisation", p)]), p
+        assert near(v[("ebitda_margin_reported", p)], v[("ebitda_reported", p)] / v[("total_income", p)] * 100), p
+        assert near(v[("pat_margin_reported", p)], v[("pat", p)] / v[("total_income", p)] * 100), p
+        assert near(v[("ronw_reported", p)], v[("pat", p)] / v[("total_equity", p)] * 100), p
+    for name, target in (("eps_basic", "weighted_average_eps_basic"), ("ronw_reported", "weighted_average_ronw")):
+        wavg = (v[(name, "FY26")] * 3 + v[(name, "FY25")] * 2 + v[(name, "FY24")]) / 6
+        assert near(wavg, v[(target, None)], "0.01"), name
+    pes = [v[(f"peer_{n:02d}_pe", None)] for n in (1, 2, 3, 4)]
+    assert v[("peer_pe_highest", None)] == max(pes) and v[("peer_pe_lowest", None)] == min(pes)
+    assert near(sum(pes) / 4, v[("peer_average_pe", None)], "0.005")
+    for n in (1, 2, 3, 4):
+        price, eps = v[(f"peer_{n:02d}_price", None)], v[(f"peer_{n:02d}_eps_diluted", None)]
+        assert near(price / eps, v[(f"peer_{n:02d}_pe", None)]), n
+    assert v[("qib_portion_pct", None)] + v[("nii_portion_pct", None)] + v[("retail_portion_pct", None)] == 100
+    assert v[("issued_capital_shares", None)] * v[("face_value", None)] == Decimal("304506210")

@@ -156,6 +156,17 @@ class Identity:
     # is printed but unread is not 0: the sum then misses it, so the check cannot pass. With such a
     # line taken as 0, only a match is recorded: a mismatch may be a line CapCheck does not know.
     optional: tuple[str, ...] = ()
+    # A mismatch is recorded even when an optional line is not printed: without that line the sum
+    # is complete, so a difference is a real one.
+    strict: bool = False
+    # Other definitions an RHP may use for the same stated figure, each (name, terms). The check
+    # passes when the figure matches any of them.
+    alternatives: tuple[tuple[str, tuple[tuple[int, str], ...]], ...] = ()
+    # The target is a measure the company defines itself (EBITDA): when no known definition fits,
+    # only that measure goes to review, not the audited figures it was compared with.
+    company_defined: bool = False
+    # Holds only for some documents: a match confirms the figures, a mismatch says nothing.
+    match_only: bool = False
 
 
 IDENTITIES = [
@@ -165,9 +176,24 @@ IDENTITIES = [
     Identity("EBITDA (reported) = profit before exceptional items and tax + finance costs + depreciation"
              " - other income", "ebitda_reported",
              ((1, "profit_before_exceptional_items_and_tax"), (1, "finance_costs"), (1, "depreciation_amortisation"),
-              (-1, "other_income"))),
-    Identity("profit before exceptional items and tax = total income - total expenses",
-             "profit_before_exceptional_items_and_tax", ((1, "total_income"), (-1, "total_expenses"))),
+              (-1, "other_income")), company_defined=True,
+             alternatives=(("EBITDA (reported) = profit before exceptional items and tax + finance costs"
+                            " + depreciation",
+                            ((1, "profit_before_exceptional_items_and_tax"), (1, "finance_costs"),
+                             (1, "depreciation_amortisation"))),
+                           ("EBITDA (reported) = profit before tax + finance costs + depreciation - other income",
+                            ((1, "profit_before_tax"), (1, "finance_costs"), (1, "depreciation_amortisation"),
+                             (-1, "other_income"))),
+                           ("EBITDA (reported) = profit before tax + finance costs + depreciation",
+                            ((1, "profit_before_tax"), (1, "finance_costs"), (1, "depreciation_amortisation"))))),
+    Identity("profit before exceptional items and tax = total income - total expenses"
+             " + share of profit of associates and joint ventures",
+             "profit_before_exceptional_items_and_tax",
+             ((1, "total_income"), (-1, "total_expenses"), (1, "share_of_associates_profit")),
+             optional=("share_of_associates_profit",), strict=True),
+    # Many RHPs print no exceptional items, and then no subtotal before them.
+    Identity("profit before tax = total income - total expenses", "profit_before_tax",
+             ((1, "total_income"), (-1, "total_expenses")), match_only=True),
     Identity("total equity = equity share capital + other equity + instruments entirely equity in nature"
              " + equity shares pending issuance + non-controlling interest", "total_equity",
              ((1, "equity_share_capital"), (1, "other_equity"), (1, "instruments_entirely_equity"),
@@ -211,17 +237,19 @@ class Check:
     # Other definitions an RHP may use for the same stated ratio: (name, fields, compute). The
     # check passes when the stated figure matches any of them.
     alternatives: tuple[tuple[str, tuple[str, ...], Callable[[dict[str, Decimal]], Decimal]], ...] = ()
+    # A ratio the company defines itself: a mismatch sends the ratio to review, not its inputs.
+    company_defined: bool = False
 
 
 CHECKS = [
     Check("PAT margin (reported) = PAT / total income x 100", ("pat", "total_income"),
-          lambda v: v["pat"] / v["total_income"] * 100, "pat_margin_reported",
+          lambda v: v["pat"] / v["total_income"] * 100, "pat_margin_reported", company_defined=True,
           alternatives=(("PAT margin (reported) = PAT / revenue from operations x 100",
                          ("pat", "revenue_from_operations"),
                          lambda v: v["pat"] / v["revenue_from_operations"] * 100),)),
     Check("EBITDA margin (reported) = EBITDA / revenue from operations x 100", ("ebitda_reported",
           "revenue_from_operations"), lambda v: v["ebitda_reported"] / v["revenue_from_operations"] * 100,
-          "ebitda_margin_reported",
+          "ebitda_margin_reported", company_defined=True,
           alternatives=(("EBITDA margin (reported) = EBITDA / total income x 100", ("ebitda_reported", "total_income"),
                          lambda v: v["ebitda_reported"] / v["total_income"] * 100),)),
     Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
@@ -346,23 +374,43 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
             return None
         return r.value, r.unit
 
+    def compare(ident: Identity, terms: tuple[tuple[int, str], ...], period: str | None,
+                skip: set[str]) -> tuple[list[str], bool, Decimal, Unit | None] | None:
+        """(fields used, matches, gap, unit) for one definition, or None when a term is missing."""
+        target = value(ident.target, period)
+        used = [(sign, f) for sign, f in terms if f not in skip]
+        read = [(sign, value(f, period)) for sign, f in used]
+        if target is None or not read or any(t is None for _, t in read):
+            return None
+        total = sum((sign * comparable(t[0], t[1]) for sign, t in read), Decimal(0))
+        gap = abs(comparable(target[0], target[1]) - total)
+        return [f for _, f in used], gap <= comparable(_ROUNDING * len(read), target[1]), gap, target[1]
+
     periods = {p for _, p in results}
     for ident in IDENTITIES:
         for period in periods:
-            target = value(ident.target, period)
-            terms = [(sign, value(f, period)) for sign, f in ident.terms]
             absent = {f for _, f in ident.terms if f in ident.optional and _not_printed(results.get((f, period)))}
-            terms = [(sign, t) for (sign, f), (_, t) in zip(ident.terms, terms, strict=True) if f not in absent]
-            if target is None or not terms or any(t is None for _, t in terms):
+            first = compare(ident, ident.terms, period, absent)
+            name, best = ident.name, first
+            # An optional line that is printed can still lie outside this sum (a share of associates'
+            # profit printed below the subtotal): the sum without it is tried too.
+            if (first is None or not first[1]) and (printed := set(ident.optional) - absent):
+                without = compare(ident, ident.terms, period, absent | printed)
+                if without is not None and without[1]:
+                    best = without
+            for alt_name, alt_terms in ident.alternatives:
+                if best is not None and best[1]:
+                    break
+                alt = compare(ident, alt_terms, period, set())
+                if alt is not None and (best is None or alt[1]):
+                    name, best = (alt_name, alt) if alt[1] else (name, best)
+            if best is None:
                 continue
-            used = [f for _, f in ident.terms if f not in absent]
-            unit = target[1]
-            total = sum((sign * comparable(t[0], t[1]) for sign, t in terms), Decimal(0))
-            gap = abs(comparable(target[0], unit) - total)
-            tolerance = comparable(_ROUNDING * len(terms), unit)
-            if absent and gap > tolerance:
+            used, ok, gap, unit = best
+            if not ok and (ident.match_only or (absent and not ident.strict)):
                 continue
-            _record(results, [ident.target, *used], period, ident.name, gap <= tolerance,
+            fields = [ident.target] if ident.company_defined and not ok else [ident.target, *used]
+            _record(results, fields, period, name, ok,
                     f"off by {convert(gap, Unit.RUPEE, unit) if unit in _MONEY else gap} {unit.value if unit else ''}")
 
     for check in CHECKS:
@@ -389,8 +437,8 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
                 if abs(alt.quantize(q) - target[0].quantize(q)) <= q:
                     ok, name, fields, computed = True, alt_name, alt_fields, alt
                     break
-            _record(results, [check.target, *fields], period, name, ok,
-                    f"computed {computed.quantize(q)} vs stated {target[0]}")
+            _record(results, [check.target] if check.company_defined and not ok else [check.target, *fields],
+                    period, name, ok, f"computed {computed.quantize(q)} vs stated {target[0]}")
 
     # Return on equity on average equity: PAT / ((equity this year + equity last year) / 2) x 100.
     # RHPs define RoE and RoNW in several ways (closing equity, average equity, equity attributable

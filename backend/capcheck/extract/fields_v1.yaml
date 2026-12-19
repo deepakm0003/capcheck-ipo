@@ -50,14 +50,24 @@ fields:
 
   - id: depreciation_amortisation
     kind: table
-    label: 'depreciation and amorti[sz]ation(?: expenses?)?'
+    label: 'depreciation ?(?:,|and|&) ?amorti[sz]ation(?:,? ?(?:and|&) (?:impairment|depletion)(?: losses)?)?(?: expenses?)?'
     unit: money
     criticality: non_critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
 
+  # Read so the profit check adds up: printed between the operating profit and the profit before
+  # exceptional items and tax when the company has associates or joint ventures.
+  - id: share_of_associates_profit
+    kind: table
+    label: '-?(?:restated )?share (?:of|in) (?:the )?(?:net )?\(?(?:profit|loss|income).{0,90}(?:associates?|joint ventures?|equity method|equity accounted).*'
+    unit: money
+    criticality: non_critical
+    supporting: true
+    sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
+
   - id: profit_before_exceptional_items_and_tax
     kind: table
-    label: 'profit ?(?:/ ?\(loss\) ?)?before exceptional (?:and extraordinary )?items(?: and tax)?'
+    label: '(?:restated )?profit ?(?:/ ?\(loss\) ?)?before (?:exceptional (?:and extraordinary )?items?(?: and tax)?|exceptional items?,? ?(?:and )?share (?:of|in) .{3,90}tax)'
     unit: money
     criticality: non_critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
@@ -71,7 +81,7 @@ fields:
 
   - id: pat
     kind: table
-    label: '(?:restated )?profit ?(?:/ ?\(loss\) )?(?:after tax )?for the (?:year|period)(?: ?/ ?(?:year|period))?(?: ?\((?:year|period)\))?(?: after tax)?(?:, net of tax)?(?: \([a-z]\))?|pat'
+    label: '(?:restated )?profit ?(?:/ ?\(loss\) )?(?:after tax )?for the (?:year|period)(?: ?/ ?(?:year|period))?(?: ?\((?:year|period)\))?(?: after tax)?(?:, net of tax)?(?: \([a-z]\))?|pat|(?:restated )?profit after tax'
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS, BASIS FOR OFFER PRICE]
@@ -107,7 +117,7 @@ fields:
 
   - id: equity_share_capital
     kind: table
-    label: '-?equity share capital'
+    label: '-?(?:equity )?share capital'
     unit: money
     criticality: non_critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
@@ -136,14 +146,14 @@ fields:
   # --- Company-reported KPIs (definitions may differ from CapCheck's own) ---------------
   - id: ebitda_reported
     kind: table
-    label: 'ebitda'
+    label: 'ebitda|ebidta'
     unit: money
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
 
   - id: pat_margin_reported
     kind: table
-    label: 'pat margin|net profit margin ?%?|(?:restated )?profit ?(?:/ ?\(loss\) )?(?:after tax )?for the (?:year|period) margin ?%?'
+    label: '(?:pat|profit after tax) margins? ?%?|net profit margin ?%?|(?:restated )?profit ?(?:/ ?\(loss\) )?(?:after tax )?for the (?:year|period) margin ?%?'
     unit: percent
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
@@ -158,7 +168,7 @@ fields:
 
   - id: order_book
     kind: table
-    label: 'confirmed order book'
+    label: '(?:confirmed )?order book'
     unit: money
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
@@ -200,7 +210,8 @@ fields:
   # offer structure and the offer procedure, so they confirm each other.
   - id: qib_portion_pct
     kind: text
-    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
+    pattern: '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than(?! \[●\])|not more than(?! \[●\])|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
+    not_after: '\d%\s+of the (?:Net )?(?:Offer|Issue)(?: or(?: the(?: (?:Net )?(?:Offer|Issue))?)?)?'
     unit: percent
     criticality: critical
     sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
@@ -215,9 +226,10 @@ fields:
   - id: nii_portion_pct
     kind: text
     patterns:
-      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Non-Institutional|NIBs)'
+      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than(?! \[●\])|not more than(?! \[●\])|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Non-Institutional|NIBs)'
       # "... of the Offer or the Offer less allocation to QIBs and <the other category> will be available"
       - '(?:not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue) or (?:the )?(?:Net )?(?:Offer|Issue) less allocation to QIBs? (?:Bidders )?and Retail Individual (?:Bidders|Investors) (?:will|shall) be available for allocation'
+    not_after: '\d%\s+of the (?:Net )?(?:Offer|Issue)(?: or(?: the(?: (?:Net )?(?:Offer|Issue))?)?)?'
     unit: percent
     criticality: non_critical
     sections: [DEFINITIONS AND ABBREVIATIONS, THE OFFER, OFFER STRUCTURE, OFFER PROCEDURE]
@@ -225,9 +237,10 @@ fields:
   - id: retail_portion_pct
     kind: text
     patterns:
-      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than|not more than|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Retail|RIBs|RIIs)'
+      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than(?! \[●\])|not more than(?! \[●\])|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Retail|RIBs|RIIs)'
       # "... of the Offer or the Offer less allocation to QIBs and <the other category> will be available"
       - '(?:not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue) or (?:the )?(?:Net )?(?:Offer|Issue) less allocation to QIBs? (?:Bidders )?and Non-?\s*Institutional (?:Bidders|Investors) (?:will|shall) be available for allocation'
+    not_after: '\d%\s+of the (?:Net )?(?:Offer|Issue)(?: or(?: the(?: (?:Net )?(?:Offer|Issue))?)?)?'
     unit: percent
     criticality: non_critical
     sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
@@ -255,21 +268,21 @@ fields:
   # NSE issue snapshot by the pipeline's cross-document agreement.
   - id: anchor_bidding_date
     kind: text
-    pattern: '(?:Anchor Investor Bidding Date|Anchor Investor Bid\s*/\s*(?:Offer|Issue) (?:opens and closes on|Period))\s*(?:\(\d\))?\s*[*#^]*\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    pattern: '(?:Anchor Investor Bidding Date|Anchor Investor Bid\s*/\s*(?:Offer|Issue) (?:opens and closes on|Period|Date))\s*(?:\(\d\))?\s*[*#^]*\s*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
     unit: date
     criticality: non_critical
     front_pages: 4
 
   - id: offer_open_date
     kind: text
-    pattern: 'Bid\s*/\s*(?:Offer|Issue) opens on\s*(?:\(\d\))?\s*[*#^]*\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    pattern: 'Bid\s*/\s*(?:Offer|Issue) opens on\s*(?:\(\d\))?\s*[*#^]*\s*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
     unit: date
     criticality: critical
     front_pages: 4
 
   - id: offer_close_date
     kind: text
-    pattern: 'Bid\s*/\s*(?:Offer|Issue) closes on\s*(?:\(\d\))?\s*[*#^]*\s*(?:[A-Z][a-z]+day,\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
+    pattern: 'Bid\s*/\s*(?:Offer|Issue) closes on\s*(?:\(\d\))?\s*[*#^]*\s*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}, \d{4}|\[●\])'
     unit: date
     criticality: critical
     front_pages: 4
@@ -278,7 +291,7 @@ fields:
     kind: text
     # "(?!\s+to\b)": in "sub-divided from equity shares of face value of ₹ 100 each to ... of ₹ 10
     # each" the first figure is the old face value, not the one being offered.
-    pattern: 'face value of (?:the Equity Shares? is )?₹\s?(?P<value>\d+(?:\.\d+)?) each(?!\s+(?:in)?to\b)'
+    pattern: 'face value of (?:the Equity Shares? is )?₹\s?(?P<value>\d+(?:\.\d+)?) each(?!\s+(?:(?:was|were|is|are|has been|have been) )?(?:sub-?divided |split )?(?:in)?to\b)'
     unit: rupee
     criticality: critical
     sections: [THE OFFER, BASIS FOR OFFER PRICE]
@@ -345,7 +358,7 @@ fields:
   # --- More company-reported KPIs (Basis for Offer Price) ------------------------------------
   - id: ebitda_margin_reported
     kind: table
-    label: 'ebitda margin ?%?'
+    label: '(?:ebitda|ebidta) margin ?%?'
     unit: percent
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
@@ -401,7 +414,7 @@ fields:
     patterns:
       - 'the average P/E ratio is (?P<value>\d+\.\d+)'
       - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s*$'
-      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s+(?:#|Notes?|\(|[A-Z])'
+      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s+(?:[#*^]|Notes?|\(|[A-Z])'
       - 'Industry Composite\s+(?P<value>\d+\.\d+)'  # the peer average, under another name
     unit: multiple
     criticality: non_critical
@@ -434,7 +447,7 @@ fields:
   # punctuation (the cover prints names in capitals, the chapters in title case).
   - id: incorporation_date
     kind: text
-    pattern: 'originally incorporated as ["“][^"”]+["”][^.]*?certificate of incorporation dated (?P<value>[A-Z][a-z]+ \d{1,2}, \d{4})'
+    pattern: 'Company was (?:originally )?incorporated (?:as|under the name(?: of)?|in the name of) ["“‘''][^"”’'']+["”’''].{0,400}?certificate of incorporation dated (?P<value>[A-Z][a-z]+ \d{1,2}, \d{4})'
     unit: date
     criticality: non_critical
     sections: [HISTORY AND CERTAIN CORPORATE MATTERS]
@@ -442,7 +455,7 @@ fields:
 
   - id: original_name
     kind: text
-    pattern: 'originally incorporated as ["“](?P<value>[^"”]+)["”]'
+    pattern: 'Company was (?:originally )?incorporated (?:as|under the name(?: of)?|in the name of) ["“‘''](?P<value>[^"”’'']+)["”’'']'
     unit: text
     criticality: non_critical
     sections: [HISTORY AND CERTAIN CORPORATE MATTERS]
@@ -450,7 +463,9 @@ fields:
 
   - id: registered_office
     kind: text
-    pattern: 'Registered Office:? (?P<value>(?-i:No\.?\s?\d|#\s?\d|\d|Plot|Unit|Flat|Survey|Door)[^|]*?India)\b'
+    patterns:
+      - 'Registered Office:? (?P<value>(?-i:No\.?\s?\d|#\s?\d|\d|Plot|Unit|Flat|Survey|Door)[^|]*?India)\b'
+      - 'Registered(?: (?:and|&) Corporate)? Office\s*:\s*(?P<value>(?-i:[A-Z])[^|:;“”"]{15,260}?India)\b'
     unit: text
     criticality: non_critical
     sections: [GENERAL INFORMATION]
@@ -458,7 +473,9 @@ fields:
 
   - id: corporate_office
     kind: text
-    pattern: 'Corporate Office:? (?P<value>(?-i:No\.?\s?\d|#\s?\d|\d|Plot|Unit|Flat|Survey|Door)[^|]*?India)\b'
+    patterns:
+      - 'Corporate Office:? (?P<value>(?-i:No\.?\s?\d|#\s?\d|\d|Plot|Unit|Flat|Survey|Door)[^|]*?India)\b'
+      - '(?:Registered (?:and|&) )?Corporate Office\s*:\s*(?P<value>(?-i:[A-Z])[^|:;“”"]{15,260}?India)\b'
     unit: text
     criticality: non_critical
     sections: [GENERAL INFORMATION]
@@ -492,7 +509,7 @@ fields:
 
   - id: registrar
     kind: text
-    pattern: '(?-i:Registrar to the (?:Offer|Issue))(?: ?/ ?Registrar| or Registrar| /)? (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+    pattern: '(?-i:Registrar to the (?:Offer|Issue))(?:\s*/\s*Registrar| or Registrar|\s*/)?(?: Name\s*:)? (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
     unit: text
     criticality: non_critical
     sections: [GENERAL INFORMATION, DEFINITIONS AND ABBREVIATIONS]
@@ -605,7 +622,7 @@ fields:
     kind: text
     patterns:
       - '(?-i:Book Running Lead Managers?) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
-      - 'lead managers? to the (?:Offer|Issue), (?:being|namely) (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
+      - 'lead managers? to the (?:Offer|Issue), (?:being|namely),? (?P<value>(?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
     unit: text
     criticality: non_critical
     sections: [GENERAL INFORMATION, DEFINITIONS AND ABBREVIATIONS]

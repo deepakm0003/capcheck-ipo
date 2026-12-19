@@ -32,13 +32,19 @@ _CONSOLIDATED = re.compile(
 )
 # A company with no subsidiaries can only publish standalone statements. Used only when the
 # conventions name neither basis, the document never mentions restated consolidated statements,
-# and it says in so many words that the statements are standalone.
+# and it either says in so many words that the statements are standalone or that there is no
+# joint venture or associate either.
 _NO_SUBSIDIARY = re.compile(r"(?:our |the )?Company (?:does not have any|has no) subsidiar(?:y|ies)[^.]{0,40}", re.I)
 _STANDALONE_STATED = re.compile(
     r"(?:Company['’]s )?standalone financial statements are presented"
     r"|restated standalone financial (?:information|statements)",
     re.I,
 )
+# The restated statements said to come from standalone accounts: a company may have a subsidiary it
+# does not consolidate (a Section 8 foundation) and still publish standalone statements only.
+_FROM_STANDALONE = re.compile(
+    r"Restated Financial (?:Information|Statements)[^.]{0,300}?derived from[^.]{0,200}?"
+    r"standalone (?:financial )?statements", re.I)
 _ANY_CONSOLIDATED = re.compile(
     r"restated consolidated"
     r"|consolidated (?:restated )?financial (?:statements|information) of (?:our|the) (?:Company|Group)",
@@ -82,11 +88,14 @@ def _no_subsidiaries(pages: Sequence[Page]) -> BasisStatement | None:
     if any(_ANY_CONSOLIDATED.search(t) for _, t in texts):
         return None
     stated = next((n for n, t in texts if _STANDALONE_STATED.search(t)), None)
-    if stated is None:
-        return None
     for number, text in texts:
+        # With neither a subsidiary nor a joint venture there is nothing to consolidate, so the
+        # statements are the company's own even when the word "standalone" is not printed.
         m = _NO_SUBSIDIARY.search(text)
-        if m:
-            quote = f"{m.group(0).strip()} (standalone statements stated on page {stated})"
+        if m and (stated is not None or re.search(r"joint ventures?|associates?", m.group(0), re.I)):
+            quote = m.group(0).strip() + (f" (standalone statements stated on page {stated})" if stated else "")
             return BasisStatement(frozenset(), number, quote[:300], all_standalone=True)
+    for number, text in texts:
+        if m := _FROM_STANDALONE.search(text):
+            return BasisStatement(frozenset(), number, m.group(0).strip()[:300], all_standalone=True)
     return None

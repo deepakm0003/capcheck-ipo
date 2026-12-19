@@ -231,7 +231,27 @@ def _header_block(header: list[Word]) -> list[Word]:
     return [w for line in block for w in line]
 
 
+def _join_broken_months(header: list[Word]) -> list[Word]:
+    """A narrow column can break a month inside the word: "Septemb" over "er 30,". The two pieces
+    are read as one word, only when together they spell a month and neither does alone."""
+    out = list(header)
+    for top in header:
+        piece = top.text.upper()
+        if len(piece) < 3 or not piece.isalpha() or piece in _MONTHS:
+            continue
+        for low in header:
+            gap = low.bbox[1] - top.bbox[1]
+            if 0 < gap <= _HEADER_LINE_GAP and low.bbox[0] < top.bbox[2] and low.bbox[2] > top.bbox[0] \
+                    and (month := piece + low.text.strip(",.").upper()) in _MONTHS:
+                box = (min(top.bbox[0], low.bbox[0]), top.bbox[1], max(top.bbox[2], low.bbox[2]), low.bbox[3])
+                out[out.index(top)] = replace(top, text=month.title(), bbox=box)
+                out.remove(low)
+                break
+    return out
+
+
 def _periods(header: list[Word], rights: list[float]) -> list[Column]:
+    header = _join_broken_months(header)
     years = [w for w in _header_block(header) if _year_of(w) is not None]
     phrases = _phrases(header) if header else []
     cols = []
@@ -261,11 +281,11 @@ def _row_unit(label: str) -> Unit | None:
 
 # "Non-Current Liabilities", "(B) Current liabilities": a heading that qualifies the rows below it,
 # so a plain "Borrowings" row can be told apart from the other "Borrowings" row.
-_GROUP = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*)?(non[- ]?current|current)\s+(liabilities|assets)$", re.I)
+_GROUP = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*|\d{1,2}\s+)?(non[- ]?current|current)\s+(liabilities|assets)$", re.I)
 _HEADER_LINE_GAP = 18.0  # points between the tops of two lines of one column heading
 # "Earnings per equity share", also numbered ("XV. Restated earnings per equity") and wrapped
 # before "share".
-_EPS_HEADING = re.compile(r"^(?:[IVX]{1,5}\.\s+|\d{1,2}\.?\s+)?(?:restated )?(?:basic and diluted )?"
+_EPS_HEADING = re.compile(r"^(?:[IVX]{1,5}\.\s+|\d{1,2}\.?\s+)?(?:restated )?(?:basic (?:and|&) diluted )?"
                           r"earnings per (?:equity(?: share\b|$)|share\b)", re.I)
 _NOTES_HEADING = re.compile(r"^(?:notes?|note\s*no\.?|ref\.?)$", re.I)
 
@@ -275,6 +295,7 @@ _FOOTNOTE = re.compile(r"\(\s*\d{1,2}\s*\)?$|\(\s*\d{1,2}\s*\)")
 _CONTINUES = re.compile(r"(?:\b(?:for|the|of|and|in|on|to|from|by|with|before|after|at|than)|[/,(-])$", re.I)
 
 
+_ONLY_WORKING = re.compile(r"^\(\s*(?:[IVX]{1,5}|\d{1,2})(?:\s*[+\-–=]\s*(?:[IVX]{1,5}|\d{1,2}))+\s*\)$")
 _COMPANY_WORD = re.compile(r"^(?:Limited|Ltd\.?|Inc\.?|PLC)$", re.I)
 
 
@@ -372,6 +393,10 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
             col = min(range(len(rights)), key=lambda i: abs(rights[i] - w.bbox[2]))
             cells.append(Cell(w.text, v, w.bbox, col))
         full_label = label if label else pending_label
+        if pending_label and _ONLY_WORKING.match(label):
+            # The name is on the line above and only its working is beside the figures:
+            # "Restated profit before exceptional item and tax" / "(III + IV = V)  4,106.23 ..."
+            full_label = f"{pending_label} {label}"
         bbox = None
         if label_words:
             bbox = (min(w.bbox[0] for w in label_words), min(w.bbox[1] for w in label_words),
@@ -383,9 +408,65 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
     numbered = _centred_numbered_rows(parsed, rights, header, first_y, last_y, label_limit)
     if numbered is not None:
         table_rows = numbered
+    else:
+        table_rows = _join_split_rows(table_rows)
+        _name_centred_rows(table_rows, parsed, header, last_y)
     return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows, company_columns)
 
 
+def _join_split_rows(rows: list[Row]) -> list[Row]:
+    """One printed row read as two: a name of two lines with most figures centred between them and one
+    figure level with a line of the name. Joined when the lines are closer than a line of text and
+    no column is filled twice."""
+    out: list[Row] = []
+    for row in rows:
+        prev = out[-1] if out else None
+        if prev is not None and bool(prev.label) != bool(row.label) and abs(row.y - prev.y) <= _HALF_LINE \
+                and not {c.column for c in prev.cells} & {c.column for c in row.cells}:
+            named, bare = (prev, row) if prev.label else (row, prev)
+            out[-1] = replace(named, cells=sorted([*named.cells, *bare.cells], key=lambda c: c.column),
+                              words=sorted([*prev.words, *row.words], key=lambda w: (w.bbox[1], w.bbox[0])))
+        else:
+            out.append(row)
+    return out
+
+
+def _name_centred_rows(rows: list[Row], parsed: list[tuple[list[Word], list[Word], list[tuple[Word, object]]]],
+                       header: list[Word], last_y: float) -> None:
+    """Name rows whose name is printed half a line above and half a line below the figures, with a
+    Unit column between: "EBITDA" / "(%)  15.88  16.55" / "Margin (4)". Used only under a Unit
+    heading and only where a name line stands on both sides of the figures, so a name on the line
+    above a row is never mistaken for it."""
+    unit_head = next((w for w in header if _UNIT_HEADING.match(w.text)), None)
+    if unit_head is None:
+        return
+    unit_x0 = unit_head.bbox[0] - 12
+
+    def split(words: list[Word]) -> tuple[list[Word], list[Word]]:
+        return [w for w in words if w.bbox[0] < unit_x0], [w for w in words if w.bbox[0] >= unit_x0]
+
+    lines = [((ws[0].bbox[1] + ws[0].bbox[3]) / 2, *split(lw)) for ws, lw, vals in parsed if not vals]
+    for row in rows:
+        names, units = split([w for w in row.words if w.bbox[2] < min(c.bbox[0] for c in row.cells)])
+        if names:
+            continue  # the row has its own name beside the figures
+        above = [(y, nm, un) for y, nm, un in lines if 0 < row.y - y <= _HALF_LINE]
+        below = [(y, nm, un) for y, nm, un in lines if 0 < y - row.y <= _HALF_LINE and y <= last_y + 20]
+        if not above or not (below and any(nm or un for _, nm, un in below)):
+            continue
+        near = sorted([*above, *below], key=lambda t: t[0])
+        name = [w for _, nm, _ in near for w in nm]
+        if not name:
+            continue
+        unit_text = " ".join(w.text for w in [w for _, _, un in above for w in un] + units
+                             + [w for _, _, un in below for w in un])
+        row.label = " ".join(w.text for w in name)
+        row.label_bbox = (min(w.bbox[0] for w in name), min(w.bbox[1] for w in name),
+                          max(w.bbox[2] for w in name), max(w.bbox[3] for w in name))
+        row.unit = _row_unit(f"{row.label} {unit_text}")
+
+
+_HALF_LINE = 8.0  # points: closer than two lines of text, so the lines belong to one centred row
 _SERIAL_WORD = re.compile(r"^\d{1,2}\.?$")
 _UNIT_HEADING = re.compile(r"^units?$", re.I)
 

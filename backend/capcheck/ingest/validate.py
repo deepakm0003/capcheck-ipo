@@ -98,6 +98,10 @@ def check_pdf(data: bytes, *, max_bytes: int, max_pages: int, scanner: VirusScan
         raise UploadRejected(f"file is larger than {max_bytes // (1024 * 1024)} MB")
     if b"%PDF-" not in data[:1024]:
         raise UploadRejected("not a PDF file (missing %PDF- header)")
+    # A download cut off part way still opens (readers rebuild its page list), but its fonts can be
+    # gone, and then repeated digits vanish: "2,222.41" reads as "2,2.41". Refuse it instead.
+    if b"%%EOF" not in data.rstrip(b"\x00\r\n\t ")[-4096:]:
+        raise UploadRejected("the PDF is incomplete: its end is missing, so the download was probably cut off")
 
     scan = scanner.scan(data)
     if scan.infected:

@@ -29,18 +29,30 @@ _UNIT_KINDS = {"money", "percent", "rupee", "count", "multiple", "date", "text"}
 _LABEL_NOISE = [
     re.compile(r"^\s*(?:\d{1,2}\.?|[a-z]\)|[A-Z]\))\s+"),  # serial numbers: "7", "1.", "A)"
     re.compile(r"^\s*[IVX]{1,5}\.\s+"),  # roman serial numbers: "IX. Restated profit for the year"
+    re.compile(r"^\s*[IVX]{1,5}\s+(?=[A-Z][a-z])"),  # with no full stop: "VII Profit after tax"
+    re.compile(r"^\s*[ivx]{1,5}\.\s*(?=[A-Z])"),  # the same in lower case: "i. Borrowings", "ii.Other ..."
     re.compile(r"^\s*\((?:[a-h]|[ivx]{1,4})\)\s*"),  # list markers: "(a) ", "(ii) ", "(i)Total"
     re.compile(r"\(\s*\d{1,2}\s*(?:\)|$)"),  # footnote markers: "PAT(7)"; "employed(19" cut at the line end
-    # roman-numeral working in a statement row: "Total Revenue (I + II)", "Profit before tax (V - VI)"
-    re.compile(r"\s*\(\s*[IVX]{1,5}(?:\s*[+\-]\s*[IVX]{1,5})+\s*\)"),
-    # the same working in arabic numerals: "Total assets (1+2)", "Total equity and liabilities (1+2+3)"
-    re.compile(r"\s*\(\s*\d{1,2}(?:\s*[+\-]\s*\d{1,2})+\s*\)"),
+    # roman-numeral working in a statement row: "Total Revenue (I + II)", "Profit before tax
+    # (V - VI = VII)"; or the row's own number after its name: "Total income (I)"
+    re.compile(r"\s*\(\s*[IVX]{1,5}(?:\s*[+\-–=]\s*[IVX]{1,5})+\s*\)"),
+    re.compile(r"\s*\(\s*[IVX]{1,5}\s*\)\s*$"),
+    # a note printed under the last row, read into its name: "ROE % *Not annualised Notes:"
+    re.compile(r"\s*\*+\s*(?:not annuali[sz]ed|annuali[sz]ed|notes?\b).*$", re.I),
+    # the same working in arabic numerals: "Total assets (1+2)", "Total equity and liabilities (1+2=3)"
+    re.compile(r"\s*\(\s*\d{1,2}(?:\s*[+\-–=]\s*\d{1,2})+\s*\)"),
+    # the same with letters: "Total income (A)", "Total assets (A)+(B)", "Profit before tax
+    # (E)=(C)+(D)", "Total Assets (A+B)"
+    re.compile(r"\s*\(\s*[A-Z]\s*\)(?:\s*[+\-–=]\s*\(?\s*[A-Z]\s*\)?)*\s*$"),
+    re.compile(r"\s*\(\s*[A-Z](?:\s*[+\-–=]\s*[A-Z])+\s*\)\s*$"),
     # a KPI table's unit and GAAP columns inside the name: "EBITDA % NON-GAAP margin" -> "EBITDA margin"
-    re.compile(r"\s+(?:(?:₹|rs\.?|inr)\s*(?:million|crore|lakh)|%|times|days|number)?\s*(?:NON-GAAP|GAAP|Operational)\b",
+    re.compile(r"\s+(?:(?:₹|rs\.?|inr)\s*(?:million|crore|lakh)s?|%|times|days|number)?\s*(?:NON-GAAP|GAAP|Operational)\b",
                re.I),
     # a unit in brackets after the name: "EBITDA (₹ in million)", "EBITDA margin (%)", "(in ₹ million)"
-    re.compile(r"\s*\((?:in\s+)?(?:₹|rs\.?|inr)?\s*(?:in\s+)?(?:million|crore|lakh|mn|%)\)\s*$", re.I),
-    re.compile(r"\s+(?:₹\s*million|₹\s*crore|₹\s*lakh|%|times|no of days)\s*$", re.I),  # unit column
+    re.compile(r"\s*\((?:in\s+)?(?:₹|rs\.?|inr)?\s*(?:in\s+)?(?:(?:million|crore|lakh)s?|mn|%)\)\s*$", re.I),
+    # unit column: "EBITDA ₹ million", "EBITDA ₹ in million", "EBITDA ₹ (in million)"
+    re.compile(r"\s+(?:(?:₹|rs\.?|inr)\s*(?:\(?\s*(?:in\s+)?(?:million|crore|lakh)s?\s*\)?)?|%|times|no of days)\s*$",
+               re.I),
     re.compile(r"(?<=[a-z]{2})\d{1,2}$|(?<=[A-Z]{3})\d{1,2}$"),  # footnote glued to the name: "EBITDA1", "Equity11"
     re.compile(r"\s+\d{1,2}[A-Z]?(?:\.\d{1,2})*(?:\s*\([a-z]\))?\s*$"),  # note column: "12", "12A", "9.3.2", "20(a)"
 ]
@@ -73,6 +85,10 @@ class FieldSpec:
     # the P/B list printed just below it with the same Highest / Lowest / Average words).
     heading: re.Pattern[str] | None = None
     not_heading: re.Pattern[str] | None = None
+    # A match is skipped when the text just before it ends like this: columns printed side by side
+    # read line by line as "... 50% of the Offer Not less than 15% of the Offer or Not less than 35%
+    # of the Offer ...", where the words that follow belong to another column.
+    not_after: re.Pattern[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -140,6 +156,7 @@ def load_specs(doc_type: str = "rhp", path: str | Path | None = None,
             supporting=bool(f.get("supporting")),
             heading=re.compile(f["heading"], re.I) if f.get("heading") else None,
             not_heading=re.compile(f["not_heading"], re.I) if f.get("not_heading") else None,
+            not_after=re.compile(rf"(?:{_flexible_spaces(f['not_after'])})\s*$", re.I) if f.get("not_after") else None,
         ))
     version = raw["version"]
     if extra_labels and learned_version is not None:
@@ -347,6 +364,8 @@ def _matches(spec: FieldSpec, page: Page, section: str, joined: str, offset: int
         for m in pattern.finditer(joined):
             if not _under_heading(spec, joined, m.start()):
                 continue
+            if spec.not_after is not None and spec.not_after.search(joined[max(0, m.start() - 80): m.start()]):
+                continue
             token = m.group("value")
             value: Decimal | str | None
             try:
@@ -386,6 +405,11 @@ def _matches(spec: FieldSpec, page: Page, section: str, joined: str, offset: int
                 page=page.number, bbox=bbox, quote=quote, section=section, label=m.group(0)[:120], stated_zero=True,
             ))
     return out
+
+
+# The auditors' report that opens the restated statements tabulates the total assets and revenue of
+# the subsidiaries that other auditors audited.
+_AUDITORS_REPORT = re.compile(r"\bdid not audit\b|\bother auditors\b", re.I)
 
 
 def extract_candidates(pages: Sequence[Page], sections: SectionMap,
@@ -430,6 +454,8 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
                 continue
             for n in range(section.start, section.end + 1):
                 if spec.kind == "table":
+                    if n in by_number and _AUDITORS_REPORT.search(" ".join(by_number[n].lines)):
+                        continue  # its table gives the subsidiaries' share, not the group's figures
                     table = table_on(n)
                     hits = _table_candidates(spec, table, section.title) if table else []
                     if hits:

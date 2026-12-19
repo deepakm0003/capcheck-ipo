@@ -60,6 +60,7 @@ WEIGHTED = {"eps_basic": "weighted_average_eps_basic", "eps_diluted": "weighted_
 
 _HEADER_KEYS = ("revenue", "sales", "face", "closing", "cmp", "p/e", "eps", "ronw", "nav")
 _NA = {"na", "n.a.", "n.a", "nil", "-", "–", "—", "n/a"}
+_UNIT_HEADING = re.compile(r"^\(?\s*(?:in\s+)?(?:₹|rs\.?|inr|%)\s*\)?\s*[#*^$]*$", re.I)  # only a unit
 _GAP = 8.0  # points between header words that belong to different columns
 _REACH = 6.0  # a token may sit this far outside its column's header span
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
@@ -322,7 +323,7 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
     def close() -> None:
         if current is None:
             return
-        name = " ".join(w.text for w in current["name"])
+        name = _NOTE_MARKS.sub("", " ".join(w.text for w in current["name"]))
         cells: dict[str, tuple[Word, Decimal | None]] = {}
         for w in current["values"]:
             g = _nearest(groups, w)
@@ -351,9 +352,28 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
         ln = lines[k]
         if is_data_row(ln) or not all(name_group.holds(w) for w in ln):
             continue
+        if _LISTED_PEERS.search(" ".join(w.text for w in ln)):
+            continue  # a sub-heading, never part of a name
         y = ln[0].bbox[1]
         nxt = next((j for j in range(k + 1, len(lines)) if is_data_row(lines[j])), None)
-        if nxt is None or any(name_group.holds(w) for w in lines[nxt]):
+        if nxt is None:
+            continue
+        if any(name_group.holds(w) for w in lines[nxt]):
+            # The figures stand beside a line of the name. The widest gap between the last row and
+            # this one, when there is one, is where its name starts: "Ahluwalia Contracts" above
+            # "India Ltd  2  543.65 ..." is not the end of the peer before it.
+            last = max((j for j in range(i, k) if is_data_row(lines[j])), default=None)
+            if last is None:
+                continue
+            if any(_LISTED_PEERS.search(" ".join(w.text for w in lines[j])) for j in range(last + 1, k)):
+                to_next.add(k)  # the first peer's name, below the "Industry peers" sub-heading
+                continue
+            tops = [lines[j][0].bbox[1] for j in range(last, nxt + 1)]
+            gaps = [b - a for a, b in zip(tops, tops[1:], strict=False)]
+            widest = max(range(len(gaps)), key=lambda g: gaps[g])
+            others = [g for n, g in enumerate(gaps) if n != widest]
+            if others and gaps[widest] > max(others) + 2 and k > last + widest:
+                to_next.add(k)
             continue
         prev_y = max((d for d in data_y if d < y), default=None)
         if prev_y is None or lines[nxt][0].bbox[1] - y < y - prev_y:
@@ -520,8 +540,8 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
         # ("NAV per Equity Share") names the table and must not take the field from "Amount".
         def column(w: Word, words: list[Word], header: list[_Group] = header) -> _Group | None:
             g = _nearest(header, w)
-            if g is None and w.bbox[0] > header[-1].x1 and (w.bbox[0] + w.bbox[2]) / 2 - header[-1].x1 <= 60 \
-                    and sum(bool(_cell(x.text)[0]) for x in words) == 1:
+            if g is None and w.bbox[0] > header[-1].x1 and sum(bool(_cell(x.text)[0]) for x in words) == 1 \
+                    and (len(header) == 2 or (w.bbox[0] + w.bbox[2]) / 2 - header[-1].x1 <= 60):
                 g = header[-1]  # the only figure in the row, right-aligned past the last heading
             return g
 
@@ -533,6 +553,8 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
                 continue
             if with_values and gi not in with_values:
                 continue
+            if len(header) == 2 and gi == 1 and _UNIT_HEADING.match(text):
+                text = header[0].text.lower()  # "Net Asset Value per Equity Share | In ₹": the name is on the left
             used = {k for ks in kinds.values() for k, _ in ks}
             # A "Basic and Diluted EPS" column holds both figures; otherwise the first match wins.
             both = re.search(r"basic", text) and re.search(r"diluted", text)
@@ -644,6 +666,11 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
     return out
 
 
+_NOTE_MARKS = re.compile(r"[\s*#^@$]+$")  # footnote marks after a name: "Ahluwalia Contracts India Ltd**"
+# A name that starts in the middle, or runs on past its legal ending into the next one.
+_BROKEN_NAME = re.compile(r"^(?:&|and\b|Ltd\b|Limited\b|Sons\b)|\b(?:Limited|Ltd)\b[.*#^@\s]*\s(?!\()\w", re.I)
+
+
 def _text_result(fld: str, text: str, row: PeerRow, chapter: Sequence[Page]) -> FieldResult:
     """A name or basis as printed. Confirmed when the same words appear again on another page
     of the chapter (the KPI comparison and its notes repeat every peer's name)."""
@@ -652,6 +679,9 @@ def _text_result(fld: str, text: str, row: PeerRow, chapter: Sequence[Page]) -> 
     src = Candidate(id=_candidate_id(fld, row.page, row.name_bbox, None), field=fld, period=None, value=None,
                     placeholder=False, unit=Unit.TEXT, printed=text, page=row.page, bbox=row.name_bbox,
                     quote=row.quote, section=SECTION, label=text)
+    if fld.endswith("_name") and _BROKEN_NAME.search(text):
+        return FieldResult(fld, None, text, Unit.TEXT, Confidence.AMBER, ValidationStatus.NEEDS_REVIEW, [src],  # type: ignore[arg-type]
+                           ["anchor"], ["name: reads like parts of two names; a person checks it"])
     if elsewhere:
         return FieldResult(fld, None, text, Unit.TEXT, Confidence.GREEN, ValidationStatus.VERIFIED, [src],  # type: ignore[arg-type]
                            ["anchor", f"agreement: also printed on page{'s' if len(elsewhere) > 1 else ''} "

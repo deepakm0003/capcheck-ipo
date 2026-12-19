@@ -331,3 +331,64 @@ def test_a_supporting_line_the_document_does_not_print_is_not_reported_missing()
     results = list(d.run(["total_assets", "total_equity_and_liabilities", "equity_pending_issuance"]).values())
     records = to_records(results, SPECS, uuid4(), uuid4(), "rhp.pdf")
     assert {r.field for r in records} == {"total_assets"}
+
+
+# -- checks built on the company's own definitions ----------------------------------------------
+
+
+def _profit_doc(**figures: str) -> Doc:
+    d = Doc()
+    for field, printed in figures.items():
+        d.add(field, printed, 94)
+    return d
+
+
+def test_share_of_associates_profit_completes_the_profit_check():
+    d = _profit_doc(total_income="1,000.00", total_expenses="900.00", share_of_associates_profit="10.00",
+                    profit_before_exceptional_items_and_tax="110.00")
+    res = d.run(list(d.cands))
+    assert res[("total_income", "FY26")].confidence is Confidence.GREEN
+    assert res[("profit_before_exceptional_items_and_tax", "FY26")].confidence is Confidence.GREEN
+
+
+def test_share_of_associates_profit_printed_below_the_subtotal_is_left_out():
+    d = _profit_doc(total_income="1,000.00", total_expenses="900.00", share_of_associates_profit="10.00",
+                    profit_before_exceptional_items_and_tax="100.00")
+    assert d.run(list(d.cands))[("total_income", "FY26")].confidence is Confidence.GREEN
+
+
+def test_profit_check_still_objects_when_no_share_of_profit_is_printed():
+    d = _profit_doc(total_income="1,000.00", total_expenses="900.00",
+                    profit_before_exceptional_items_and_tax="110.00")
+    r = d.run([*d.cands, "share_of_associates_profit"])[("total_income", "FY26")]
+    assert r.confidence is not Confidence.GREEN and any("off by" in c for c in r.checks_failed)
+
+
+def test_ebitda_may_include_other_income():
+    d = _profit_doc(profit_before_exceptional_items_and_tax="100.00", finance_costs="20.00",
+                    depreciation_amortisation="30.00", other_income="5.00", ebitda_reported="150.00")
+    assert d.run(list(d.cands))[("ebitda_reported", "FY26")].confidence is Confidence.GREEN
+
+
+def test_unknown_definition_of_a_company_measure_does_not_doubt_the_audited_figures():
+    d = Doc()
+    for page in (94, 334):
+        d.add("total_income", "1,000.00", page)
+        d.add("pat", "100.00", page)
+        d.add("pat_margin_reported", "12.15", page, unit=Unit.PERCENT)
+    res = d.run(list(d.cands))
+    assert res[("pat_margin_reported", "FY26")].confidence is not Confidence.GREEN
+    assert res[("pat", "FY26")].confidence is Confidence.GREEN
+    assert res[("total_income", "FY26")].confidence is Confidence.GREEN
+
+
+def test_profit_before_tax_is_confirmed_by_the_totals_when_no_exceptional_items_are_printed():
+    d = _profit_doc(total_income="1,000.00", total_expenses="900.00", profit_before_tax="100.00")
+    res = d.run(list(d.cands))
+    assert {r.confidence for r in res.values()} == {Confidence.GREEN}
+
+
+def test_exceptional_items_between_the_totals_and_profit_before_tax_are_not_an_error():
+    d = _profit_doc(total_income="1,000.00", total_expenses="900.00", profit_before_tax="80.00")
+    r = d.run(list(d.cands))[("profit_before_tax", "FY26")]
+    assert r.confidence is Confidence.AMBER and not any("total expenses" in c for c in r.checks_failed)

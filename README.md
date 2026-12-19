@@ -20,26 +20,35 @@ Round 3 prototype (submission 20 Dec 2026). Scored against hand-built answer key
 | Document set | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
 |---|---|---|---|---|
 | Tonbo: RHP, price band ad, anchor letter, two NSE sheets | 510 | 0 | 432 of 504 (85.7%) | 100% |
-| GVF RHP | 117 | 0 | 89 of 115 (77.4%) | 99.1% |
+| GVF RHP | 117 | 0 | 93 of 115 (80.9%) | 99.1% |
 | Encube RHP | 207 | 0 | 137 of 203 (67.5%) | 100% |
 | Svatantra RHP | 128 | 0 | 104 of 123 (84.6%) | 100% |
 | Jindal Supreme RHP | 131 | 0 | 107 of 130 (82.3%) | 100% |
 | Molbio Diagnostics RHP | 120 | 0 | 84 of 118 (71.2%) | 100% |
-| Carlsberg India RHP, held out (key written first, scored once, no code changed afterwards) | 153 | 0 | 78 of 153 (51.0%) | 86.9% |
+| Carlsberg India RHP | 153 | 0 | 109 of 153 (71.2%) | 100% |
+| Krishna Buildspace RHP | 151 | 0 | 111 of 150 (74.0%) | 100% |
 
 A value printed once with nothing to check it against goes to a person even when it is right, which is why
 coverage is lower on RHPs whose peer and KPI figures appear only once. A figure invented where the document
-prints [●] counts as a wrong value. Every RHP except Carlsberg is a development score (the extractor was
-improved while it was measured). Svatantra, Jindal Supreme and Molbio were each first scored once as held out
-(60.2%, 3.1% and 9.3% verified automatically; 100%, 61.5% and 54.2% right or sent to a person); their misses were
-then fixed with general rules, so all three are now development documents.
+prints [●] counts as a wrong value. These are development scores: the extractor was improved while it was
+measured on these documents.
 
-Carlsberg India (downloaded from SEBI) is the current held-out result. No value was marked verified wrongly:
-78 were verified automatically, 39 correct values and 6 wrongly read values went to a person, and 30 were not
-read or were withheld. The causes, found after the run and not yet fixed: the KPI table was not read because
-each row's note number sits on its own line; rows labelled with workings such as "(VII + VIII = IX)" were not
-read, so total income and profit were withheld; borrowings labelled "i. Borrowings" were not read; and total
-expenses and the QIB share were read wrongly (caught, sent to a person).
+Five RHPs were first held out: the key was written by hand before CapCheck had seen the document, and
+CapCheck was then scored on it once. Only afterwards were the misses fixed, with general rules.
+
+| RHP, first run | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
+|---|---|---|---|---|
+| Svatantra | 128 | 0 | 60.2% | 100% |
+| Jindal Supreme | 131 | 0 | 3.1% | 61.5% |
+| Molbio Diagnostics | 120 | 0 | 9.3% | 54.2% |
+| Carlsberg India | 153 | 0 | 51.0% | 86.9% |
+| Krishna Buildspace (latest) | 151 | 3 | 32.0% | 80.7% |
+
+On the last two first runs, a third to a half of the values were verified automatically. That, not the first
+table, is what to expect on an RHP whose layout CapCheck has not met. The three wrong values on Krishna Buildspace were peer
+company names, each joined from parts of two names that wrap over several lines; no figure was wrong and marked
+verified. The reader now splits such names correctly, and a name that reads like parts of two names can no
+longer be marked verified.
 
 | Component | State |
 |---|---|
@@ -59,7 +68,7 @@ expenses and the QIB share were read wrongly (caught, sent to a person).
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (six IPOs, 1,213 values, 0 silent errors; Molbio held out) | done, tested |
+| Accuracy scoring against hand-built answer keys (eight IPOs, 1,517 values; five RHPs first scored once as held out) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |
@@ -72,7 +81,7 @@ expenses and the QIB share were read wrongly (caught, sent to a person).
 | Scanned pages read on this machine with Tesseract (values held for review) | done, tested |
 | Abridged prospectus read as a second source after the RHP (Tonbo: 36 values, all correct; Steamhouse India: verified values 63 to 72) | done, tested |
 | Quick check: drop the files or paste SEBI/BSE links, one button, results; company name read from the cover | done, tested |
-| Open-weight model through Ollama (Qwen3 8B, Apache 2.0) for local-only mode | done, run on Tonbo |
+| Open-weight model through Ollama (Qwen3 8B, Apache 2.0) for local-only mode | done, measured on eight RHPs |
 | IC note, review UI, decision page, approval flow | done |
 
 ## Design principles
@@ -103,9 +112,24 @@ the AI off. Measured on the five Tonbo documents, 18 December 2026:
 | local_only | Qwen3 8B through Ollama, on a laptop CPU without a GPU | 0 | 3 of 6 (3 rejected by the number and advice guards) | about 7 minutes | none |
 | deterministic_only | none | n/a | RHP passages shown as printed | about 30 seconds | none |
 
+Two open-weight models were then measured on the eight scored RHPs, on one Tesla P100 GPU (19 and 20 December
+2026, Ollama 0.12.6, `python -m capcheck.evaluation.ai_check`). Swapped labels are real row labels offered on
+purpose as a field they are easily confused with; the model should reject them.
+
+| Measure | Qwen3 8B (default) | Qwen3 14B |
+|---|---|---|
+| Correct labels accepted | 245 of 257 (95.3%) | 209 of 257 (81.3%) |
+| False alarms (a correct label sent to a person) | 12 | 48 |
+| Swapped labels caught | 187 of 228 (82.0%) | 213 of 228 (93.4%) |
+| Background paragraphs kept by the guards | 17 of 33 | 21 of 33 |
+| Average model time per RHP | 33 seconds | 57 seconds |
+
+The 8B model is the default: it is faster and raises far fewer false alarms. The 14B model misses fewer swaps.
+Neither reads or changes a figure, so neither changes the accuracy scores above.
+
 To run the local model: install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and
 set `CAPCHECK_AI_MODE=local_only` (`CAPCHECK_OLLAMA_URL` and `CAPCHECK_OLLAMA_MODEL` choose the
-server and model). A server with a GPU brings the local time close to the remote one.
+server and model).
 
 ## Repository layout
 

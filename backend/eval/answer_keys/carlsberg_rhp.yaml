@@ -1,9 +1,12 @@
 # Answer key: Carlsberg India Limited, Red Herring Prospectus (December 2026),
 # downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797245667057.pdf).
 #
-# HELD OUT. Written by hand from the page text (PyMuPDF text, no CapCheck code) on 19 December 2026,
-# after the reader fixes of that day were finished and before CapCheck was ever run on this document.
-# It is scored once, and no code is changed after that run.
+# Written by hand from the page text (PyMuPDF text, no CapCheck code) on 19 December 2026, after the
+# reader fixes of that day were finished and before CapCheck was ever run on this document. It was
+# scored once as held out: 153 values, 0 verified wrongly, 51.0% verified automatically, 86.9% right
+# or sent to a person. Its misses were then fixed (a row's own roman number and workings with a result
+# in its name, a month broken over two lines, offer portions in side-by-side columns, the share of
+# profit of associates in the profit check), so it is now a development document.
 #
 # Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
 #
@@ -23,7 +26,7 @@ sha256: 04de22df59b8721b11bbab4bd00ebc4355d9b33fc6668dcd7b49c31d48f0ece3
 source_url: https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797245667057.pdf
 spot_checked_by: null
 # development: used while building the extractor. held_out: never seen during development.
-role: held_out
+role: development
 
 basis:
   Sep-2026: consolidated

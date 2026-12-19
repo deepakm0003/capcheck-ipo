@@ -1,0 +1,151 @@
+# Answer key: Krishna Buildspace Limited, Red Herring Prospectus (December 2026),
+# downloaded from SEBI (https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797404463504.pdf).
+#
+# Written by hand from the page text (PyMuPDF text, no CapCheck code) on 19 December 2026, after the
+# reader fixes of that day were finished and before CapCheck was ever run on this document. It was
+# scored once as held out, with the code fixed before the run: 151 values, 3 verified wrongly (three
+# peer company names, each joined from parts of two names; no figure), 32.0% verified automatically,
+# 80.7% right or sent to a person. Its misses were then fixed (roman serials with no full stop, names
+# wrapped around their figures, one row's figures on two lines, the auditors' report table), so it is
+# now a development document.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value.
+#
+# Figures are in INR million. The restated financial information is consolidated for all periods
+# (Certain Conventions, page 27). The stub period is the six months to September 30, 2026 (not
+# annualised).
+# Read with care: on page 107 the depreciation row prints FY26's figure (14.93) one line above the
+# other three; the total expenses row confirms 16.43 for Sep-2026 and 14.93 for FY26.
+# Two peer tables are printed, standalone (pages 163-164) and consolidated (page 164). The key holds the
+# consolidated one: the RHP's own figures are consolidated, and its highest, lowest and average P/E
+# (page 162) are those of the consolidated table.
+# Left out on purpose, as in the other keys: cash balances, total liabilities and non-controlling
+# interest (supporting lines), and the basis of each peer (one footnote covers all of them).
+
+document: Krishna_Buildspace_RHP.pdf
+doc_type: rhp
+sha256: 9dc4d8dfe65aa0fe6c1271027a8179ba73b37bc2dac85109acff166b7af4153f
+source_url: https://www.sebi.gov.in/sebi_data/attachdocs/dec-2026/1797404463504.pdf
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Sep-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  # Restated consolidated statement of profit and loss (INR million), page 107
+  - {field: revenue_from_operations, unit: INR million, page: 107,
+     values: {Sep-2026: "1579.92", FY26: "2558.14", FY25: "1832.87", FY24: "1720.83"}}
+  - {field: other_income, unit: INR million, page: 107,
+     values: {Sep-2026: "10.82", FY26: "10.89", FY25: "12.46", FY24: "6.73"}}
+  - {field: total_income, unit: INR million, page: 107,
+     values: {Sep-2026: "1590.74", FY26: "2569.03", FY25: "1845.33", FY24: "1727.56"}}
+  - {field: finance_costs, unit: INR million, page: 107,
+     values: {Sep-2026: "46.92", FY26: "65.98", FY25: "55.08", FY24: "49.82"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 107,
+     values: {Sep-2026: "16.43", FY26: "14.93", FY25: "17.74", FY24: "25.19"}}
+  - {field: total_expenses, unit: INR million, page: 107,
+     values: {Sep-2026: "1401.43", FY26: "2224.84", FY25: "1634.01", FY24: "1577.37"}}
+  - {field: profit_before_tax, unit: INR million, page: 107,
+     values: {Sep-2026: "189.31", FY26: "344.19", FY25: "211.32", FY24: "150.19"}}
+  - {field: pat, unit: INR million, page: 107,
+     values: {Sep-2026: "139.97", FY26: "250.78", FY25: "151.01", FY24: "113.00"}}
+  # Restated consolidated statement of assets and liabilities (INR million), page 105
+  - {field: total_assets, unit: INR million, page: 105,
+     values: {Sep-2026: "2475.45", FY26: "2274.91", FY25: "1490.42", FY24: "1255.87"}}
+  - {field: equity_share_capital, unit: INR million, page: 105,
+     values: {Sep-2026: "304.51", FY26: "304.51", FY25: "10.00", FY24: "10.00"}}
+  - {field: other_equity, unit: INR million, page: 105,
+     values: {Sep-2026: "608.49", FY26: "473.38", FY25: "415.93", FY24: "267.00"}}
+  - {field: total_equity, unit: INR million, page: 105,
+     values: {Sep-2026: "953.96", FY26: "816.20", FY25: "460.73", FY24: "297.95"}}
+  - {field: long_term_borrowings, unit: INR million, page: 105,
+     values: {Sep-2026: "118.61", FY26: "52.24", FY25: "21.40", FY24: "34.45"}}
+  - {field: short_term_borrowings, unit: INR million, page: 105,
+     values: {Sep-2026: "774.68", FY26: "721.79", FY25: "573.19", FY24: "487.27"}}
+  # Basis for Offer Price, pages 161 to 163: EPS and RoNW (stub period not annualised), P/E of peers, NAV
+  - {field: eps_basic, unit: INR, page: 162,
+     values: {Sep-2026: "4.45", FY26: "8.29", FY25: "5.13", FY24: "3.82"}}
+  - {field: eps_diluted, unit: INR, page: 162,
+     values: {Sep-2026: "4.45", FY26: "8.29", FY25: "5.13", FY24: "3.82"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 162, value: "6.49"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 162, value: "6.49"}
+  - {field: peer_pe_highest, unit: x, page: 162, value: "743.57"}
+  - {field: peer_pe_lowest, unit: x, page: 162, value: "9.15"}
+  - {field: peer_average_pe, unit: x, page: 162, value: "194.48"}
+  - {field: ronw_reported, unit: percent, page: 163,
+     values: {Sep-2026: "14.67", FY26: "30.73", FY25: "32.78", FY24: "37.93"}}
+  - {field: weighted_average_ronw, unit: percent, page: 163, value: "32.61"}
+  - {field: nav_per_share, unit: INR, page: 163,
+     values: {Sep-2026: "31.33", FY26: "27.65"}}
+  # Key performance indicators, page 165 (margins are on total income, as the notes say)
+  - {field: ebitda_reported, unit: INR million, page: 165,
+     values: {Sep-2026: "252.66", FY26: "425.10", FY25: "284.14", FY24: "225.20"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 165,
+     values: {Sep-2026: "15.88", FY26: "16.55", FY25: "15.40", FY24: "13.04"}}
+  - {field: pat_margin_reported, unit: percent, page: 165,
+     values: {Sep-2026: "8.80", FY26: "9.76", FY25: "8.18", FY24: "6.54"}}
+  - {field: roe_reported, unit: percent, page: 165,
+     values: {Sep-2026: "15.81", FY26: "39.28", FY25: "39.81", FY24: "46.65"}}
+  - {field: roce_reported, unit: percent, page: 165,
+     values: {Sep-2026: "13.85", FY26: "31.26", FY25: "28.64", FY24: "29.10"}}
+  - {field: order_book, unit: INR million, page: 165,
+     values: {Sep-2026: "6584.76", FY26: "6520.28", FY25: "3086.22", FY24: "3072.68"}}
+  # Comparison with listed industry peers, consolidated, page 164 (closing price as on November 17, 2026)
+  - {field: peer_01_name, unit: text, page: 164, value: "Garuda Construction & Engineering Limited"}
+  - {field: peer_01_face_value, unit: INR, page: 164, value: "5"}
+  - {field: peer_01_price, unit: INR, page: 164, value: "151.56"}
+  - {field: peer_01_revenue, unit: INR million, page: 164, value: "5307.15"}
+  - {field: peer_01_eps_basic, unit: INR, page: 164, value: "13.17"}
+  - {field: peer_01_eps_diluted, unit: INR, page: 164, value: "13.17"}
+  - {field: peer_01_nav, unit: INR, page: 164, value: "48.84"}
+  - {field: peer_01_pe, unit: x, page: 164, value: "11.51"}
+  - {field: peer_01_ronw, unit: percent, page: 164, value: "26.96"}
+  - {field: peer_02_name, unit: text, page: 164, value: "Ahluwalia Contracts India Ltd"}
+  - {field: peer_02_face_value, unit: INR, page: 164, value: "2"}
+  - {field: peer_02_price, unit: INR, page: 164, value: "543.65"}
+  - {field: peer_02_revenue, unit: INR million, page: 164, value: "45651.98"}
+  - {field: peer_02_eps_basic, unit: INR, page: 164, value: "39.69"}
+  - {field: peer_02_eps_diluted, unit: INR, page: 164, value: "39.69"}
+  - {field: peer_02_nav, unit: INR, page: 164, value: "307.36"}
+  - {field: peer_02_pe, unit: x, page: 164, value: "13.70"}
+  - {field: peer_02_ronw, unit: percent, page: 164, value: "12.91"}
+  - {field: peer_03_name, unit: text, page: 164, value: "B. L. Kashyap & Sons Ltd."}
+  - {field: peer_03_face_value, unit: INR, page: 164, value: "1"}
+  - {field: peer_03_price, unit: INR, page: 164, value: "52.05"}
+  - {field: peer_03_revenue, unit: INR million, page: 164, value: "13791.37"}
+  - {field: peer_03_eps_basic, unit: INR, page: 164, value: "0.07"}
+  - {field: peer_03_eps_diluted, unit: INR, page: 164, value: "0.07"}
+  - {field: peer_03_nav, unit: INR, page: 164, value: "23.37"}
+  - {field: peer_03_pe, unit: x, page: 164, value: "743.57"}
+  - {field: peer_03_ronw, unit: percent, page: 164, value: "0.29"}
+  - {field: peer_04_name, unit: text, page: 164, value: "Globe Civil Projects Limited"}
+  - {field: peer_04_face_value, unit: INR, page: 164, value: "10"}
+  - {field: peer_04_price, unit: INR, page: 164, value: "38.23"}
+  - {field: peer_04_revenue, unit: INR million, page: 164, value: "4057.15"}
+  - {field: peer_04_eps_basic, unit: INR, page: 164, value: "4.18"}
+  - {field: peer_04_eps_diluted, unit: INR, page: 164, value: "4.18"}
+  - {field: peer_04_nav, unit: INR, page: 164, value: "39.83"}
+  - {field: peer_04_pe, unit: x, page: 164, value: "9.15"}
+  - {field: peer_04_ronw, unit: percent, page: 164, value: "9.79"}
+  # Cover pages 1 to 4, The Offer (page 102) and Capital Structure (page 128)
+  - {field: cin, unit: text, page: 1, value: "U45200GJ2013PLC076590"}
+  - {field: designated_stock_exchange, unit: text, page: 2, value: "BSE"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-21"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-22"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-24"}
+  - {field: face_value, unit: INR, page: 3, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 4, value: "50"}
+  - {field: nii_portion_pct, unit: percent, page: 4, value: "15"}
+  - {field: retail_portion_pct, unit: percent, page: 4, value: "35"}
+  - {field: anchor_portion_pct_of_qib, unit: percent, page: 4, value: "60"}
+  - {field: fresh_issue_shares, unit: count, page: 102, value: "9000000"}
+  - {field: offer_for_sale_shares, unit: count, page: 102, value: "900000"}
+  - {field: issued_capital_shares, unit: count, page: 128, value: "30450621"}
+  - {field: post_offer_shares, unit: count, page: 102, value: "[●]"}
