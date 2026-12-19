@@ -1,6 +1,6 @@
-# Local: self-signed TLS on https://localhost. On AWS, replace localhost with the domain
-# and Caddy obtains a Let's Encrypt certificate automatically.
-localhost {
+# Local: self-signed TLS on https://localhost. On AWS, CAPCHECK_SITE is the public host name and
+# Caddy obtains a certificate for it automatically.
+{$CAPCHECK_SITE:localhost} {
 	encode gzip
 
 	header {

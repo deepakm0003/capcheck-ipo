@@ -150,3 +150,14 @@ def test_removed_user_loses_access_at_once(env):
     users["users"] = [u for u in users["users"] if u["name"] != "maker.1"]
     (tmp_path / "users.json").write_text(json.dumps(users))
     assert client.get("/api/ipos").status_code == 401
+
+
+def test_the_example_env_file_loads():
+    """A copy of .env.example must start the app: its optional settings are blank."""
+    from pathlib import Path
+
+    from capcheck.config import Settings
+
+    s = Settings(_env_file=Path(__file__).parents[2] / ".env.example")
+    assert s.openai_price_input_usd_per_mtok is None
+    assert s.openai_price_output_usd_per_mtok is None

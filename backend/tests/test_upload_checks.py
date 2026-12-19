@@ -3,7 +3,7 @@ import io
 import pikepdf
 import pytest
 
-from capcheck.ingest.scan import NoScanner, ScanResult
+from capcheck.ingest.scan import ClamdScanner, NoScanner, ScanResult
 from capcheck.ingest.validate import UploadRejected, check_pdf
 
 LIMITS = dict(max_bytes=5 * 1024 * 1024, max_pages=10, scanner=NoScanner())
@@ -113,3 +113,15 @@ def test_infected_file_rejected():
 
     with pytest.raises(UploadRejected, match="Eicar"):
         check_pdf(make_pdf(), max_bytes=5 * 1024 * 1024, max_pages=10, scanner=Infected())
+
+
+def test_a_scanner_that_does_not_answer_refuses_the_file():
+    """Too slow or unreachable: the file is refused with a reason, never accepted and never a crash."""
+    import socket
+
+    with socket.create_server(("127.0.0.1", 0)) as silent:
+        port = silent.getsockname()[1]
+        slow = ClamdScanner("127.0.0.1", port, timeout=0.2).scan(b"%PDF-1.7")
+    gone = ClamdScanner("127.0.0.1", port, timeout=0.2).scan(b"%PDF-1.7")
+    for result in (slow, gone):
+        assert result.infected and "did not answer" in result.detail

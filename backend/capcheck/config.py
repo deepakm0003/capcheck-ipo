@@ -3,7 +3,7 @@
 from enum import StrEnum
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -73,6 +73,11 @@ class Settings(BaseSettings):
     max_upload_mb: int = 60
     max_pdf_pages: int = 800
     link_downloads: bool = True  # fetch a pasted PDF link from the API (one request, public hosts only)
+
+    @field_validator("openai_price_input_usd_per_mtok", "openai_price_output_usd_per_mtok", mode="before")
+    @classmethod
+    def blank_price_is_unset(cls, v: object) -> object:
+        return None if isinstance(v, str) and not v.strip() else v  # .env.example leaves the prices blank
 
 
 DEV_ENVS = {"dev", "test"}

@@ -56,7 +56,7 @@ longer be marked verified.
 | Decimal calculation engine with lineage and math exceptions | done, tested |
 | Policy-as-code engine: 7 mandatory checks, headroom, binding limit | done, tested |
 | Tamper-evident audit log (hash chain, verified through the API) | done, tested |
-| Ed25519-signed checkpoints | signed after each checker decision and checked by `/api/audit/verify`; kept on the `audit` volume (S3 Object Lock on AWS not built yet) |
+| Ed25519-signed checkpoints | signed after each checker decision and checked by `/api/audit/verify`; kept on the `audit` volume (S3 Object Lock not built yet) |
 | API skeleton (health, AI kill switch, policy, audit verify) | done, tested |
 | PostgreSQL schema, append-only triggers, maker-checker constraint | done, tested |
 | Secure upload: PDF checks, removal of active content (scripts, launch and link actions, also inline), file registry | done, tested |
@@ -166,7 +166,7 @@ docker compose up --build
 ```
 
 On start, a one-off service creates the database schema (as the schema owner); the API waits
-for it and for the virus scanner. Documents are kept on the shared `documents` volume; on AWS set
+for it and for the virus scanner. Documents are kept on the shared `documents` volume; set
 `CAPCHECK_STORAGE_BACKEND=s3` for a bucket with SSE-KMS reached through the instance role. The
 app is served behind Caddy at `https://localhost` (health check: `/health`). Tested end to end on
 16 Dec 2026: sign-in, five Tonbo documents uploaded, scanned and read by the Redis workers into
@@ -184,6 +184,21 @@ cd backend
 python scripts/demo_setup.py --url https://localhost --insecure --docs ../../data_pack/public \
     --conflict --rating "CRISIL BBB+" --outlook Stable     # asks for maker.1's password
 ```
+
+## Deploy on AWS
+
+One CloudFormation stack (`deploy/aws/stack.yaml`): a t3a.large in Mumbai with an encrypted disk, only
+ports 80 and 443 open, no SSH and no access keys. The same compose stack runs on it, and Caddy obtains
+the HTTPS certificate. Run from Git Bash on Windows, or any Linux or macOS shell:
+
+```bash
+aws configure sso --profile capcheck        # once; later: aws sso login --profile capcheck
+bash deploy/aws/deploy.sh OWNER             # creates the server once, installs the code, prints the address
+bash deploy/aws/deploy.sh --delete          # removes everything
+```
+
+The server makes the passwords for `maker.1` and `checker.1` and keeps them in SSM Parameter Store
+under `/capcheck/password/`. Without `/capcheck/openai-api-key` (a SecureString) the AI stays off.
 
 ## Security notes
 
