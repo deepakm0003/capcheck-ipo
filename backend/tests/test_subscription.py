@@ -59,7 +59,7 @@ def _fields(times_qib: str = "5.00", confidence=Confidence.GREEN):
     return [*tonbo_like(), fld("min_bid_lot", "21", unit="count"), *sub, stamp]
 
 
-def _plan(fields, application="595"):
+def _plan(fields, application="500"):
     w = build_working(IPO, fields)
     return plan_allotment(IPO, w, load_policy().rules, application_crore=Decimal(application), times=None,
                           existing_shares=Decimal(0), subscription=subscription_status(fields))
@@ -70,8 +70,8 @@ def test_actual_row_uses_the_confirmed_qib_times():
     plan = _plan(fields)
     assert plan.subscription.as_of == "15-Oct-2026 17:00:00" and plan.subscription.qib_times == Decimal("5.00")
     a = plan.actual
-    assert a.times == Decimal("5.00") and a.expected_allotment_crore == Decimal(119)
-    assert a.lots == (Decimal(119) * 10**7 / 700 / 21).to_integral_value(rounding="ROUND_FLOOR")
+    assert a.times == Decimal("5.00") and a.expected_allotment_crore == Decimal(100)
+    assert a.lots == (Decimal(100) * 10**7 / 700 / 21).to_integral_value(rounding="ROUND_FLOOR")
     qib_id = next(f.id for f in fields if f.field == "subscription_times_qib")
     assert qib_id in a.metrics[0].input_record_ids  # traced to the NSE figure
     # 5x is below every scenario, so the limits are tested on it.
@@ -81,7 +81,7 @@ def test_actual_row_uses_the_confirmed_qib_times():
 
 def test_an_undersubscribed_book_allots_the_application_in_full():
     plan = _plan(_fields(times_qib="0.40"))
-    assert plan.actual.expected_allotment_crore == Decimal(595)
+    assert plan.actual.expected_allotment_crore == Decimal(500)
 
 
 def test_an_unconfirmed_figure_gives_no_actual_row():
@@ -106,7 +106,7 @@ def test_excel_actual_row_and_subscription_table_evaluate(tmp_path):
     ws = wb["Allotment"]
     actual = next(r for r in range(1, ws.max_row + 1)
                   if str(ws.cell(r, 14).value or "").startswith("actual QIB subscription"))
-    assert xl.evaluate(f"Allotment!B{actual}") == pytest.approx(119)
+    assert xl.evaluate(f"Allotment!B{actual}") == pytest.approx(100)
     assert xl.evaluate(f"Allotment!K{actual}") == "yes"  # the sheet's formula agrees with the engine
     head = next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "Subscription so far (NSE bid details)")
     qib = head + 3
@@ -139,7 +139,7 @@ def test_a_newer_snapshot_replaces_the_older_one(env):
     assert latest["subscription_as_of"].value == "16-Oct-2026 12:00:00"
     assert not [f for f in latest.values() if f.status is ValidationStatus.CONFLICT]
 
-    client.put(f"/api/ipos/{ipo_id}/inputs", json={"values": {"application_crore": "595"}})
+    client.put(f"/api/ipos/{ipo_id}/inputs", json={"values": {"application_crore": "500"}})
     note = client.get(f"/api/ipos/{ipo_id}/note").json()
     text = str(note)
     assert "actual, NSE as of 16-Oct-2026 12:00:00" in text and "Subscription so far" in text

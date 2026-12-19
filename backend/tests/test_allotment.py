@@ -114,29 +114,29 @@ def test_limits_book_rejects_bad_lines():
 
 def test_statutory_limit_is_30pct_of_the_lesser_paid_up_base():
     w = build_working(IPO, structure())
-    plan = plan_allotment(IPO, w, RULES, application_crore=Decimal("595"), times=[Decimal(25)],
+    plan = plan_allotment(IPO, w, RULES, application_crore=Decimal("500"), times=[Decimal(25)],
                           existing_shares=Decimal(0))
     assert plan.company_paid_up_crore == Decimal("11.45642")  # 5,72,82,100 shares x ₹2
     assert plan.statutory_limit_crore == Decimal("3.436926")
     assert plan.statutory_limit_basis == "30% of the company's paid-up capital"
     s = plan.scenarios[0]
-    assert s.paid_up_value_crore == Decimal("0.067998") and s.statutory_ok is True
+    assert s.paid_up_value_crore == Decimal("0.057141") and s.statutory_ok is True
     # The bank's own capital and reserves binds when it is the smaller base.
-    small = plan_allotment(IPO, w, RULES, application_crore=Decimal("595"), times=[Decimal(25)],
-                           existing_shares=Decimal(0), bank_capital_and_reserves_crore=Decimal("0.2"))
-    assert small.statutory_limit_crore == Decimal("0.06")
+    small = plan_allotment(IPO, w, RULES, application_crore=Decimal("500"), times=[Decimal(25)],
+                           existing_shares=Decimal(0), bank_capital_and_reserves_crore=Decimal("0.15"))
+    assert small.statutory_limit_crore == Decimal("0.045")
     assert small.statutory_limit_basis == "30% of the bank's paid-up capital and reserves"
     assert small.scenarios[0].statutory_ok is False
     # Existing holdings count towards the limit.
-    held = plan_allotment(IPO, w, RULES, application_crore=Decimal("595"), times=[Decimal(25)],
+    held = plan_allotment(IPO, w, RULES, application_crore=Decimal("500"), times=[Decimal(25)],
                           existing_shares=Decimal(17_000_000))
     assert held.scenarios[0].statutory_ok is False
 
 
 def test_cost_of_funds_while_bid_money_is_blocked():
     w = build_working(IPO, structure())
-    plan = plan_allotment(IPO, w, RULES, application_crore=Decimal("595"), times=None, existing_shares=None,
-                          days_blocked=Decimal(3), cost_of_funds_pct=Decimal("6.75"))
-    assert plan.cost_of_funds_crore.quantize(Decimal("0.00000001")) == Decimal("0.33010274")
-    none = plan_allotment(IPO, w, RULES, application_crore=Decimal("595"), times=None, existing_shares=None)
+    plan = plan_allotment(IPO, w, RULES, application_crore=Decimal("500"), times=None, existing_shares=None,
+                          days_blocked=Decimal(5), cost_of_funds_pct=Decimal("7"))
+    assert plan.cost_of_funds_crore.quantize(Decimal("0.00000001")) == Decimal("0.47945205")
+    none = plan_allotment(IPO, w, RULES, application_crore=Decimal("500"), times=None, existing_shares=None)
     assert none.cost_of_funds_crore is None

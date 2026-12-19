@@ -12,7 +12,7 @@ repository; pass them as arguments from files kept outside it.
 
     # the docker compose stack (password from CAPCHECK_DEMO_PASSWORD, or asked for)
     python scripts/demo_setup.py --url https://localhost --insecure --docs ../../data_pack/public \\
-        --rating "CRISIL BBB+" --outlook Stable --application-crore 595 --limits-book ../local/limits.json
+        --rating "CRISIL BBB+" --outlook Stable --application-crore 100 --limits-book ../local/limits.json
 """
 
 from __future__ import annotations
