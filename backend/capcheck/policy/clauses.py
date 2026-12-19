@@ -141,7 +141,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     scanned = sum(1 for p in pages if p.ocr)
     unread = [p.number for p in pages if p.needs_ocr]
     print(f"{args.pdf.name}: {len(pages)} pages, {scanned} read by OCR, {len(unread)} unread"
-          + (f" (pages {unread}: install Tesseract, see CONTEXT.md section 5)" if unread else ""))
+          + (f" (pages {unread}: install Tesseract, see the README)" if unread else ""))
     hits = find_clauses(pages, policy.rules)
     rows = [("rule", "page", "section", "words found")]
     for h in hits:

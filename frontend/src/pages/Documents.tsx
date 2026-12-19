@@ -61,7 +61,7 @@ function JobChip({ job }: { job: Job | undefined }) {
         </span>
       )}
       {unread > 0 && (
-        <span className="chip warn" title="Scanned pages with no text layer were not read: OCR is off or Tesseract is not installed (CONTEXT.md section 5)">
+        <span className="chip warn" title="Scanned pages with no text layer were not read: OCR is off or Tesseract is not installed">
           ! {unread} scanned {unread === 1 ? "page" : "pages"} unread
         </span>
       )}
