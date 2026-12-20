@@ -139,14 +139,28 @@ server and model).
 ```
 backend/
   capcheck/
+    ingest/     upload checks, virus scan, storage
+    pdf/        page text, tables, chapter locator, OCR
+    extract/    rules that read each field, with its page and quote
+    pipeline/   document type, reading jobs, links
     domain/     records (the brief's 5 record types) and number parsing
-    engine/     Decimal metrics and identity checks
-    policy/     policy engine and rules/policy_v1.yaml
+    engine/     Decimal metrics, valuation, anchor book, allotment, identity checks
+    policy/     policy engine, exposure limits and rules/policy_v1.yaml
+    llm/        AI gateway, label check and background text (optional)
+    note/       IC note, built from references to facts and calculations
+    exports/    Excel IPO Working with live formulas
+    store/, db/ repository, tables, migrations, append-only rules
     audit/      hash-chained audit log and signed checkpoints
+    evaluation/ scoring against the answer keys
+    review.py   maker-checker rules
     api/        FastAPI application
+  eval/         answer keys
+  scripts/      demonstration set-up, database tests
   tests/        unit tests (pytest)
+frontend/       React web app
 db/init/        least-privilege database roles
-deploy/         Caddy reverse proxy with security headers
+deploy/         Caddy reverse proxy with security headers; aws/ has the CloudFormation stacks and install scripts
+.github/        tests and build on every push
 docker-compose.yml
 ```
 
