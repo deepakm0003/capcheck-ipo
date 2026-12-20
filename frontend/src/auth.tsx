@@ -48,7 +48,12 @@ export function useOtherDemoAccount(me: Me) {
   return {
     role: other.role,
     open: async () => {
-      await api.post("/api/auth/demo", { username: other.name });
+      try {
+        await api.post("/api/auth/demo", { username: other.name });
+      } catch {
+        window.location.assign("/signin"); // the account is no longer offered, or the server is restarting
+        return;
+      }
       qc.clear();
       window.location.reload();
     },
