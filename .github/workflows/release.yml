@@ -1,0 +1,38 @@
+# Publishes a GitHub release for every version tag that has none. The text is the tag's own message.
+# The newest version also carries the sample files and the model and accuracy pages.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Publish missing releases, oldest first
+        run: |
+          git fetch --force --tags  # checkout keeps only the commit of the pushed tag, not its message
+          newest=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          for tag in $(git tag --list 'v*' --sort=v:refname); do
+            if gh release view "$tag" >/dev/null 2>&1; then echo "$tag already has a release"; continue; fi
+            git for-each-ref --format='%(contents:body)' "refs/tags/$tag" > notes.md
+            title=$(git for-each-ref --format='%(contents:subject)' "refs/tags/$tag")
+            if [ "$tag" = "$newest" ]; then
+              gh release create "$tag" --verify-tag --latest --title "$title" --notes-file notes.md \
+                samples/Tonbo_IPO_Working.xlsx samples/Tonbo_IC_Note.docx docs/AI_MODELS.md docs/ACCURACY.md
+            else
+              gh release create "$tag" --verify-tag --latest=false --title "$title" --notes-file notes.md
+            fi
+          done
