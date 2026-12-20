@@ -91,6 +91,30 @@ def test_submission_blocked_by_open_critical_fields_only():
     assert open_items([*green, minor]) == [minor]  # still listed, but does not block
 
 
+def test_open_critical_values_need_a_reason_to_approve_but_not_to_return():
+    fields = [*[f.model_copy(update={"ipo_id": IPO}) for f in tonbo_like()], amber()]
+    sub = make_submission(IPO, fields, None, "v1", "maker.1", "registrar has not confirmed it", with_open_items=True)
+    state = approval_state(fields, None, "v1", sub, None)
+    assert [f.field for f in state.open_critical] == ["offer_expenses"]
+
+    def go(decision, reason):
+        return decide(sub, sub, None, sub.snapshot_sha256, checker="checker.1", decision=decision, reason=reason,
+                      critical_open=state.open_critical)
+
+    for reason in (None, "fine", "          "):
+        with pytest.raises(ReviewError, match="still open") as exc:
+            go("approved", reason)
+        assert exc.value.status == 422 and exc.value.details == [{"field": "offer_expenses"}]
+    assert go("approved", "accepted for an early look").reason == "accepted for an early look"
+    assert go("rejected", "settle the offer expenses first").decision == "rejected"
+
+
+def test_choosing_to_send_open_values_needs_no_reason_when_none_is_critical():
+    minor = amber().model_copy(update={"criticality": Criticality.NON_CRITICAL})
+    sub = make_submission(IPO, [minor], None, "v1", "maker.1", None, with_open_items=True)
+    assert approval_state([minor], None, "v1", sub, None).label == "Submitted: awaiting checker"
+
+
 def test_checker_rules():
     fields = [f.model_copy(update={"ipo_id": IPO}) for f in tonbo_like()]
     reviewed = review_field(amber(), user="maker.2", action="accept", expected_version=1, value=None, reason=None)
