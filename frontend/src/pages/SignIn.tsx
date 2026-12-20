@@ -69,8 +69,8 @@ export function SignIn() {
           <h1>Sign in</h1>
           {hasDemo && (
             <>
-              <p className="muted">Demo accounts: open one with a click. Each is recorded in the audit log as a demo
-                sign-in.</p>
+              <p className="muted">No password needed on this demonstration site. Start as the analyst; you can switch to the
+                checker at any time from the top bar.</p>
               <div className="demo-accounts">
                 {demo.data!.map((a, k) => {
                   const [title, text] = ROLE_TEXT[a.role] ?? [a.role, ""];
@@ -89,6 +89,19 @@ export function SignIn() {
                   );
                 })}
               </div>
+              <section className="try" aria-labelledby="try-title">
+                <h2 id="try-title">What to try</h2>
+                <ol>
+                  <li><b>As the analyst:</b> open an IPO, then Review values. Click a value to see the page it was read from.</li>
+                  <li>Open Policy checks for the rules and the headroom, then IC note for the draft note.</li>
+                  <li>Press Submit for approval. If critical values are open, settle them or give a reason.</li>
+                  <li><b>Switch to checker</b> and approve it, or return it with a reason.</li>
+                  <li>Download the Excel working and the Word note. Both state the approval status.</li>
+                </ol>
+                <p className="small muted">Everyone who visits shares this site, so an IPO may already be approved: change an
+                  analyst input to submit it again, or start a new IPO with your own offer document. Upload public
+                  documents only. Each visit is recorded in the audit log as a demo sign-in.</p>
+              </section>
               <button className="linkish small" onClick={() => setShowForm((s) => !s)} aria-expanded={showForm}>
                 {showForm ? "Hide" : "Sign in with a password instead"}
               </button>

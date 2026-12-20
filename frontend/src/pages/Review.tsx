@@ -100,7 +100,7 @@ function BlankGuide({ f }: { f: Field }) {
         {kind === "missed" && kindOf(f.unit) === "number" && <li><b>The document says there is none?</b> Enter 0 and give
           the page that says so.</li>}
         <li><b>Cannot settle it?</b> Leave it blank; nothing is invented. {f.criticality === "critical"
-          ? "This is a critical field, so the note cannot be submitted until it is settled."
+          ? "This is a critical field: submitting with it open needs a written reason, which the checker sees."
           : "This field does not stop the note from being submitted."}</li>
       </ol>
     </div>

@@ -66,7 +66,7 @@ export interface Approval {
   submission: { id: string; submitted_by: string; snapshot_sha256: string; preparers: string[];
     note: string | null; field_count: number; created_at: string } | null;
   decision: { checker: string; decision: "approved" | "returned"; reason: string | null; created_at: string } | null;
-  open_items: { field: string; period: string | null; confidence: Confidence; why: string[] }[];
+  open_items: { field: string; period: string | null; confidence: Confidence; critical: boolean; why: string[] }[];
 }
 
 // --- IC note -------------------------------------------------------------------------

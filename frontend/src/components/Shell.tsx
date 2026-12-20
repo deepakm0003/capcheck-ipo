@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../api";
-import { useSignOut } from "../auth";
+import { useOtherDemoAccount, useSignOut } from "../auth";
 import type { AiMode, Me } from "../types";
 
 const AI_LABEL: Record<AiMode["ai_mode"], string> = {
@@ -24,6 +24,7 @@ export function AiBadge() {
 
 export function Shell({ me, children }: { me: Me; children: ReactNode }) {
   const signOut = useSignOut();
+  const other = useOtherDemoAccount(me);
   return (
     <div className="app">
       <header className="topbar">
@@ -34,6 +35,7 @@ export function Shell({ me, children }: { me: Me; children: ReactNode }) {
         <div className="spacer" />
         <AiBadge />
         <span className="chip" title="Signed-in user and role">{me.name} · {me.role}</span>
+        {other && <button className="btn small" onClick={other.open}>Switch to {other.role}</button>}
         <button className="btn small" onClick={signOut}>Sign out</button>
       </header>
       <div className="app-body">{children}</div>

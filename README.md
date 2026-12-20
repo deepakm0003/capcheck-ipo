@@ -209,7 +209,9 @@ aws cloudformation deploy --profile capcheck --region ap-south-1 --stack-name ca
 ```
 
 The server makes the passwords for `maker.1` and `checker.1` and keeps them in SSM Parameter Store
-under `/capcheck/password/`. Without `/capcheck/openai-api-key` (a SecureString) the AI stays off.
+under `/capcheck/password/`. With `--demo` after the owner's name, the sign-in page also opens those two
+accounts with one click, so anyone with the address can use the site: for a demonstration with public
+documents only. Run it again without `--demo` to require passwords. Without `/capcheck/openai-api-key` (a SecureString) the AI stays off.
 
 ## Security notes
 

@@ -167,6 +167,10 @@ table.data td.r, table.data th.r { text-align: right; }
 .confirm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 6px 6px 12px; border-radius: 10px;
   background: var(--tint); border: 1px solid var(--rule); font-size: 13px; max-width: 760px; }
 .confirm input { width: 340px; }
+.confirm.with-open { display: grid; gap: 8px; width: min(460px, 100%); padding: 12px; font-size: 13px; }
+.confirm.with-open p { margin: 0; }
+.confirm.with-open input { width: 100%; }
+.open-critical { margin: 0; padding-left: 18px; }
 .flow-err { flex-basis: 100%; font-size: 13px; }
 .flow.st-submitted { background: linear-gradient(90deg, #fff, #fffbea); }
 .flow.st-approved { background: linear-gradient(90deg, #fff, #effaf4); }

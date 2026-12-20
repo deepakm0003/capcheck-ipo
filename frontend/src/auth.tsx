@@ -38,6 +38,23 @@ export function useSignOut() {
   };
 }
 
+/** On a demonstration site, the other one-click account, so one person can try both sides.
+ * Null everywhere else. The server lists the accounts and records every switch as a demo sign-in. */
+export function useOtherDemoAccount(me: Me) {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["demo-accounts"], queryFn: () => api.get<Me[]>("/api/auth/demo"), staleTime: Infinity });
+  const other = data?.some((a) => a.name === me.name) ? data.find((a) => a.role !== me.role) : undefined;
+  if (!other) return null;
+  return {
+    role: other.role,
+    open: async () => {
+      await api.post("/api/auth/demo", { username: other.name });
+      qc.clear();
+      window.location.reload();
+    },
+  };
+}
+
 /** Pages behind sign-in. Sends visitors to /signin and brings them back afterwards. */
 export function RequireUser() {
   const { data: me, isLoading } = useMe();

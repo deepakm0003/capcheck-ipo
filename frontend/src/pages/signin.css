@@ -38,6 +38,10 @@
 .account-text { display: grid; gap: 2px; flex: 1; }
 .account .go { font-size: 18px; transition: transform 0.2s ease; }
 .account:hover .go { transform: translateX(4px); }
+.try { border-top: 1px solid var(--rule); padding-top: 14px; display: grid; gap: 8px; font-size: 14px; }
+.try h2 { font-size: 16px; }
+.try ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+.try p { margin: 0; }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--ink2); text-decoration: underline;
   cursor: pointer; justify-self: start; }
 .signin-form { animation: rise 0.4s ease both; }

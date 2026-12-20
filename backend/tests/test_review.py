@@ -203,6 +203,33 @@ def test_admin_signs_a_checkpoint_and_checkpoints_persist_to_a_file(env, tmp_pat
     assert again.sink.count() == 2 and latest.seq == len(audit.store.all()) and result.ok
 
 
+def test_submitting_with_open_critical_values_needs_a_reason_from_both_people(env):
+    client, _, audit, ipo_id = seeded(env)
+    url = f"/api/ipos/{ipo_id}/submissions"
+    assert client.get(f"/api/ipos/{ipo_id}/approval").json()["open_items"][0]["critical"] is True
+    assert client.post(url, json={"note": "awaiting the price band"}).status_code == 409  # never by accident
+    assert client.post(url, json={"with_open_items": True}).status_code == 422
+    assert client.post(url, json={"with_open_items": True, "note": "  short  "}).status_code == 422
+    sub = client.post(url, json={"with_open_items": True, "note": "offer expenses awaited from the registrar"})
+    assert sub.status_code == 201
+
+    status = client.get(f"/api/ipos/{ipo_id}/approval").json()
+    assert status["state"] == "submitted" and "1 critical value still open" in status["label"]
+    assert [i["field"] for i in status["open_items"]] == ["offer_expenses"]  # submitting settles nothing
+    event = next(e for e in audit.store.all() if e.action == "submitted_for_approval")
+    assert [x["field"] for x in event.after["open_critical"]] == ["offer_expenses"]
+
+    sign_in(client, "checker.1")
+    decide_url = f"/api/submissions/{sub.json()['id']}/decision"
+    assert client.post(decide_url, json={"decision": "approve"}).status_code == 422
+    r = client.post(decide_url, json={"decision": "approve", "reason": "accepted for now"})
+    assert r.status_code == 201
+    status = client.get(f"/api/ipos/{ipo_id}/approval").json()
+    assert status["state"] == "approved" and "1 critical value still open" in status["label"]  # outputs print this
+    event = next(e for e in audit.store.all() if e.action == "submission_approved")
+    assert [x["field"] for x in event.after["open_critical"]] == ["offer_expenses"]
+
+
 def test_checker_who_reviewed_a_field_cannot_approve(env):
     client, repo, _, ipo_id = seeded(env)
     # maker.2 reviews the field, maker.1 submits; a checker named in neither may approve.

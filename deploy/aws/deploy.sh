@@ -1,7 +1,8 @@
 #!/bin/bash
 # Creates the AWS stack the first time, then installs the code in this folder on it.
 #   aws sso login --profile capcheck
-#   bash deploy/aws/deploy.sh OWNER
+#   bash deploy/aws/deploy.sh OWNER          # people sign in with a password
+#   bash deploy/aws/deploy.sh OWNER --demo   # demonstration: maker.1 and checker.1 also open with one click
 # Remove everything afterwards:  bash deploy/aws/deploy.sh --delete
 set -euo pipefail
 export AWS_PROFILE=${AWS_PROFILE:-capcheck} AWS_REGION=ap-south-1 AWS_PAGER="" MSYS_NO_PATHCONV=1 PYTHONUTF8=1 PYTHONIOENCODING=utf-8
@@ -19,7 +20,8 @@ if [ "${1:-}" = "--delete" ]; then
   echo "deleted"; exit
 fi
 
-OWNER=${1:?usage: deploy.sh OWNER}
+OWNER=${1:?usage: deploy.sh OWNER [--demo]} MODE=production
+case ${2:-} in "") ;; --demo) MODE=demo ;; *) echo "unknown option $2" >&2; exit 2 ;; esac
 # Only when there is no stack yet: an update could pick a newer Ubuntu image, and that replaces the
 # server together with its documents, database and passwords.
 out InstanceId >/dev/null 2>&1 || aws cloudformation deploy --stack-name $STACK --template-file deploy/aws/stack.yaml --capabilities CAPABILITY_IAM \
@@ -35,7 +37,7 @@ aws s3 cp --quiet - "s3://$BUCKET/install.sh" < deploy/aws/install.sh
 echo "waiting for the instance"
 until [ "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$ID" --query 'InstanceInformationList[0].PingStatus' --output text)" = Online ]; do sleep 5; done
 CMD=$(aws ssm send-command --instance-ids "$ID" --document-name AWS-RunShellScript --comment "install CapCheck" \
-  --parameters "{\"executionTimeout\":[\"3000\"],\"commands\":[\"command -v aws >/dev/null || snap install aws-cli --classic\",\"export PATH=\$PATH:/snap/bin AWS_DEFAULT_REGION=$AWS_REGION\",\"aws s3 cp --quiet s3://$BUCKET/install.sh /root/install.sh && bash /root/install.sh $BUCKET $SITE\"]}" \
+  --parameters "{\"executionTimeout\":[\"3000\"],\"commands\":[\"command -v aws >/dev/null || snap install aws-cli --classic\",\"export PATH=\$PATH:/snap/bin AWS_DEFAULT_REGION=$AWS_REGION\",\"aws s3 cp --quiet s3://$BUCKET/install.sh /root/install.sh && bash /root/install.sh $BUCKET $SITE $MODE\"]}" \
   --query Command.CommandId --output text)
 echo "installing ($CMD)"
 while :; do

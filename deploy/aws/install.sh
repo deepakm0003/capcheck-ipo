@@ -1,9 +1,9 @@
 #!/bin/bash
 # Runs on the instance as root, through Session Manager's Run Command (see deploy.sh).
 # Safe to run again: it installs the new code and keeps the passwords, documents and database.
-#   install.sh BUCKET SITE
+#   install.sh BUCKET SITE [production|demo]
 set -euo pipefail
-BUCKET=$1 SITE=$2 APP=/opt/capcheck
+BUCKET=$1 SITE=$2 MODE=${3:-production} APP=/opt/capcheck
 export DEBIAN_FRONTEND=noninteractive AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-ap-south-1}
 
 cloud-init status --wait >/dev/null || true
@@ -28,6 +28,9 @@ if [ ! -f .env ]; then  # passwords are made here and never leave the instance
 fi
 set_env() { sed -i "/^$1=/d" .env; printf '%s=%s\n' "$1" "$2" >> .env; }
 set_env CAPCHECK_SITE "$SITE"
+# A demonstration site lets visitors open the two accounts without a password; a real one never does.
+set_env CAPCHECK_ENV "$MODE"
+if [ "$MODE" = demo ]; then set_env CAPCHECK_DEMO_USERS maker.1,checker.1; else set_env CAPCHECK_DEMO_USERS ""; fi
 set_env CAPCHECK_STORAGE_BACKEND local
 set_env CAPCHECK_S3_KMS_KEY_ID ""
 # The AI key is optional: without it every figure is still read, and the note shows RHP passages.

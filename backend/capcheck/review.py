@@ -2,7 +2,10 @@
 
 A maker reviews the fields extraction could not settle (AMBER and RED), accepting or
 correcting each with a reason, and records the analyst inputs. Submitting freezes a snapshot:
-the exact field versions and inputs version, hashed. A checker who took no part in preparing
+the exact field versions and inputs version, hashed. Critical values still open stop a plain
+submission; the maker may send them as they are by choosing to and giving a reason, and the
+checker must then give a reason to approve. An open value stays open: it is never marked
+verified by being submitted. A checker who took no part in preparing
 the snapshot approves it or returns it with a reason. If any field or input changes later, the
 hash no longer matches and the approval is reported as stale; outputs then say so.
 """
@@ -21,6 +24,7 @@ from capcheck.domain.records import Confidence, Criticality, ExtractedField, Val
 from capcheck.store.repo import AnalystInputsRecord, DecisionRecord, SubmissionRecord
 
 SYSTEM = "system"
+MIN_REASON = 10  # characters
 
 
 class ReviewError(ValueError):
@@ -39,6 +43,14 @@ def reviewed_by_person(f: ExtractedField) -> bool:
 def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
     """Fields a person still has to look at: not yet reviewed, and not settled by the checks."""
     return [f for f in fields if not reviewed_by_person(f) and f.confidence in (Confidence.AMBER, Confidence.RED)]
+
+
+def open_critical(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
+    return [f for f in open_items(fields) if f.criticality is Criticality.CRITICAL]
+
+
+def _field_labels(fields: Iterable[ExtractedField]) -> list[str]:
+    return [f.field + (f" ({f.period})" if f.period else "") for f in fields]
 
 
 TEXT_UNITS = ("text",)
@@ -145,21 +157,30 @@ def preparers(fields: Iterable[ExtractedField], inputs: AnalystInputsRecord | No
 
 
 def make_submission(ipo_id, fields: Sequence[ExtractedField], inputs: AnalystInputsRecord | None,
-                    policy_version: str, user: str, note: str | None) -> SubmissionRecord:
+                    policy_version: str, user: str, note: str | None, *,
+                    with_open_items: bool = False) -> SubmissionRecord:
     if not fields:
         raise ReviewError("there is nothing to submit; extract a document first")
-    blocking = [f for f in open_items(fields) if f.criticality is Criticality.CRITICAL]
-    if blocking:
+    note = (note or "").strip() or None
+    blocking = open_critical(fields)
+    if blocking and with_open_items:
+        if not note or len(note) < MIN_REASON:
+            raise ReviewError(f"submitting with critical values still open needs a reason of at least {MIN_REASON} "
+                              "characters", 422)
+    elif blocking:
         raise ReviewError(f"{len(blocking)} critical field(s) still need review", 409,
                           [{"field": f.field, "period": f.period, "confidence": f.confidence.value,
                             "why": list(f.checks_failed)} for f in blocking])
     body, digest = snapshot(fields, inputs, policy_version)
     return SubmissionRecord(ipo_id=ipo_id, submitted_by=user, snapshot=body, snapshot_sha256=digest,
-                            preparers=preparers(fields, inputs, user), note=(note or "").strip() or None)
+                            preparers=preparers(fields, inputs, user), note=note)
 
 
 def decide(submission: SubmissionRecord, latest: SubmissionRecord | None, existing: DecisionRecord | None,
-           current_sha256: str, *, checker: str, decision: str, reason: str | None) -> DecisionRecord:
+           current_sha256: str, *, checker: str, decision: str, reason: str | None,
+           critical_open: Sequence[ExtractedField] = ()) -> DecisionRecord:
+    """`critical_open`: critical values nobody has settled in this snapshot. The hash check below
+    proves the evidence has not changed, so the current open values are the submitted ones."""
     if latest is None or latest.id != submission.id:
         raise ReviewError("a newer submission exists for this IPO; decide on that one")
     if existing is not None:
@@ -171,6 +192,9 @@ def decide(submission: SubmissionRecord, latest: SubmissionRecord | None, existi
     reason = (reason or "").strip() or None
     if decision == "rejected" and (not reason or len(reason) < 10):
         raise ReviewError("returning a submission needs a reason of at least 10 characters", 422)
+    if decision == "approved" and critical_open and (not reason or len(reason) < MIN_REASON):
+        raise ReviewError(f"{len(critical_open)} critical value(s) are still open; approving needs a reason of at "
+                          f"least {MIN_REASON} characters", 422, [{"field": x} for x in _field_labels(critical_open)])
     if decision not in ("approved", "rejected"):
         raise ReviewError(f"unknown decision {decision!r}", 422)
     return DecisionRecord(submission_id=submission.id, ipo_id=submission.ipo_id, maker_id=submission.submitted_by,
@@ -186,11 +210,21 @@ class ApprovalState:
     open_items: list[ExtractedField]
 
     @property
+    def open_critical(self) -> list[ExtractedField]:
+        return open_critical(self.open_items)
+
+    @property
+    def _open_note(self) -> str:
+        n = len(self.open_critical)
+        return f" with {n} critical value{'' if n == 1 else 's'} still open" if n else ""
+
+    @property
     def label(self) -> str:
         if self.state == "approved" and self.decision:
-            return (f"Approved by {self.decision.checker_id} on {self.decision.created_at:%Y-%m-%d %H:%M} UTC "
-                    f"(snapshot {self.current_sha256[:12]})")
-        return {"draft": "Draft: not submitted for approval", "submitted": "Submitted: awaiting checker",
+            return (f"Approved by {self.decision.checker_id} on {self.decision.created_at:%Y-%m-%d %H:%M} UTC"
+                    f"{self._open_note} (snapshot {self.current_sha256[:12]})")
+        return {"draft": "Draft: not submitted for approval",
+                "submitted": f"Submitted{self._open_note}: awaiting checker",
                 "returned": "Returned to maker", "stale": "Draft: evidence changed after approval"}.get(
                     self.state, self.state)
 

@@ -12,9 +12,18 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from capcheck.api.deps import AuditDep, CheckerDep, CheckpointsDep, MakerDep, RepoDep, UserDep
-from capcheck.domain.records import ExtractedField
+from capcheck.domain.records import Criticality, ExtractedField
 from capcheck.policy.engine import load_policy
-from capcheck.review import MAX_TEXT, ApprovalState, ReviewError, approval_state, decide, make_submission, review_field
+from capcheck.review import (
+    MAX_TEXT,
+    ApprovalState,
+    ReviewError,
+    approval_state,
+    decide,
+    make_submission,
+    open_critical,
+    review_field,
+)
 from capcheck.store.repo import AlreadyDecided, DecisionRecord, Repository, SubmissionRecord
 
 router = APIRouter(prefix="/api", tags=["review"])
@@ -82,6 +91,7 @@ class SubmitIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     note: str | None = Field(default=None, max_length=2000)
+    with_open_items: bool = False  # send critical values nobody has settled; `note` then gives the reason
 
 
 class DecisionIn(BaseModel):
@@ -115,6 +125,7 @@ class OpenItem(BaseModel):
     field: str
     period: str | None
     confidence: str
+    critical: bool
     why: list[str]
 
 
@@ -139,20 +150,27 @@ def _dec_out(d: DecisionRecord) -> DecisionOut:
                        created_at=d.created_at)
 
 
+def _open_names(fields: list[ExtractedField]) -> list[dict]:
+    return [{"field": f.field, "period": f.period, "version": f.version} for f in open_critical(fields)]
+
+
 @router.post("/ipos/{ipo_id}/submissions", response_model=SubmissionOut, status_code=201)
 def submit(ipo_id: UUID, body: SubmitIn, repo: RepoDep, audit: AuditDep, user: MakerDep) -> SubmissionOut:
-    """Freeze the current fields and analyst inputs and ask a checker to approve them."""
+    """Freeze the current fields and analyst inputs and ask a checker to approve them. Critical
+    values still open are listed in the audit log when the maker chose to send them."""
     repo.get_ipo(ipo_id)
+    fields = repo.latest_fields(ipo_id)
     try:
-        sub = make_submission(ipo_id, repo.latest_fields(ipo_id), repo.latest_inputs(ipo_id), load_policy().version,
-                              user.name, body.note)
+        sub = make_submission(ipo_id, fields, repo.latest_inputs(ipo_id), load_policy().version,
+                              user.name, body.note, with_open_items=body.with_open_items)
     except ReviewError as exc:
         raise _fail(exc) from exc
     repo.add_submission(sub)
     audit.record(actor=user.name, role=user.role.value, action="submitted_for_approval", entity="ipo",
                  entity_id=str(ipo_id), after={"submission_id": str(sub.id), "snapshot_sha256": sub.snapshot_sha256,
                                               "fields": len(sub.snapshot["fields"]),
-                                              "preparers": list(sub.preparers)}, reason=sub.note)
+                                              "preparers": list(sub.preparers),
+                                              "open_critical": _open_names(fields)}, reason=sub.note)
     return _sub_out(sub)
 
 
@@ -165,7 +183,7 @@ def decision(submission_id: UUID, body: DecisionIn, repo: RepoDep, audit: AuditD
     try:
         dec = decide(sub, repo.latest_submission(sub.ipo_id), repo.decision_for(sub.id), state.current_sha256,
                      checker=user.name, decision="approved" if body.decision == "approve" else "rejected",
-                     reason=body.reason)
+                     reason=body.reason, critical_open=state.open_critical)
         repo.add_decision(dec)
     except ReviewError as exc:
         raise _fail(exc) from exc
@@ -175,7 +193,7 @@ def decision(submission_id: UUID, body: DecisionIn, repo: RepoDep, audit: AuditD
                  action="submission_approved" if dec.decision == "approved" else "submission_returned",
                  entity="ipo", entity_id=str(sub.ipo_id),
                  after={"submission_id": str(sub.id), "snapshot_sha256": sub.snapshot_sha256,
-                        "maker": sub.submitted_by}, reason=dec.reason)
+                        "maker": sub.submitted_by, "open_critical": _open_names(state.open_items)}, reason=dec.reason)
     if checkpoints is not None:  # sign the log's head, decision included, outside the database
         checkpoints.issue(audit)
     return _dec_out(dec)
@@ -189,5 +207,6 @@ def approval(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> ApprovalOut:
         state=s.state, label=s.label, current_sha256=s.current_sha256,
         submission=_sub_out(s.submission) if s.submission else None,
         decision=_dec_out(s.decision) if s.decision else None,
-        open_items=[OpenItem(field=f.field, period=f.period, confidence=f.confidence.value, why=list(f.checks_failed))
+        open_items=[OpenItem(field=f.field, period=f.period, confidence=f.confidence.value,
+                             critical=f.criticality is Criticality.CRITICAL, why=list(f.checks_failed))
                     for f in s.open_items])
