@@ -1,33 +1,54 @@
+<div align="center">
+
 # CapCheck IPO
 
 **No cap. Every number checked.**
 
-CapCheck reads an IPO's public offer documents and prepares the first draft of the bank's IPO Working (Excel)
-and Investment Committee note (Word). Every figure carries its file, page and exact quote, every calculation
-runs in code, the investment policy is tested as versioned rules, and a second person must approve the work.
+From an IPO prospectus to a checked Excel working and a draft committee note, with proof for every number.
+
+<p>
+  <img alt="version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-0d1324">
+  <img alt="Python 3.11" src="https://img.shields.io/badge/Python-3.11-3776ab">
+  <img alt="API FastAPI" src="https://img.shields.io/badge/API-FastAPI-009688">
+  <img alt="web React" src="https://img.shields.io/badge/web-React-149eca">
+  <img alt="database PostgreSQL 16" src="https://img.shields.io/badge/database-PostgreSQL%2016-336791">
+  <img alt="runs on Docker" src="https://img.shields.io/badge/runs%20on-Docker-2496ed">
+  <img alt="live on AWS Mumbai" src="https://img.shields.io/badge/live%20on-AWS%20Mumbai-ff9900">
+</p>
+
+**[Open the live demonstration](https://dcf5te1lax01l.cloudfront.net)** (no password needed)
+&nbsp;·&nbsp; [Accuracy](docs/ACCURACY.md) &nbsp;·&nbsp; [AI models](docs/AI_MODELS.md) &nbsp;·&nbsp; [Sample output](samples)
+
+Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Working Automation
+
+<img src="docs/images/review.jpg" alt="Reviewing a value: the figure, the checks it passed and the page it was read from" width="900">
+
+</div>
+
+## Why
+
+To study one IPO, an analyst reads a prospectus of hundreds of pages, along with advertisements, anchor letters and
+exchange sheets, and types the numbers into Excel by hand. It is slow, the source of a number is easily lost, and one
+wrong number can affect the whole decision.
+
+CapCheck prepares the first draft and shows where every figure came from. What it cannot prove, it leaves to a person.
 
 > **AI reads, code calculates, a person decides.** The language model never produces a number, and CapCheck
 > never makes or suggests an investment decision.
 
-Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Working Automation
+## Results at a glance
 
-**Live demonstration:** <https://dcf5te1lax01l.cloudfront.net> (press "Open the live demo"; no password needed)
+| Test | Result |
+|---|---|
+| Tonbo Imaging, 510 values in the answer key | 85.7% verified automatically, **100% right or sent to a person** |
+| Ten IPOs, 1,797 values | **No wrong value marked verified** by the current code |
+| Latest unseen prospectus, 165 values, scored once | 63.7% verified automatically, 96.8% right or sent to a person |
+| Excel working for Tonbo | 1,021 live formulas; 48 of 48 compared rows match the calculation engine |
 
-## Contents
+Earlier unseen prospectuses were harder, and one had three company names marked verified wrongly. The full tables,
+including those first runs, are in [docs/ACCURACY.md](docs/ACCURACY.md).
 
-- [What it does](#what-it-does)
-- [Results](#results)
-- [System design](#system-design)
-- [Design principles](#design-principles)
-- [AI models](#ai-models)
-- [Security](#security)
-- [Run it](#run-it)
-- [Deploy on AWS](#deploy-on-aws)
-- [Repository layout](#repository-layout)
-- [What is built](#what-is-built)
-- [Known limits](#known-limits)
-
-## What it does
+## How it works
 
 | Step | What happens | Who |
 |---|---|---|
@@ -38,51 +59,16 @@ Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Workin
 | 5. Note and working | Download the Excel working with live formulas and the Word note with a source for every number | Analyst |
 | 6. Approve | Approve the exact version submitted, or return it with a reason | Checker, never the person who prepared it |
 
-## Results
+## Screens
 
-Scored against answer keys built by hand from the printed pages, 19 and 20 December 2026. **Across ten IPOs and
-1,797 values, no wrong value is marked verified by the current code.**
+| | |
+|---|---|
+| ![Two sources disagree](docs/images/conflict.jpg) **Conflicts are shown, not hidden.** A person chooses and gives a reason. | ![Policy checks](docs/images/decision.jpg) **Policy checks** with the room left under each limit. |
+| ![The committee note](docs/images/note.jpg) **The note.** Click any number to see its page or its formula. | ![A verified value](docs/images/review.jpg) **Review.** Each value opens the page it was read from. |
 
-| Document set | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
-|---|---|---|---|---|
-| Tonbo: RHP, price band ad, anchor letter, two NSE sheets | 510 | 0 | 432 of 504 (85.7%) | 100% |
-| GVF RHP | 117 | 0 | 93 of 115 (80.9%) | 99.1% |
-| Encube RHP | 207 | 0 | 137 of 203 (67.5%) | 100% |
-| Svatantra RHP | 128 | 0 | 104 of 123 (84.6%) | 100% |
-| Jindal Supreme RHP | 131 | 0 | 107 of 130 (82.3%) | 100% |
-| Molbio Diagnostics RHP | 120 | 0 | 84 of 118 (71.2%) | 100% |
-| Carlsberg India RHP | 153 | 0 | 109 of 153 (71.2%) | 100% |
-| Krishna Buildspace RHP | 151 | 0 | 111 of 150 (74.0%) | 100% |
-| Atomberg Technologies RHP | 115 | 0 | 75 of 113 (66.4%) | 91.2% |
-| **Sagar Defence Engineering RHP (held out)** | 165 | 0 | 100 of 157 (63.7%) | 96.8% |
-
-A value printed once, with nothing to check it against, goes to a person even when it is right. That is why
-coverage is lower on RHPs whose peer and KPI figures appear only once. A figure invented where the document
-prints [●] counts as a wrong value. All but the last row are development scores: the extractor was improved
-while it was measured on those documents. Nothing in it has been changed because of Sagar Defence.
-
-<details>
-<summary><b>First runs on prospectuses CapCheck had never seen</b></summary>
-
-For six RHPs the key was written by hand before CapCheck had seen the document, and CapCheck was then scored on it
-once. For the first five, the misses were fixed afterwards with general rules.
-
-| RHP, first run | Values in key | Wrong values marked verified | Verified automatically | Right or sent to a person |
-|---|---|---|---|---|
-| Svatantra | 128 | 0 | 60.2% | 100% |
-| Jindal Supreme | 131 | 0 | 3.1% | 61.5% |
-| Molbio Diagnostics | 120 | 0 | 9.3% | 54.2% |
-| Carlsberg India | 153 | 0 | 51.0% | 86.9% |
-| Krishna Buildspace | 151 | 3 | 32.0% | 80.7% |
-| Sagar Defence Engineering (latest) | 165 | 0 | 63.7% | 96.8% |
-
-On the last three first runs, between a third and two thirds of the values were verified automatically. That, not
-the first table, is what to expect on an RHP whose layout CapCheck has not met. The three wrong values on Krishna
-Buildspace were peer company names, each joined from parts of two names that wrap over several lines; no figure was
-wrong and marked verified. The reader now splits such names correctly, and a name that reads like parts of two
-names can no longer be marked verified.
-
-</details>
+Tonbo Imaging, from public documents. The bank-side inputs and the sheet that disagrees are synthetic. The finished
+files are in [`samples`](samples): the [Excel working](samples/Tonbo_IPO_Working.xlsx) and the
+[Word note](samples/Tonbo_IC_Note.docx).
 
 ## System design
 
@@ -233,33 +219,36 @@ state apart from the sign-in throttle. For production, move the database to RDS 
 
 ## AI models
 
-The AI does two jobs only: a second check of table row labels (it can send a value to review, never verify one) and
-short background paragraphs for the IC note (rejected if they contain a number or advice wording). Accuracy is the
-same with the AI off. Measured on the five Tonbo documents, 18 December 2026:
+The AI is optional. It does two jobs only: a second check of table row labels, which can send a value to review but
+never verify one, and short background paragraphs for the note, which are rejected if they contain a number or advice.
 
-| Mode | Model | Values changed | Background paragraphs kept | Time | Cost |
-|---|---|---|---|---|---|
-| remote (public documents only) | OpenAI, configured in `CAPCHECK_OPENAI_MODEL` | 0 | 6 of 6 | about 1.5 minutes | about USD 0.013 per IPO |
-| local_only | Qwen3 8B through Ollama, on a laptop CPU without a GPU | 0 | 3 of 6 (3 rejected by the number and advice guards) | about 7 minutes | none |
-| deterministic_only | none | n/a | RHP passages shown as printed | about 30 seconds | none |
-
-Two open-weight models were then measured on the eight RHPs scored by then, on one Tesla P100 GPU (19 and 20 December
-2026, Ollama 0.12.6, `python -m capcheck.evaluation.ai_check`). Swapped labels are real row labels offered on
-purpose as a field they are easily confused with; the model should reject them.
-
-| Measure | Qwen3 8B (default) | Qwen3 14B |
+| Mode | Model | Use it for |
 |---|---|---|
-| Correct labels accepted | 245 of 257 (95.3%) | 209 of 257 (81.3%) |
-| False alarms (a correct label sent to a person) | 12 | 48 |
-| Swapped labels caught | 187 of 228 (82.0%) | 213 of 228 (93.4%) |
-| Background paragraphs kept by the guards | 17 of 33 | 21 of 33 |
-| Average model time per RHP | 33 seconds | 57 seconds |
+| `remote` | OpenAI | Public documents only; about USD 0.013 per IPO |
+| `local_only` | Qwen3 8B through Ollama (default), or Qwen3 14B | Private documents, on the bank's own server |
+| `deterministic_only` | None | Every figure is read the same way; the note shows RHP passages as printed |
 
-The 8B model is the default: it is faster and raises far fewer false alarms. The 14B model misses fewer swaps.
-Neither reads or changes a figure, so neither changes the accuracy scores above.
+### Open-source models we ran
 
-To run the local model, install [Ollama](https://ollama.com), run `ollama pull qwen3:8b`, and set
-`CAPCHECK_AI_MODE=local_only` (`CAPCHECK_OLLAMA_URL` and `CAPCHECK_OLLAMA_MODEL` choose the server and model).
+Two open-weight models (Apache 2.0) were set up through Ollama and measured on eight RHPs, on one Tesla P100 GPU:
+
+| | Qwen3 8B (our default) | Qwen3 14B |
+|---|---|---|
+| Correct labels accepted, of 257 | **95.3%** | 81.3% |
+| False alarms | **12** | 48 |
+| Deliberately swapped labels caught, of 228 | 82.0% | **93.4%** |
+| Background paragraphs kept by the guards, of 33 | 17 | **21** |
+| Average time per RHP | **33 seconds** | 57 seconds |
+
+We chose the 8B model because it is faster and sends far fewer correct values to a person. The work on them was the
+prompts, a fixed reply format, the guards against numbers and advice, and a swap test that measures whether a model
+is a useful second reader. Details are in [docs/AI_MODELS.md](docs/AI_MODELS.md).
+
+### Learning without training
+
+No model was trained or fine-tuned, on bank data or any other. CapCheck improves in a way a bank can inspect: when an analyst corrects a
+value and shows the page, CapCheck proposes the row's name as a new reading rule. A different person approves or
+rejects it, it applies from the next document read, and it can be withdrawn later.
 
 ## Security
 
@@ -365,10 +354,12 @@ backend/
   eval/         answer keys
   scripts/      demonstration set-up, database tests
   tests/        unit tests (pytest)
+docs/           accuracy and AI model measurements, images
+samples/        the Excel working and note CapCheck made for Tonbo
 frontend/       React web app
 db/init/        least-privilege database roles
 deploy/         Caddy reverse proxy with security headers; aws/ has the CloudFormation stacks and install scripts
-.github/        tests and build on every push
+.github/        tests and build on every push, releases from version tags
 docker-compose.yml
 ```
 
@@ -415,7 +406,7 @@ docker-compose.yml
 
 ## Known limits
 
-- Accuracy on a new prospectus layout varies; see the first runs under [Results](#results).
+- Accuracy on a new prospectus layout varies; see the first runs in [docs/ACCURACY.md](docs/ACCURACY.md).
 - The answer keys were built by the team and have not yet been checked by a second person.
 - Values read from scanned pages always go to a person.
 - The time saved has not been measured yet.
