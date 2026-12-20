@@ -17,7 +17,9 @@ From an IPO prospectus to a checked Excel working and a draft committee note, wi
 </p>
 
 **[Open the live demonstration](https://dcf5te1lax01l.cloudfront.net)** (no password needed)
-&nbsp;·&nbsp; [Presentation](docs/CapCheck_Presentation.pdf) &nbsp;·&nbsp; [Technical note](docs/CapCheck_Technical_Note.pdf)
+&nbsp;·&nbsp; **[Watch the demo video](https://youtu.be/ImR5K4favyc)**
+
+[Presentation](docs/CapCheck_Presentation.pdf) &nbsp;·&nbsp; [Technical note](docs/CapCheck_Technical_Note.pdf)
 &nbsp;·&nbsp; [Accuracy](docs/ACCURACY.md) &nbsp;·&nbsp; [AI models](docs/AI_MODELS.md) &nbsp;·&nbsp; [Sample output](samples)
 
 Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Working Automation
@@ -30,6 +32,7 @@ Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Workin
 
 | Document | What it covers |
 |---|---|
+| [Demo video](https://youtu.be/ImR5K4favyc) | The working product, from upload to approval, in seven and a half minutes |
 | [Presentation](docs/CapCheck_Presentation.pdf) | The problem, the product, the design and the results, in 19 slides |
 | [Technical note](docs/CapCheck_Technical_Note.pdf) | Architecture, security controls and deployment |
 | [Evaluation report](docs/CapCheck_Evaluation_Report.pdf) | How accuracy was measured, the full results and the limits |
