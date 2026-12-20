@@ -94,6 +94,9 @@ longer be marked verified.
   the rules extractor; values are copied from the document and checked in code.
 - **Never guess, never silently choose:** missing fields stay blank and flagged;
   conflicting sources go to a conflict register for a reviewer.
+- **Open values stay visible:** if critical values are still open, submitting needs a written reason from the
+  maker and approving needs one from the checker. The values stay marked as open, and the Excel working, the
+  note and the audit log say so.
 - **Policy as code:** versioned YAML rules with clause references, confirmed by a checker
   before the engine gives an automated conclusion.
 - **Tamper-evident history:** every event is hash-chained to the one before. After each checker
