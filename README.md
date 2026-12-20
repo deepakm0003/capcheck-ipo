@@ -31,7 +31,7 @@ Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Workin
 | Document | What it covers |
 |---|---|
 | [Presentation](docs/CapCheck_Presentation.pdf) | The problem, the product, the design and the results, in 19 slides |
-| [Technical note](docs/CapCheck_Technical_Note.pdf) | Architecture, security controls, deployment and scaling |
+| [Technical note](docs/CapCheck_Technical_Note.pdf) | Architecture, security controls and deployment |
 | [Evaluation report](docs/CapCheck_Evaluation_Report.pdf) | How accuracy was measured, the full results and the limits |
 | [Sample output](samples) | The Excel working and Word note produced for Tonbo Imaging |
 
