@@ -119,7 +119,7 @@ export function Landing() {
         {[
           { n: <CountUp value={554} />, l: "pages of the Tonbo RHP read" },
           { n: <>~<CountUp value={30} /> s</>, l: "to read all five Tonbo documents" },
-          { n: <CountUp value={0} />, l: "wrong values marked verified, on 6 IPOs" },
+          { n: <CountUp value={0} />, l: "wrong values marked verified, on 10 IPOs" },
           { n: <CountUp value={9} />, l: "investment policy checks, with headroom" },
         ].map((m, k) => (
           <div key={k} className="metric" data-reveal style={d(k * 90)}>
