@@ -27,7 +27,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
       - run: pip install -e ".[dev]"
       - name: Lint
-        run: ruff check capcheck
+        run: ruff check .  # the code, the tests and the scripts
       - name: Tests
         run: python -m pytest
       - name: Database rules (append-only, maker-checker) on PostgreSQL 16
