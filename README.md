@@ -17,6 +17,7 @@ From an IPO prospectus to a checked Excel working and a draft committee note, wi
 </p>
 
 **[Open the live demonstration](https://dcf5te1lax01l.cloudfront.net)** (no password needed)
+&nbsp;·&nbsp; [Presentation](docs/CapCheck_Presentation.pdf) &nbsp;·&nbsp; [Technical note](docs/CapCheck_Technical_Note.pdf)
 &nbsp;·&nbsp; [Accuracy](docs/ACCURACY.md) &nbsp;·&nbsp; [AI models](docs/AI_MODELS.md) &nbsp;·&nbsp; [Sample output](samples)
 
 Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Working Automation
@@ -24,6 +25,15 @@ Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Workin
 <img src="docs/images/review.jpg" alt="Reviewing a value: the figure, the checks it passed and the page it was read from" width="900">
 
 </div>
+
+## Documents
+
+| Document | What it covers |
+|---|---|
+| [Presentation](docs/CapCheck_Presentation.pdf) | The problem, the product, the design and the results, in 19 slides |
+| [Technical note](docs/CapCheck_Technical_Note.pdf) | Architecture, security controls, deployment and scaling |
+| [Evaluation report](docs/CapCheck_Evaluation_Report.pdf) | How accuracy was measured, the full results and the limits |
+| [Sample output](samples) | The Excel working and Word note produced for Tonbo Imaging |
 
 ## Why
 
@@ -354,7 +364,7 @@ backend/
   eval/         answer keys
   scripts/      demonstration set-up, database tests
   tests/        unit tests (pytest)
-docs/           accuracy and AI model measurements, images
+docs/           presentation, technical note, evaluation report, accuracy and AI model pages, images
 samples/        the Excel working and note CapCheck made for Tonbo
 frontend/       React web app
 db/init/        least-privilege database roles
