@@ -1,0 +1,97 @@
+# Answer key: Adon Agro Commodities Limited, Red Herring Prospectus (dated June 20, 2026), an SME-platform issue.
+#
+# Written by hand from the page text (no CapCheck code) on 24 December 2026, with the reader code
+# frozen and before CapCheck was ever run on this document. That first run is the held-out result.
+# The reader was then improved on this document, so any later score is a development score.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value. Figures are in INR lakh. No holding or subsidiary company at
+# the reporting date (page 284), so the statements are standalone. The stub period is ten months, not annualised.
+# Left out on purpose: the peer table. Two different EPS figures are printed for some years, before and after the bonus issue; those years are left out.
+
+document: adon.pdf
+doc_type: rhp
+sha256: 0a577c1a2a11325455a20a5f4af72766ba8cd7714872b814f90130ee0957d82a
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Jan-2026: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 71,
+     values: {Jan-2026: "28716.20", FY25: "10303.55", FY24: "7256.71", FY23: "2233.48"}}
+  - {field: other_income, unit: INR lakh, page: 71,
+     values: {Jan-2026: "16.59", FY25: "0.47", FY24: "34.89", FY23: "0"}}
+  - {field: total_income, unit: INR lakh, page: 71,
+     values: {Jan-2026: "28732.79", FY25: "10304.02", FY24: "7291.60", FY23: "2233.48"}}
+  - {field: finance_costs, unit: INR lakh, page: 71,
+     values: {Jan-2026: "89.43", FY25: "12.78", FY24: "3.71", FY23: "0.16"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 71,
+     values: {Jan-2026: "123.28", FY25: "39.38", FY24: "24.72", FY23: "34.30"}}
+  - {field: total_expenses, unit: INR lakh, page: 71,
+     values: {Jan-2026: "25817.58", FY25: "9311.00", FY24: "7035.76", FY23: "2220.65"}}
+  - {field: profit_before_exceptional_items_and_tax, unit: INR lakh, page: 71,
+     values: {Jan-2026: "2915.21", FY25: "993.02", FY24: "255.84", FY23: "12.83"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 71,
+     values: {Jan-2026: "2915.21", FY25: "993.02", FY24: "255.84", FY23: "12.83"}}
+  - {field: pat, unit: INR lakh, page: 71,
+     values: {Jan-2026: "2155.07", FY25: "722.10", FY24: "178.97", FY23: "8.59"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 70,
+     values: {Jan-2026: "627.27", FY25: "300.00", FY24: "300.00", FY23: "10.00"}}
+  - {field: other_equity, unit: INR lakh, page: 70,
+     values: {Jan-2026: "3044.81", FY25: "917.02", FY24: "194.92", FY23: "15.95"}}
+  - {field: total_equity, unit: INR lakh, page: 70,
+     values: {Jan-2026: "3672.09", FY25: "1217.02", FY24: "494.92", FY23: "25.95"}}
+  - {field: total_assets, unit: INR lakh, page: 70,
+     values: {Jan-2026: "8642.94", FY25: "3910.54", FY24: "2022.31", FY23: "365.35"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 70,
+     values: {Jan-2026: "689.56", FY25: "437.01", FY24: "0", FY23: "0"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 70,
+     values: {Jan-2026: "329.57", FY25: "37.33", FY24: "695.84", FY23: "0"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 70,
+     values: {Jan-2026: "273.68", FY25: "282.10", FY24: "949.67", FY23: "100.84"}}
+  - {field: ebitda_reported, unit: INR lakh, page: 118,
+     values: {Jan-2026: "3127.92", FY25: "1045.17", FY24: "284.27", FY23: "47.29"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 118,
+     values: {Jan-2026: "10.89", FY25: "10.14", FY24: "3.92", FY23: "2.12"}}
+  - {field: pat_margin_reported, unit: percent, page: 118,
+     values: {Jan-2026: "7.50", FY25: "7.01", FY24: "2.47", FY23: "0.38"}}
+  - {field: roce_reported, unit: percent, page: 118,
+     values: {Jan-2026: "68.79", FY25: "60.65", FY24: "51.85", FY23: "49.87"}}
+  - {field: ronw_reported, unit: percent, page: 116,
+     values: {Jan-2026: "88.16", FY25: "84.36", FY24: "68.72", FY23: "40.09"}}
+  - {field: nav_per_share, unit: INR, page: 117,
+     values: {Jan-2026: "58.54", FY25: "40.57", FY24: "16.50", FY23: "25.95"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 115, value: "3.25"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 115, value: "3.25"}
+  - {field: weighted_average_ronw, unit: percent, page: 116, value: "71.77"}
+  - {field: peer_pe_highest, unit: x, page: 116, value: "114.29"}
+  - {field: peer_pe_lowest, unit: x, page: 116, value: "9.57"}
+  - {field: peer_average_pe, unit: x, page: 116, value: "61.93"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "6290000"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 92, value: "16727270"}
+  - {field: post_offer_shares, unit: count, page: 92, value: "23017270"}
+  - {field: face_value, unit: INR, page: 92, value: "10"}
+  - {field: incorporation_date, unit: date, page: 3, value: "2022-01-24"}
+  - {field: cin, unit: text, page: 1, value: "U51390MH2022PLC375413"}
+  - {field: company_secretary, unit: text, page: 1, value: "Snehal Gajanan Mhatre"}
+  - {field: promoters, unit: text, page: 1, value: "MR. NARAYANSWAMY VENKITKRISHNAN, MR. SHUBHAM RATAN SHARMA AND MRS. JIGISHA NARAYANSWAMY"}
+  - {field: registrar, unit: text, page: 1, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Galactico Corporate Services Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-29"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-01"}
+  - {field: designated_stock_exchange, unit: text, page: 1, value: "BSE Limited"}
+  - {field: listing_exchanges, unit: text, page: 1, value: "SME platform of BSE Limited"}
+  # Peer names and P/E, added on 24 December 2026 after the first run (they are not in its score).
+  - {field: peer_01_name, unit: text, page: 117, value: "Leo Dry Fruits & Spices Trading Limited"}
+  - {field: peer_01_pe, unit: x, page: 117, value: "9.57"}
+  - {field: peer_02_name, unit: text, page: 117, value: "Proventus Agrocom Limited"}
+  - {field: peer_02_pe, unit: x, page: 117, value: "114.29"}
+  - {field: peer_03_name, unit: text, page: 117, value: "Krishival Food Limited (Formerly Known as Empyrean Cashews Limited)"}
+  - {field: peer_03_pe, unit: x, page: 117, value: "50.74"}

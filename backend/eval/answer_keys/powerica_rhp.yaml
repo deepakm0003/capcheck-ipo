@@ -1,0 +1,76 @@
+# Answer key: Powerica Limited, Red Herring Prospectus (dated March 17, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: powerica.pdf
+doc_type: rhp
+sha256: d357838f19500e6d351e52952144223848c4c7f6eeeaad28b1f194a5eef6f3a1
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2025: consolidated
+  FY25: consolidated
+  FY24: consolidated
+  FY23: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR crore, page: 92,
+     values: {Sep-2025: "1447.44", FY25: "2653.27", FY24: "2210.00", FY23: "2378.26"}}
+  - {field: other_income, unit: INR crore, page: 92,
+     values: {Sep-2025: "27.43", FY25: "57.66", FY24: "146.77", FY23: "44.16"}}
+  - {field: total_income, unit: INR crore, page: 92,
+     values: {Sep-2025: "1474.87", FY25: "2710.93", FY24: "2356.77", FY23: "2422.42"}}
+  - {field: finance_costs, unit: INR crore, page: 92,
+     values: {Sep-2025: "12.37", FY25: "32.20", FY24: "40.53", FY23: "56.01"}}
+  - {field: depreciation_amortisation, unit: INR crore, page: 92,
+     values: {Sep-2025: "53.93", FY25: "116.46", FY24: "127.98", FY23: "135.51"}}
+  - {field: total_expenses, unit: INR crore, page: 92,
+     values: {Sep-2025: "1300.00", FY25: "2465.30", FY24: "2016.04", FY23: "2222.38"}}
+  - {field: profit_before_tax, unit: INR crore, page: 92,
+     values: {Sep-2025: "181.55", FY25: "254.66", FY24: "340.71", FY23: "185.85"}}
+  - {field: pat, unit: INR crore, page: 92,
+     values: {Sep-2025: "134.55", FY25: "175.83", FY24: "226.11", FY23: "106.45"}}
+  - {field: eps_basic, unit: INR, page: 92,
+     values: {Sep-2025: "11.74", FY25: "15.26", FY24: "18.46", FY23: "6.32"}}
+  - {field: eps_diluted, unit: INR, page: 92,
+     values: {Sep-2025: "11.74", FY25: "15.26", FY24: "18.46", FY23: "6.32"}}
+  - {field: equity_share_capital, unit: INR crore, page: 91,
+     values: {Sep-2025: "54.41", FY25: "13.60", FY24: "13.60", FY23: "16.70"}}
+  - {field: other_equity, unit: INR crore, page: 91,
+     values: {Sep-2025: "1158.99", FY25: "1070.95", FY24: "898.67", FY23: "777.88"}}
+  - {field: total_equity, unit: INR crore, page: 91,
+     values: {Sep-2025: "1226.49", FY25: "1093.76", FY24: "912.09", FY23: "794.58"}}
+  - {field: total_assets, unit: INR crore, page: 91,
+     values: {Sep-2025: "2729.73", FY25: "2414.83", FY24: "2084.91", FY23: "2125.81"}}
+  - {field: long_term_borrowings, unit: INR crore, page: 91,
+     values: {Sep-2025: "506.09", FY25: "235.77", FY24: "135.62", FY23: "55.60"}}
+  - {field: short_term_borrowings, unit: INR crore, page: 91,
+     values: {Sep-2025: "65.86", FY25: "65.03", FY24: "41.90", FY23: "223.28"}}
+  - {field: cash_and_bank_balances, unit: INR crore, page: 91,
+     values: {Sep-2025: "54.81", FY25: "21.40", FY24: "25.17", FY23: "23.33"}}
+  - {field: ronw_reported, unit: percent, page: 134,
+     values: {Sep-2025: "10.62", FY25: "15.37", FY24: "24.80", FY23: "13.40"}}
+  - {field: nav_per_share, unit: INR, page: 134,
+     values: {Sep-2025: "111.60", FY25: "99.76", FY24: "83.85", FY23: "59.46"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 133, value: "14.84"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 133, value: "14.84"}
+  - {field: weighted_average_ronw, unit: percent, page: 134, value: "18.18"}
+  - {field: peer_pe_highest, unit: x, page: 134, value: "129.40"}
+  - {field: peer_pe_lowest, unit: x, page: 134, value: "43.24"}
+  - {field: peer_average_pe, unit: x, page: 134, value: "77.81"}
+  - {field: fresh_issue_shares, unit: count, page: 88, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 88, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 88, value: "108825400"}
+  - {field: post_offer_shares, unit: count, page: 88, value: "[●]"}
+  - {field: face_value, unit: INR, page: 88, value: "5"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U31100MH1984PLC032825"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "ICICI Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2026-03-23"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2026-03-24"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2026-03-27"}

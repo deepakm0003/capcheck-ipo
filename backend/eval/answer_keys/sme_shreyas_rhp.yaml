@@ -1,0 +1,92 @@
+# Answer key: Shreyas Fabtech Limited, Red Herring Prospectus (dated November 27, 2026), an SME-platform issue.
+#
+# Written by hand from the page text (no CapCheck code) on 24 December 2026, with the reader code
+# frozen and before CapCheck was ever run on this document. That first run is the held-out result.
+# The reader was then improved on this document, so any later score is a development score.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value. Figures are in INR lakh. The auditor's report (page 228) says the
+# restated statements are consolidated for all four periods. The stub period is three months, not annualised.
+# Left out on purpose: total equity (no total is printed in the statement), the single peer's row, the PAT of the
+# two latest periods (printed before and after minority interest), and EPS, NAV and their weighted averages for years
+# printed twice, before and after the bonus issue.
+
+document: shreyas.pdf
+doc_type: rhp
+sha256: 141d334747adaf63b92d3c4386f2502a2b566ba52486a579db4904cbd68a2c05
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Jun-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 72,
+     values: {Jun-2026: "1668.73", FY26: "6480.97", FY25: "7554.76", FY24: "3526.89"}}
+  - {field: other_income, unit: INR lakh, page: 72,
+     values: {Jun-2026: "148.17", FY26: "222.68", FY25: "189.47", FY24: "36.46"}}
+  - {field: total_income, unit: INR lakh, page: 72,
+     values: {Jun-2026: "1816.90", FY26: "6703.65", FY25: "7744.23", FY24: "3563.34"}}
+  - {field: finance_costs, unit: INR lakh, page: 72,
+     values: {Jun-2026: "43.81", FY26: "118.03", FY25: "26.62", FY24: "15.42"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 72,
+     values: {Jun-2026: "47.16", FY26: "188.90", FY25: "75.08", FY24: "52.03"}}
+  - {field: total_expenses, unit: INR lakh, page: 72,
+     values: {Jun-2026: "1484.06", FY26: "4939.83", FY25: "6497.17", FY24: "2895.70"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 72,
+     values: {Jun-2026: "332.83", FY26: "1763.82", FY25: "1247.06", FY24: "667.65"}}
+  - {field: pat, unit: INR lakh, page: 72,
+     values: {FY25: "920.01", FY24: "490.63"}}
+  - {field: eps_basic, unit: INR, page: 72,
+     values: {Jun-2026: "1.65", FY26: "8.82"}}
+  - {field: eps_diluted, unit: INR, page: 72,
+     values: {Jun-2026: "1.65", FY26: "8.82"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 71,
+     values: {Jun-2026: "1484.30", FY26: "1484.30", FY25: "934.56", FY24: "934.56"}}
+  - {field: other_equity, unit: INR lakh, page: 71,
+     values: {Jun-2026: "2614.06", FY26: "2394.39", FY25: "1634.70", FY24: "714.70"}}
+  - {field: total_assets, unit: INR lakh, page: 71,
+     values: {Jun-2026: "6850.47", FY26: "6763.74", FY25: "4060.14", FY24: "2958.82"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 71,
+     values: {Jun-2026: "16.38", FY26: "21.57", FY25: "53.48", FY24: "0"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 71,
+     values: {Jun-2026: "1585.57", FY26: "1544.51", FY25: "582.94", FY24: "456.13"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 71,
+     values: {Jun-2026: "1061.66", FY26: "1137.54", FY25: "662.73", FY24: "462.98"}}
+  - {field: ebitda_reported, unit: INR lakh, page: 118,
+     values: {Jun-2026: "275.63", FY26: "1848.06", FY25: "1159.29", FY24: "698.64"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 118,
+     values: {Jun-2026: "16.52", FY26: "28.52", FY25: "15.35", FY24: "19.81"}}
+  - {field: pat_margin_reported, unit: percent, page: 118,
+     values: {Jun-2026: "14.69", FY26: "20.20", FY25: "12.18", FY24: "13.91"}}
+  - {field: roe_reported, unit: percent, page: 119,
+     values: {Jun-2026: "6.15", FY26: "40.60", FY25: "43.62", FY24: "59.56"}}
+  - {field: roce_reported, unit: percent, page: 119,
+     values: {Jun-2026: "7.02", FY26: "37.02", FY25: "39.45", FY24: "32.45"}}
+  - {field: ronw_reported, unit: percent, page: 117,
+     values: {Jun-2026: "6.15", FY26: "40.60", FY25: "43.62", FY24: "59.56"}}
+  - {field: nav_per_share, unit: INR, page: 117,
+     values: {Jun-2026: "27.61", FY26: "26.13"}}
+  - {field: weighted_average_ronw, unit: percent, page: 117, value: "44.77"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "5772000"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 95, value: "14842953"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: incorporation_date, unit: date, page: 2, value: "2022-10-04"}
+  - {field: cin, unit: text, page: 1, value: "U28999MH2022PLC391593"}
+  - {field: company_secretary, unit: text, page: 1, value: "Manisha Issrani"}
+  - {field: promoters, unit: text, page: 1, value: "MR. SHREYAS KANTILAL PATEL, MRS. USHMA SHREYAS PATEL, MR. RAKESH VITHALRAO DEORE, MR. ARJAV SHREYAS PATEL AND MRS. KSHAMA ANIL BHATNAGAR"}
+  - {field: registrar, unit: text, page: 1, value: "MUFG INTIME INDIA PRIVATE LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "GRETEX CORPORATE SERVICES LIMITED"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-12-04"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-12-07"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-12-09"}
+  - {field: designated_stock_exchange, unit: text, page: 1, value: "National Stock Exchange of India Limited"}
+  - {field: listing_exchanges, unit: text, page: 1, value: "Emerge Platform of National Stock Exchange of India Limited"}
+  # Peer names and P/E, added on 24 December 2026 after the first run (they are not in its score).
+  - {field: peer_01_name, unit: text, page: 118, value: "Sambhv Steel Tubes Limited"}
+  - {field: peer_01_pe, unit: x, page: 118, value: "24.76"}

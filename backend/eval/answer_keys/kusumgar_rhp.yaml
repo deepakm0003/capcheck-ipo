@@ -1,0 +1,69 @@
+# Answer key: Kusumgar Limited, Red Herring Prospectus (dated July 1, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: kusumgar.pdf
+doc_type: rhp
+sha256: e474d18ee260f94c12f1ff5c50cf23d28b61983af13f037d4a77c7baa8d0660a
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 78,
+     values: {FY26: "6920.03", FY25: "7789.97", FY24: "4679.08"}}
+  - {field: other_income, unit: INR million, page: 78,
+     values: {FY26: "197.75", FY25: "112.15", FY24: "66.43"}}
+  - {field: total_income, unit: INR million, page: 78,
+     values: {FY26: "7117.78", FY25: "7902.12", FY24: "4745.51"}}
+  - {field: finance_costs, unit: INR million, page: 78,
+     values: {FY26: "259.78", FY25: "146.31", FY24: "63.22"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 78,
+     values: {FY26: "466.89", FY25: "341.90", FY24: "170.97"}}
+  - {field: total_expenses, unit: INR million, page: 78,
+     values: {FY26: "5768.20", FY25: "6394.29", FY24: "3594.80"}}
+  - {field: profit_before_tax, unit: INR million, page: 78,
+     values: {FY26: "1349.58", FY25: "1507.83", FY24: "1150.71"}}
+  - {field: pat, unit: INR million, page: 78,
+     values: {FY26: "982.00", FY25: "1119.88", FY24: "843.96"}}
+  - {field: eps_basic, unit: INR, page: 78,
+     values: {FY26: "9.68", FY25: "11.03", FY24: "8.32"}}
+  - {field: eps_diluted, unit: INR, page: 78,
+     values: {FY26: "9.31", FY25: "10.81", FY24: "8.32"}}
+  - {field: equity_share_capital, unit: INR million, page: 76,
+     values: {FY26: "119.00", FY25: "101.49", FY24: "19.90"}}
+  - {field: other_equity, unit: INR million, page: 76,
+     values: {FY26: "4910.54", FY25: "2476.03", FY24: "1383.69"}}
+  - {field: total_equity, unit: INR million, page: 76,
+     values: {FY26: "5029.54", FY25: "2577.52", FY24: "1403.59"}}
+  - {field: total_assets, unit: INR million, page: 76,
+     values: {FY26: "9050.72", FY25: "6323.98", FY24: "5847.41"}}
+  - {field: long_term_borrowings, unit: INR million, page: 76,
+     values: {FY26: "851.19", FY25: "757.64", FY24: "348.05"}}
+  - {field: short_term_borrowings, unit: INR million, page: 76,
+     values: {FY26: "1384.63", FY25: "1707.37", FY24: "417.28"}}
+  - {field: cash_and_bank_balances, unit: INR million, page: 76,
+     values: {FY26: "268.29", FY25: "304.94", FY24: "326.80"}}
+  - {field: ronw_reported, unit: percent, page: 121,
+     values: {FY26: "25.82", FY25: "56.26", FY24: "86.13"}}
+  - {field: nav_per_share, unit: INR, page: 121,
+     values: {FY26: "49.56"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 120, value: "9.90"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 120, value: "9.65"}
+  - {field: weighted_average_ronw, unit: percent, page: 121, value: "46.02"}
+  - {field: peer_pe_highest, unit: x, page: 121, value: "43.77"}
+  - {field: peer_pe_lowest, unit: x, page: 121, value: "32.72"}
+  - {field: peer_average_pe, unit: x, page: 121, value: "39.80"}
+  - {field: offer_for_sale_shares, unit: count, page: 73, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 73, value: "104991372"}
+  - {field: post_offer_shares, unit: count, page: 73, value: "104991372"}
+  - {field: face_value, unit: INR, page: 73, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U65990MH1990PLC056871"}
+  - {field: registrar, unit: text, page: 3, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Axis Capital Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2026-07-07"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2026-07-08"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2026-07-10"}

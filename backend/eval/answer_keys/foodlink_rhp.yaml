@@ -1,0 +1,71 @@
+# Answer key: Foodlink F&B Holdings (India) Limited, Red Herring Prospectus (dated November 19, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: foodlink.pdf
+doc_type: rhp
+sha256: aea74a0811bdf223c4373a0c03d8b48e811fb76f9e7f2345810e188adc2e00f9
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 96,
+     values: {Sep-2026: "2198.25", FY26: "5674.99", FY25: "4508.61", FY24: "3771.93"}}
+  - {field: other_income, unit: INR million, page: 96,
+     values: {Sep-2026: "23.53", FY26: "47.57", FY25: "45.35", FY24: "29.78"}}
+  - {field: total_income, unit: INR million, page: 96,
+     values: {Sep-2026: "2221.78", FY26: "5722.56", FY25: "4553.96", FY24: "3801.71"}}
+  - {field: finance_costs, unit: INR million, page: 96,
+     values: {Sep-2026: "63.46", FY26: "131.79", FY25: "128.60", FY24: "110.81"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 96,
+     values: {Sep-2026: "264.66", FY26: "410.15", FY25: "410.94", FY24: "409.71"}}
+  - {field: total_expenses, unit: INR million, page: 96,
+     values: {Sep-2026: "2364.83", FY26: "5421.89", FY25: "4433.65", FY24: "3986.16"}}
+  - {field: profit_before_tax, unit: INR million, page: 96,
+     values: {Sep-2026: "-143.05", FY26: "289.96", FY25: "120.31", FY24: "-184.45"}}
+  - {field: pat, unit: INR million, page: 96,
+     values: {Sep-2026: "-161.50", FY26: "291.07", FY25: "142.61", FY24: "-153.52"}}
+  - {field: eps_basic, unit: INR, page: 96,
+     values: {Sep-2026: "-3.09", FY26: "5.58", FY25: "2.88", FY24: "-3.10"}}
+  - {field: eps_diluted, unit: INR, page: 96,
+     values: {Sep-2026: "-3.09", FY26: "5.48", FY25: "2.83", FY24: "-3.10"}}
+  - {field: equity_share_capital, unit: INR million, page: 94,
+     values: {Sep-2026: "104.60", FY26: "104.60", FY25: "99.65", FY24: "16.52"}}
+  - {field: other_equity, unit: INR million, page: 94,
+     values: {Sep-2026: "2055.54", FY26: "2188.94", FY25: "962.55", FY24: "779.38"}}
+  - {field: total_equity, unit: INR million, page: 94,
+     values: {Sep-2026: "2160.14", FY26: "2293.54", FY25: "1062.20", FY24: "795.90"}}
+  - {field: total_assets, unit: INR million, page: 94,
+     values: {Sep-2026: "4439.94", FY26: "4543.16", FY25: "3185.92", FY24: "2681.34"}}
+  - {field: long_term_borrowings, unit: INR million, page: 94,
+     values: {Sep-2026: "60.21", FY26: "83.75", FY25: "117.36", FY24: "94.88"}}
+  - {field: short_term_borrowings, unit: INR million, page: 94,
+     values: {Sep-2026: "163.60", FY26: "159.13", FY25: "241.39", FY24: "258.11"}}
+  - {field: ronw_reported, unit: percent, page: 181,
+     values: {Sep-2026: "-7.25", FY26: "17.35", FY25: "15.35", FY24: "-17.88"}}
+  - {field: nav_per_share, unit: INR, page: 181,
+     values: {Sep-2026: "41.30", FY26: "44.00"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 180, value: "3.23"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 180, value: "3.17"}
+  - {field: weighted_average_ronw, unit: percent, page: 181, value: "10.81"}
+  - {field: fresh_issue_shares, unit: count, page: 89, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 89, value: "8835382"}
+  - {field: issued_capital_shares, unit: count, page: 89, value: "52298600"}
+  - {field: post_offer_shares, unit: count, page: 89, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "2"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "75"}
+  - {field: cin, unit: text, page: 1, value: "U74120MH2015PLC269627"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Equirus Capital Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-11-25"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-11-26"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-11-30"}

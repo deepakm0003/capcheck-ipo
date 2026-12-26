@@ -43,7 +43,7 @@ export function IpoWorkspace() {
         <Route path="review" element={<Review ipoId={ipoId} />} />
         <Route path="decision" element={<Decision ipoId={ipoId} />} />
         <Route path="note" element={<Note ipoId={ipoId} />} />
-        <Route path="*" element={<Navigate to="review" replace />} />
+        <Route path="*" element={<Navigate to={`/ipos/${ipoId}/review`} replace />} />
       </Routes>
     </div>
   );

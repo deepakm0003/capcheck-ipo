@@ -119,7 +119,7 @@ export function Landing() {
         {[
           { n: <CountUp value={554} />, l: "pages of the Tonbo RHP read" },
           { n: <>~<CountUp value={30} /> s</>, l: "to read all five Tonbo documents" },
-          { n: <CountUp value={0} />, l: "wrong values marked verified, on 10 IPOs" },
+          { n: <CountUp value={0} />, l: "wrong values marked verified, on 72 IPOs" },
           { n: <CountUp value={9} />, l: "investment policy checks, with headroom" },
         ].map((m, k) => (
           <div key={k} className="metric" data-reveal style={d(k * 90)}>
@@ -220,24 +220,23 @@ export function Landing() {
       <section className="section">
         <h2 data-reveal>Measured, not claimed</h2>
         <p className="muted" data-reveal>
-          Scored on 19 and 20 December 2026 against hand-built answer keys for ten IPOs: 1,797 values. Nine were used
-          to improve the extractor. The tenth, Sagar Defence, was scored once before CapCheck had seen it: 63.7% of
-          its 165 values were verified automatically, 96.8% were right or sent to a person, and none was verified
-          wrongly. The unseen RHP before it was harder: 32.0%, 80.7%, and 3 company names verified wrongly, since
-          fixed.
+          Scored in December 2026 against written answer keys for 72 IPOs, 37 of them SME: 6,517 answers. A new
+          layout is harder, so first runs are reported too. On 18 prospectuses CapCheck had never seen, 93.0% of the
+          mandatory fields were read correctly and 82.3% of all values were verified automatically. 2 wrong
+          values were marked verified in that run, and 9 in the first one on 25 files. The causes are fixed.
         </p>
         <div className="grid3">
           <div className="card stat-card lift" data-reveal style={d(0)}>
-            <div className="stat"><CountUp value={510} /><span className="dim"> / 510</span></div>
-            <p className="muted">Tonbo values extracted correctly or sent to a person</p>
+            <div className="stat"><CountUp value={6038} /><span className="dim"> / 6,517</span></div>
+            <p className="muted">answers read correctly and verified automatically today, across all 72 IPOs</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(120)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 1,797</span></div>
-            <p className="muted">wrong values marked verified today, across all ten IPOs</p>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 6,038</span></div>
+            <p className="muted">of those verified values are wrong</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(240)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 165</span></div>
-            <p className="muted">wrong values marked verified on the latest RHP CapCheck had never seen</p>
+            <div className="stat"><CountUp value={2} /><span className="dim"> / 1,077</span></div>
+            <p className="muted">verified values were wrong on the latest 18 prospectuses it had never seen, since fixed</p>
           </div>
         </div>
       </section>

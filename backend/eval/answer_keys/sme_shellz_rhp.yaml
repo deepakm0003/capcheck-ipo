@@ -1,0 +1,72 @@
+# Answer key: Shellz India Limited, Red Herring Prospectus (dated October 11, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_shellz.pdf
+doc_type: rhp
+sha256: fc21687b296d96ebb6eccd3a0c201ed31ab06d3e26cdd659e4d7dc786d416806
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2026: consolidated
+  FY26: consolidated
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 85,
+     values: {Jun-2026: "4724.10", FY26: "19261.52", FY25: "18697.32", FY24: "16241.26"}}
+  - {field: other_income, unit: INR lakh, page: 85,
+     values: {Jun-2026: "19.00", FY26: "56.61", FY25: "41.93", FY24: "39.48"}}
+  - {field: total_income, unit: INR lakh, page: 85,
+     values: {Jun-2026: "4743.10", FY26: "19318.13", FY25: "18739.24", FY24: "16280.74"}}
+  - {field: finance_costs, unit: INR lakh, page: 85,
+     values: {Jun-2026: "229.76", FY26: "930.15", FY25: "850.26", FY24: "827.41"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 85,
+     values: {Jun-2026: "77.91", FY26: "360.17", FY25: "383.78", FY24: "411.33"}}
+  - {field: total_expenses, unit: INR lakh, page: 85,
+     values: {Jun-2026: "4159.73", FY26: "17388.65", FY25: "17477.08", FY24: "15483.72"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 85,
+     values: {Jun-2026: "583.37", FY26: "1929.48", FY25: "1262.16", FY24: "797.02"}}
+  - {field: pat, unit: INR lakh, page: 85,
+     values: {Jun-2026: "407.88", FY26: "1337.05", FY25: "830.20", FY24: "525.45"}}
+  - {field: eps_basic, unit: INR, page: 85,
+     values: {Jun-2026: "4.68", FY26: "15.37"}}
+  - {field: eps_diluted, unit: INR, page: 85,
+     values: {Jun-2026: "4.68", FY26: "15.37"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 84,
+     values: {Jun-2026: "871.67", FY26: "871.67", FY25: "69.28", FY24: "64.00"}}
+  - {field: other_equity, unit: INR lakh, page: 84,
+     values: {Jun-2026: "5431.45", FY26: "5023.57", FY25: "3988.91", FY24: "2635.41"}}
+  - {field: total_equity, unit: INR lakh, page: 84,
+     values: {Jun-2026: "6303.12", FY26: "5895.24", FY25: "4058.20", FY24: "2699.41"}}
+  - {field: total_assets, unit: INR lakh, page: 84,
+     values: {Jun-2026: "22935.76", FY26: "21372.45", FY25: "16736.20", FY24: "14703.61"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 84,
+     values: {Jun-2026: "4980.62", FY26: "4597.87", FY25: "2117.04", FY24: "2635.05"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 84,
+     values: {Jun-2026: "5875.69", FY26: "5484.70", FY25: "5701.43", FY24: "4457.56"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 84,
+     values: {Jun-2026: "61.24", FY26: "114.16", FY25: "2.18", FY24: "171.10"}}
+  - {field: ronw_reported, unit: percent, page: 132,
+     values: {Jun-2026: "6.47", FY26: "22.68", FY25: "20.46", FY24: "19.47"}}
+  - {field: nav_per_share, unit: INR, page: 132,
+     values: {Jun-2026: "72.31", FY26: "67.63"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 131, value: "11.90"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 131, value: "11.90"}
+  - {field: weighted_average_ronw, unit: percent, page: 132, value: "21.40"}
+  - {field: fresh_issue_shares, unit: count, page: 82, value: "3350400"}
+  - {field: issued_capital_shares, unit: count, page: 82, value: "8716704"}
+  - {field: post_offer_shares, unit: count, page: 82, value: "[●]"}
+  - {field: face_value, unit: INR, page: 3, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U15490DL2012PLC235397"}
+  - {field: registrar, unit: text, page: 3, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Socradamus Capital Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2026-10-14"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2026-10-15"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2026-10-19"}

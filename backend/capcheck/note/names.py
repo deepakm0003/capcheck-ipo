@@ -20,6 +20,7 @@ FIELD_NAMES: dict[str, str] = {
     "long_term_borrowings": "Long-term borrowings",
     "short_term_borrowings": "Short-term borrowings",
     "cash_and_bank_balances": "Cash and bank balances",
+    "cash_from_operations": "Net cash from operating activities",
     "ebitda_reported": "EBITDA (as reported)",
     "pat_margin_reported": "PAT margin (as reported)",
     "roe_reported": "Return on equity (as reported)",
@@ -68,6 +69,8 @@ FIELD_NAMES: dict[str, str] = {
     "passage_history": "Company history, as printed",
     **{f"strength_{i:02d}": f"Competitive strength {i}" for i in range(1, 13)},
     **{f"strategy_{i:02d}": f"Business strategy {i}" for i in range(1, 13)},
+    **{f"object_{i:02d}": f"Use of the money {i}, as printed" for i in range(1, 10)},
+    **{f"risk_{i:02d}": f"Risk factor {i}, as printed" for i in range(1, 200)},
     **{f"director_{i:02d}_{cell}": f"Director {i}, {label}" for i in range(1, 16) for cell, label in (
         ("name", "name"), ("designation", "designation"), ("din", "DIN"), ("profile", "brief profile"))},
     **{f"promoter_{i:02d}_{cell}": f"Promoter {i}, {label}" for i in range(1, 11) for cell, label in (

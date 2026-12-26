@@ -1,0 +1,75 @@
+# Answer key: Finbud Financial Services Limited, Red Herring Prospectus (dated October 28, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_finbud.pdf
+doc_type: rhp
+sha256: 625fd4f2ef002eb22b6f404e35c8e08f7436a6cdc16c925a386c54d05b376b47
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jul-2025: consolidated
+  FY25: consolidated
+  FY24: consolidated
+  FY23: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 57,
+     values: {Jul-2025: "8576.37", FY25: "22328.28", FY24: "19023.97", FY23: "13547.82"}}
+  - {field: other_income, unit: INR lakh, page: 57,
+     values: {Jul-2025: "5.42", FY25: "22.12", FY24: "3.91", FY23: "8.98"}}
+  - {field: total_income, unit: INR lakh, page: 57,
+     values: {Jul-2025: "8581.79", FY25: "22350.41", FY24: "19027.88", FY23: "13556.80"}}
+  - {field: finance_costs, unit: INR lakh, page: 57,
+     values: {Jul-2025: "76.69", FY25: "141.20", FY24: "115.38", FY23: "98.38"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 57,
+     values: {Jul-2025: "44.31", FY25: "151.88", FY24: "145.06", FY23: "90.42"}}
+  - {field: total_expenses, unit: INR lakh, page: 57,
+     values: {Jul-2025: "8109.97", FY25: "21155.26", FY24: "18225.48", FY23: "13313.47"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 57,
+     values: {Jul-2025: "471.82", FY25: "1195.15", FY24: "802.40", FY23: "243.33"}}
+  - {field: pat, unit: INR lakh, page: 57,
+     values: {Jul-2025: "332.93", FY25: "849.68", FY24: "565.78", FY23: "183.32"}}
+  - {field: eps_basic, unit: INR, page: 57,
+     values: {Jul-2025: "2.38", FY25: "6.07", FY24: "4.04", FY23: "1.31"}}
+  - {field: eps_diluted, unit: INR, page: 57,
+     values: {Jul-2025: "2.38", FY25: "6.07", FY24: "4.04", FY23: "1.31"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 56,
+     values: {Jul-2025: "1400.15", FY25: "1400.15", FY24: "1.57", FY23: "1.57"}}
+  - {field: other_equity, unit: INR lakh, page: 56,
+     values: {Jul-2025: "2530.94", FY25: "2197.99", FY24: "1177.47", FY23: "611.70"}}
+  - {field: total_equity, unit: INR lakh, page: 56,
+     values: {Jul-2025: "3931.08", FY25: "3598.14", FY24: "1179.04", FY23: "613.27"}}
+  - {field: total_assets, unit: INR lakh, page: 56,
+     values: {Jul-2025: "7611.73", FY25: "6893.22", FY24: "4496.67", FY23: "2747.24"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 56,
+     values: {Jul-2025: "350.98", FY25: "340.11", FY24: "525.50", FY23: "619.02"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 56,
+     values: {Jul-2025: "1697.31", FY25: "1510.94", FY24: "717.04", FY23: "120.75"}}
+  - {field: ronw_reported, unit: percent, page: 114,
+     values: {Jul-2025: "8.47", FY25: "23.61", FY24: "47.99", FY23: "29.89"}}
+  - {field: nav_per_share, unit: INR, page: 114,
+     values: {FY25: "25.70"}}
+  - {field: nav_per_share, unit: INR, page: 115,
+     values: {Jul-2025: "28.08", FY24: "8.42", FY23: "4.38"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 113, value: "4.60"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 113, value: "4.60"}
+  - {field: weighted_average_ronw, unit: percent, page: 114, value: "32.78"}
+  - {field: peer_pe_highest, unit: x, page: 114, value: "236.08"}
+  - {field: peer_pe_lowest, unit: x, page: 114, value: "7.79"}
+  - {field: peer_average_pe, unit: x, page: 114, value: "92.29"}
+  - {field: fresh_issue_shares, unit: count, page: 53, value: "5048000"}
+  - {field: issued_capital_shares, unit: count, page: 53, value: "14001480"}
+  - {field: post_offer_shares, unit: count, page: 53, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 1, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U67190KA2012PLC064767"}
+  - {field: registrar, unit: text, page: 1, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "SKI Capital Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-11-04"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-11-06"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-11-10"}

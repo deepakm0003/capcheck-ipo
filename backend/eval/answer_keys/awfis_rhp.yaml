@@ -1,0 +1,69 @@
+# Answer key: Awfis Space Solutions Limited, Red Herring Prospectus (dated May 14, 2024).
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: awfis.pdf
+doc_type: rhp
+sha256: 782aeddb2d01f265164250169bf46641ca033b5f34a08ff35a36622ebae0d590
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY21: consolidated
+  FY22: consolidated
+  FY23: consolidated
+  Dec-2023: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 78,
+     values: {FY21: "1783.60", FY22: "2570.45", FY23: "5452.82", Dec-2023: "6164.99"}}
+  - {field: other_income, unit: INR million, page: 78,
+     values: {FY21: "376.60", FY22: "216.71", FY23: "205.05", Dec-2023: "171.95"}}
+  - {field: total_income, unit: INR million, page: 78,
+     values: {FY21: "2160.20", FY22: "2787.16", FY23: "5657.87", Dec-2023: "6336.94"}}
+  - {field: finance_costs, unit: INR million, page: 78,
+     values: {FY21: "465.55", FY22: "487.19", FY23: "727.21", Dec-2023: "691.58"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 78,
+     values: {FY21: "868.36", FY22: "984.33", FY23: "1499.79", Dec-2023: "1452.83"}}
+  - {field: total_expenses, unit: INR million, page: 78,
+     values: {FY21: "2586.62", FY22: "3358.72", FY23: "6124.24", Dec-2023: "6526.36"}}
+  - {field: profit_before_tax, unit: INR million, page: 78,
+     values: {FY21: "-426.42", FY22: "-571.56", FY23: "-466.37", Dec-2023: "-189.42"}}
+  - {field: pat, unit: INR million, page: 78,
+     values: {FY21: "-426.42", FY22: "-571.56", FY23: "-466.37", Dec-2023: "-189.42"}}
+  - {field: eps_basic, unit: INR, page: 78,
+     values: {FY21: "-8.38", FY22: "-10.68", FY23: "-8.11", Dec-2023: "-3.05"}}
+  - {field: eps_diluted, unit: INR, page: 78,
+     values: {FY21: "-8.38", FY22: "-10.68", FY23: "-8.11", Dec-2023: "-3.05"}}
+  - {field: equity_share_capital, unit: INR million, page: 76,
+     values: {FY21: "301.34", FY22: "301.34", FY23: "301.34", Dec-2023: "191.52"}}
+  - {field: other_equity, unit: INR million, page: 76,
+     values: {FY21: "1206.19", FY22: "645.87", FY23: "1392.30", Dec-2023: "2280.33"}}
+  - {field: total_equity, unit: INR million, page: 76,
+     values: {FY21: "1507.53", FY22: "947.21", FY23: "1693.64", Dec-2023: "2471.85"}}
+  - {field: total_assets, unit: INR million, page: 76,
+     values: {FY21: "5085.81", FY22: "5596.88", FY23: "9306.05", Dec-2023: "13522.45"}}
+  - {field: long_term_borrowings, unit: INR million, page: 76,
+     values: {FY21: "2.95", FY22: "78.08", FY23: "39.69", Dec-2023: "175.03"}}
+  - {field: short_term_borrowings, unit: INR million, page: 77,
+     values: {FY21: "26.72", FY22: "42.99", FY23: "69.54", Dec-2023: "62.17"}}
+  - {field: ronw_reported, unit: percent, page: 135,
+     values: {FY21: "-28.29", FY22: "-60.34", FY23: "-27.54"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 134, value: "-9.01"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 134, value: "-9.01"}
+  - {field: weighted_average_ronw, unit: percent, page: 135, value: "-38.60"}
+  - {field: fresh_issue_shares, unit: count, page: 74, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 74, value: "12295699"}
+  - {field: issued_capital_shares, unit: count, page: 74, value: "66075779"}
+  - {field: post_offer_shares, unit: count, page: 74, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "75"}
+  - {field: cin, unit: text, page: 1, value: "U74999DL2014PLC274236"}
+  - {field: registrar, unit: text, page: 2, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "ICICI Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2024-05-21"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2024-05-22"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2024-05-27"}

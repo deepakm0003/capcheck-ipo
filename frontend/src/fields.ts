@@ -17,6 +17,7 @@ const NAMES: Record<string, string> = {
   long_term_borrowings: "Long-term borrowings",
   short_term_borrowings: "Short-term borrowings",
   cash_and_bank_balances: "Cash and bank balances",
+  cash_from_operations: "Net cash from operating activities",
   ebitda_reported: "EBITDA (as reported)",
   pat_margin_reported: "PAT margin (as reported)",
   roe_reported: "Return on equity (as reported)",
@@ -69,6 +70,10 @@ const NAMES: Record<string, string> = {
   ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => i + 1).flatMap((n) => [
     [`strength_${String(n).padStart(2, "0")}`, `Competitive strength ${n}`],
     [`strategy_${String(n).padStart(2, "0")}`, `Business strategy ${n}`]])),
+  ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => i + 1).map((n) => [
+    `object_${String(n).padStart(2, "0")}`, `Use of the money ${n}, as printed`])),
+  ...Object.fromEntries(Array.from({ length: 199 }, (_, i) => i + 1).map((n) => [
+    `risk_${String(n).padStart(2, "0")}`, `Risk factor ${n}, as printed`])),
   ...Object.fromEntries(Array.from({ length: 15 }, (_, i) => i + 1).flatMap((n) => Object.entries({
     name: "name", designation: "designation", din: "DIN", profile: "brief profile",
   }).map(([cell, label]) => [`director_${String(n).padStart(2, "0")}_${cell}`, `Director ${n}, ${label}`]))),

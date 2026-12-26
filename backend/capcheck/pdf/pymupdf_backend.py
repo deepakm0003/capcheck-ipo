@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import re
+from math import floor
 
 import pymupdf
 
@@ -42,6 +43,26 @@ def _style_of(bbox: BBox, styles: list[tuple[BBox, float, bool]]) -> tuple[float
     heavy = sum(o for o, _, bold in cover if bold)
     light = sum(o for o, _, bold in cover if not bold)
     return max(cover)[1], heavy > light
+
+
+_BAND_HEIGHT = 8.0  # points; about one line of text
+
+
+def _by_height(styles: list[tuple[BBox, float, bool]]) -> dict[int, list[tuple[BBox, float, bool]]]:
+    """The spans of a page filed by the bands they cross, in their order. A word is compared only
+    with spans at its own height: comparing each word with every span took most of the reading time."""
+    bands: dict[int, list[tuple[BBox, float, bool]]] = {}
+    for style in styles:
+        for band in range(floor(style[0][1] / _BAND_HEIGHT), floor(style[0][3] / _BAND_HEIGHT) + 1):
+            bands.setdefault(band, []).append(style)
+    return bands
+
+
+def _near(bbox: BBox, bands: dict[int, list[tuple[BBox, float, bool]]]) -> list[tuple[BBox, float, bool]]:
+    first, last = floor(bbox[1] / _BAND_HEIGHT), floor(bbox[3] / _BAND_HEIGHT)
+    if first == last:
+        return bands.get(first, [])
+    return list(dict.fromkeys(s for band in range(first, last + 1) for s in bands.get(band, [])))
 
 
 class PyMuPDFBackend:
@@ -129,14 +150,14 @@ class PyMuPDFBackend:
 
         line_ids: dict[tuple[int, int], int] = {}
         words: list[Word] = []
-        styles = self._styles(page)
+        bands = _by_height(self._styles(page))
         for x0, y0, x1, y1, text, block, line, _ in raw_words:
             text = clean(text)
             bbox = (x0, y0, x1, y1)
             if not text or any(_overlap(bbox, h.bbox) > 0.5 for h in hidden):
                 continue  # hidden text never reaches extraction or the LLM
             line_no = line_ids.setdefault((block, line), len(line_ids))
-            words.append(Word(text, bbox, line_no, *_style_of(bbox, styles), reading=(block, line)))
+            words.append(Word(text, bbox, line_no, *_style_of(bbox, _near(bbox, bands)), reading=(block, line)))
 
         result = Page(
             index=index,

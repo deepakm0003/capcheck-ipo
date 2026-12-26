@@ -1,0 +1,73 @@
+# Answer key: SMR Jewels Limited, Red Herring Prospectus (dated May 18, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_smrjewels.pdf
+doc_type: rhp
+sha256: 8265e49d42f16187c2b31ead649fdd698935c054e9499796ee64ca328951cc42
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Dec-2025: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 60,
+     values: {Dec-2025: "30872.01", FY25: "26325.18", FY24: "12452.30", FY23: "6752.78"}}
+  - {field: other_income, unit: INR lakh, page: 60,
+     values: {Dec-2025: "0", FY25: "0", FY24: "0", FY23: "0.24"}}
+  - {field: total_income, unit: INR lakh, page: 60,
+     values: {Dec-2025: "30872.01", FY25: "26325.18", FY24: "12452.30", FY23: "6753.01"}}
+  - {field: finance_costs, unit: INR lakh, page: 60,
+     values: {Dec-2025: "170.29", FY25: "102.89", FY24: "84.48", FY23: "71.73"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 60,
+     values: {Dec-2025: "4.85", FY25: "5.40", FY24: "4.13", FY23: "2.63"}}
+  - {field: total_expenses, unit: INR lakh, page: 60,
+     values: {Dec-2025: "28376.24", FY25: "24916.85", FY24: "11926.43", FY23: "6631.30"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 60,
+     values: {Dec-2025: "2495.78", FY25: "1408.32", FY24: "525.87", FY23: "121.71"}}
+  - {field: pat, unit: INR lakh, page: 60,
+     values: {Dec-2025: "1855.50", FY25: "1041.23", FY24: "384.51", FY23: "90.94"}}
+  - {field: eps_basic, unit: INR, page: 60,
+     values: {Dec-2025: "12.66", FY25: "7.11", FY24: "3.20", FY23: "0.76"}}
+  - {field: eps_diluted, unit: INR, page: 60,
+     values: {Dec-2025: "12.66", FY25: "7.11", FY24: "3.20", FY23: "0.76"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 59,
+     values: {Dec-2025: "1465.37", FY25: "488.46", FY24: "1.00", FY23: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 59,
+     values: {Dec-2025: "2803.91", FY25: "1925.33", FY24: "487.16", FY23: "102.64"}}
+  - {field: total_assets, unit: INR lakh, page: 59,
+     values: {Dec-2025: "8543.10", FY25: "4335.30", FY24: "1506.00", FY23: "2130.06"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 59,
+     values: {Dec-2025: "1043.81", FY25: "739.77", FY24: "537.38", FY23: "450.43"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 59,
+     values: {Dec-2025: "610.11", FY25: "116.78", FY24: "227.33", FY23: "182.29"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 59,
+     values: {Dec-2025: "20.08", FY25: "1030.27", FY24: "15.79", FY23: "59.94"}}
+  - {field: ronw_reported, unit: percent, page: 126,
+     values: {Dec-2025: "43.54", FY25: "43.14", FY24: "78.77", FY23: "87.74"}}
+  - {field: nav_per_share, unit: INR, page: 126,
+     values: {Dec-2025: "29.13"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 125, value: "4.75"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 125, value: "4.75"}
+  - {field: weighted_average_ronw, unit: percent, page: 126, value: "62.45"}
+  - {field: peer_pe_highest, unit: x, page: 126, value: "52.96"}
+  - {field: peer_pe_lowest, unit: x, page: 126, value: "31.44"}
+  - {field: peer_average_pe, unit: x, page: 126, value: "42.2"}
+  - {field: fresh_issue_shares, unit: count, page: 55, value: "4000000"}
+  - {field: offer_for_sale_shares, unit: count, page: 55, value: "980000"}
+  - {field: issued_capital_shares, unit: count, page: 56, value: "14653743"}
+  - {field: post_offer_shares, unit: count, page: 56, value: "18653743"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 4, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74999GJ2018PLC104946"}
+  - {field: registrar, unit: text, page: 2, value: "Purva Sharegistry(India) Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Wealth Mine Networks Limited"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-05-26"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-05-29"}

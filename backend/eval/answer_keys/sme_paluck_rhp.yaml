@@ -1,0 +1,70 @@
+# Answer key: Paluck Technologies Limited, Red Herring Prospectus (dated August 23, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_paluck.pdf
+doc_type: rhp
+sha256: 52b8da7a42aadaf39be25e3487196a27285a90b9fcc55f185f78c4f849b9dbd0
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Feb-2026: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 56,
+     values: {Feb-2026: "10501.58", FY25: "10281.00", FY24: "10073.54", FY23: "9225.57"}}
+  - {field: other_income, unit: INR lakh, page: 56,
+     values: {Feb-2026: "7.88", FY25: "8.61", FY24: "100.23", FY23: "4.88"}}
+  - {field: total_income, unit: INR lakh, page: 56,
+     values: {Feb-2026: "10509.46", FY25: "10289.61", FY24: "10173.76", FY23: "9230.45"}}
+  - {field: finance_costs, unit: INR lakh, page: 56,
+     values: {Feb-2026: "269.01", FY25: "187.05", FY24: "284.35", FY23: "396.26"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 56,
+     values: {Feb-2026: "283.24", FY25: "436.59", FY24: "649.32", FY23: "802.49"}}
+  - {field: total_expenses, unit: INR lakh, page: 56,
+     values: {Feb-2026: "8660.86", FY25: "9005.17", FY24: "9680.62", FY23: "8942.77"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 56,
+     values: {Feb-2026: "1848.60", FY25: "1284.45", FY24: "493.15", FY23: "287.68"}}
+  - {field: pat, unit: INR lakh, page: 56,
+     values: {Feb-2026: "1383.70", FY25: "963.38", FY24: "343.33", FY23: "217.83"}}
+  - {field: eps_basic, unit: INR, page: 56,
+     values: {Feb-2026: "9.92", FY25: "31.51", FY24: "11.73", FY23: "7.44"}}
+  - {field: eps_diluted, unit: INR, page: 56,
+     values: {Feb-2026: "9.92", FY25: "31.51", FY24: "11.73", FY23: "7.44"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 55,
+     values: {Feb-2026: "1394.63", FY25: "309.92", FY24: "292.76", FY23: "292.76"}}
+  - {field: other_equity, unit: INR lakh, page: 55,
+     values: {Feb-2026: "3170.95", FY25: "2871.96", FY24: "1555.09", FY23: "1211.76"}}
+  - {field: total_assets, unit: INR lakh, page: 55,
+     values: {Feb-2026: "6961.64", FY25: "6697.52", FY24: "5353.16", FY23: "5968.39"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 55,
+     values: {Feb-2026: "386.84", FY25: "619.28", FY24: "1372.70", FY23: "2358.21"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 55,
+     values: {Feb-2026: "930.22", FY25: "1129.47", FY24: "1632.32", FY23: "1642.51"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 55,
+     values: {Feb-2026: "100.63", FY25: "112.55", FY24: "97.63", FY23: "100.29"}}
+  - {field: ronw_reported, unit: percent, page: 105,
+     values: {Feb-2026: "30.31", FY25: "30.28", FY24: "18.58", FY23: "14.48"}}
+  - {field: nav_per_share, unit: INR, page: 105,
+     values: {Feb-2026: "32.74", FY25: "104.07"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 104, value: "20.90"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 104, value: "20.90"}
+  - {field: weighted_average_ronw, unit: percent, page: 105, value: "23.74"}
+  - {field: fresh_issue_shares, unit: count, page: 53, value: "6876000"}
+  - {field: issued_capital_shares, unit: count, page: 53, value: "13946282"}
+  - {field: post_offer_shares, unit: count, page: 53, value: "20822282"}
+  - {field: face_value, unit: INR, page: 2, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74110HR2010PLC040347"}
+  - {field: registrar, unit: text, page: 1, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Horizon Management Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-08-27"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-08-28"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-09-01"}

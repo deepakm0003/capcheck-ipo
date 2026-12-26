@@ -1,0 +1,67 @@
+# Answer key: Teamtech Formwork Solutions Limited, Red Herring Prospectus (dated May 11, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_teamtech.pdf
+doc_type: rhp
+sha256: b61eb5f0d7627119c2ffd94d8308bcb937188ca946fd6518802b163ae425fe76
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 54,
+     values: {FY26: "5366.11", FY25: "3270.87", FY24: "3030.12"}}
+  - {field: other_income, unit: INR lakh, page: 54,
+     values: {FY26: "56.98", FY25: "26.73", FY24: "0.63"}}
+  - {field: total_income, unit: INR lakh, page: 54,
+     values: {FY26: "5423.09", FY25: "3297.60", FY24: "3030.75"}}
+  - {field: finance_costs, unit: INR lakh, page: 54,
+     values: {FY26: "106.88", FY25: "63.38", FY24: "61.19"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 54,
+     values: {FY26: "108.47", FY25: "86.99", FY24: "51.04"}}
+  - {field: total_expenses, unit: INR lakh, page: 54,
+     values: {FY26: "3831.64", FY25: "2496.98", FY24: "2231.11"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 54,
+     values: {FY26: "1591.45", FY25: "800.62", FY24: "799.64"}}
+  - {field: pat, unit: INR lakh, page: 54,
+     values: {FY26: "1158.99", FY25: "783.77", FY24: "769.47"}}
+  - {field: eps_basic, unit: INR, page: 54,
+     values: {FY26: "5.26", FY25: "3.56", FY24: "3.50"}}
+  - {field: eps_diluted, unit: INR, page: 54,
+     values: {FY26: "5.26", FY25: "3.56", FY24: "3.50"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 53,
+     values: {FY26: "1100.80", FY25: "256.00", FY24: "256.00"}}
+  - {field: other_equity, unit: INR lakh, page: 53,
+     values: {FY26: "2221.17", FY25: "1906.99", FY24: "1123.22"}}
+  - {field: total_assets, unit: INR lakh, page: 53,
+     values: {FY26: "6675.46", FY25: "4000.03", FY24: "2496.18"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 53,
+     values: {FY26: "768.02", FY25: "84.83", FY24: "71.97"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 53,
+     values: {FY26: "899.54", FY25: "1024.81", FY24: "291.59"}}
+  - {field: ronw_reported, unit: percent, page: 100,
+     values: {FY26: "34.89", FY25: "36.24", FY24: "55.79"}}
+  - {field: nav_per_share, unit: INR, page: 100,
+     values: {FY26: "15.09", FY25: "9.82", FY24: "6.26"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 99, value: "4.40"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 99, value: "4.40"}
+  - {field: weighted_average_ronw, unit: percent, page: 100, value: "38.82"}
+  - {field: fresh_issue_shares, unit: count, page: 52, value: "7960000"}
+  - {field: issued_capital_shares, unit: count, page: 52, value: "22016000"}
+  - {field: post_offer_shares, unit: count, page: 52, value: "29976000"}
+  - {field: face_value, unit: INR, page: 1, value: "5"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U29190TG2018PLC128233"}
+  - {field: registrar, unit: text, page: 1, value: "Kfin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Getfive Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-05-18"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-05-19"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-05-21"}

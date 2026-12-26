@@ -20,15 +20,15 @@ INPUTS = {"rating": "CRISIL A", "rating_outlook": "Stable", "free_float_pct": "3
           "proposed_allotment_crore": "10", "group_existing_exposure_crore": "12", "acquisition_price": "700"}
 DRAFT = SimpleNamespace(state="draft", label="Draft: not submitted for approval", current_sha256="ab" * 32,
                         submission=None, decision=None)
-PERIOD_NAMES = re.compile(r"\b(?:FY\d{2}|[A-Z][a-z]{2}-\d{4})\b")
+PERIOD_NAMES = re.compile(r"\b(?:FY\d{2}|[A-Z][a-z]{2}[ -]\d{4})\b")
 
 
-def note_for(fields, inputs=INPUTS):
+def note_for(fields, inputs=INPUTS, build=build_note):
     w = build_working(IPO, fields)
     policy = load_policy()
     facts = replace(w.facts, **{k: (v if k in ("rating", "rating_outlook") else Decimal(v))
                                 for k, v in inputs.items() if hasattr(w.facts, k)})
-    return build_note(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
+    return build(ipo_id=IPO, issuer="Example Imaging Limited", fields=fields, working=w,
                       policy_result=evaluate(IPO, facts, policy), policy=policy,
                       capacity=capacity(IPO, facts, policy), inputs=inputs, inputs_by="maker.1", inputs_version=1,
                       documents=[], approval=DRAFT, generated_by="maker.1", generated_at=datetime.now(UTC))
@@ -348,7 +348,7 @@ def test_sections_follow_the_banks_order():
     note = bank_note()
     assert [s.id for s in note.sections] == [
         "header", "summary", "background", "points", "limits", "proposal", "policy", "deviation", "decision",
-        "annex_directors", "annex_capital", "annex_holding", "annex_pe", "offer", "financials"]
+        "annex_directors", "annex_capital", "annex_holding", "annex_pe", "offer", "assessment", "financials"]
     header = cells_of(note, "header")
     assert header["Date"] == ["14 December 2026"] and header["To"] == ["Investment committee"]
     assert header["From"] == ["maker.1"] and "Example Imaging Limited" in header["Subject"][0]

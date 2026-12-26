@@ -28,6 +28,7 @@ from capcheck.engine.band import PriceBand
 from capcheck.engine.valuation import Valuation
 from capcheck.engine.working import StatedCheck, Working, usable
 from capcheck.llm.background import TOPICS, current
+from capcheck.note.assessment import assess, assessment_section
 from capcheck.note.model import (
     ICNote,
     Kind,
@@ -118,6 +119,11 @@ class _Builder:
         if f is None or f.value is None:
             return None
         return self._fact_ref(f)
+
+    def purposes(self) -> list[str]:
+        """The RHP's own list of what the issue money is for, in its order."""
+        return [self._fact_ref(f) for f in sorted(self.all_fields, key=lambda f: f.field)
+                if f.field.startswith("object_") and f.value is not None]
 
     def _fact_ref(self, f: ExtractedField) -> str:
         rid = f"F-{f.id}"
@@ -369,7 +375,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         row("Underwritten by", b.fact_any("underwriters")),
         row("Listing proposed", b.fact_any("listing_exchanges")),
         row("Designated stock exchange", b.fact_any("designated_stock_exchange")),
-        row("Objects of the issue", b.fact_any("passage_objects")),
+        *([row(f"Use of the money {i}", ref) for i, ref in enumerate(b.purposes(), start=1)]
+          or [row("Objects of the issue", b.fact_any("passage_objects"))]),
     ]
     summary = [
         b.para(f"{issuer} is offering ",
@@ -595,6 +602,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
         rows=[r for r in offer_rows if any(r.cells)],
         caption="Where the documents print a figure that code can recompute, both are shown.")]))
 
+    # every qualitative topic with its evidence, why it matters and its limits
+    sections.append(assessment_section(b, assess(b, w, valuation, anchor, policy_result)))
     sections += _band(b, band)
 
     anchor_section = _anchor(b, anchor)
@@ -605,7 +614,8 @@ def build_note(*, ipo_id: UUID, issuer: str, fields: Iterable[ExtractedField], w
     fin_rows = [
         ("revenue_from_operations", "Revenue from operations (₹ mn)"), ("total_income", "Total income (₹ mn)"),
         ("ebitda_reported", "EBITDA, as reported (₹ mn)"), ("ebitda_margin_reported", "EBITDA margin, as reported (%)"),
-        ("pat", "Profit after tax (₹ mn)"), ("pat_margin_reported", "PAT margin, as reported (%)"),
+        ("pat", "Profit after tax (₹ mn)"), ("cash_from_operations", "Net cash from operating activities (₹ mn)"),
+        ("pat_margin_reported", "PAT margin, as reported (%)"),
         ("eps_diluted", "EPS, diluted (₹)"), ("nav_per_share", "NAV per share (₹)"),
         ("equity_share_capital", "Equity share capital (₹ mn)"), ("other_equity", "Other equity (₹ mn)"),
         ("total_equity", "Net worth (₹ mn)"),

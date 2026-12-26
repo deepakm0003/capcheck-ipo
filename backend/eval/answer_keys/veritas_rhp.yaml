@@ -1,0 +1,71 @@
+# Answer key: Veritas Finance Limited, Red Herring Prospectus (dated December 3, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: veritas.pdf
+doc_type: rhp
+sha256: 621fb7a183d60673649ae79480f5d5c11232b4156366eeace015290a138525ac
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2026: standalone
+  Sep-2025: standalone
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 78,
+     values: {Sep-2026: "10939.30", Sep-2025: "8687.99", FY26: "18442.11", FY25: "15506.79", FY24: "11112.03"}}
+  - {field: other_income, unit: INR million, page: 78,
+     values: {Sep-2026: "9.31", Sep-2025: "19.05", FY26: "43.93", FY25: "67.21", FY24: "62.90"}}
+  - {field: total_income, unit: INR million, page: 78,
+     values: {Sep-2026: "10948.61", Sep-2025: "8707.04", FY26: "18486.04", FY25: "15574.00", FY24: "11174.93"}}
+  - {field: finance_costs, unit: INR million, page: 78,
+     values: {Sep-2026: "3532.77", Sep-2025: "2784.65", FY26: "5801.41", FY25: "4830.92", FY24: "3144.16"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 78,
+     values: {Sep-2026: "149.93", Sep-2025: "150.32", FY26: "302.23", FY25: "288.94", FY24: "235.63"}}
+  - {field: total_expenses, unit: INR million, page: 78,
+     values: {Sep-2026: "8156.79", Sep-2025: "7006.71", FY26: "14125.21", FY25: "11690.76", FY24: "7945.29"}}
+  - {field: profit_before_tax, unit: INR million, page: 78,
+     values: {Sep-2026: "2791.82", Sep-2025: "1700.33", FY26: "4360.83", FY25: "3883.24", FY24: "3229.64"}}
+  - {field: pat, unit: INR million, page: 78,
+     values: {Sep-2026: "2091.81", Sep-2025: "1293.05", FY26: "3303.95", FY25: "2951.12", FY24: "2450.52"}}
+  - {field: eps_basic, unit: INR, page: 78,
+     values: {Sep-2026: "15.93", Sep-2025: "9.85", FY26: "25.17", FY25: "22.44", FY24: "19.04"}}
+  - {field: eps_diluted, unit: INR, page: 78,
+     values: {Sep-2026: "15.85", Sep-2025: "9.77", FY26: "24.99", FY25: "22.25", FY24: "18.86"}}
+  - {field: equity_share_capital, unit: INR million, page: 77,
+     values: {Sep-2026: "1313.64", Sep-2025: "1313.64", FY26: "1313.64", FY25: "1313.64", FY24: "1275.19"}}
+  - {field: other_equity, unit: INR million, page: 77,
+     values: {Sep-2026: "32053.44", Sep-2025: "27897.85", FY26: "29955.14", FY25: "26518.11", FY24: "22020.35"}}
+  - {field: total_equity, unit: INR million, page: 77,
+     values: {Sep-2026: "33367.08", Sep-2025: "29211.49", FY26: "31268.78", FY25: "27831.75", FY24: "23295.54"}}
+  - {field: total_assets, unit: INR million, page: 77,
+     values: {Sep-2026: "124263.33", Sep-2025: "91782.11", FY26: "106336.50", FY25: "85156.27", FY24: "64215.93"}}
+  - {field: ronw_reported, unit: percent, page: 138,
+     values: {Sep-2026: "6.48", Sep-2025: "4.54", FY26: "11.25", FY25: "11.52", FY24: "12.27"}}
+  - {field: nav_per_share, unit: INR, page: 138,
+     values: {Sep-2026: "254.16", Sep-2025: "222.51", FY26: "238.24"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 137, value: "23.24"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 137, value: "23.05"}
+  - {field: weighted_average_ronw, unit: percent, page: 138, value: "11.51"}
+  - {field: peer_pe_highest, unit: x, page: 138, value: "23.15"}
+  - {field: peer_pe_lowest, unit: x, page: 138, value: "9.78"}
+  - {field: peer_average_pe, unit: x, page: 138, value: "15.54"}
+  - {field: fresh_issue_shares, unit: count, page: 74, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 74, value: "8078966"}
+  - {field: issued_capital_shares, unit: count, page: 74, value: "131284209"}
+  - {field: post_offer_shares, unit: count, page: 74, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U65923TN2015PLC100328"}
+  - {field: registrar, unit: text, page: 2, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "ICICI Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-08"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-09"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-11"}

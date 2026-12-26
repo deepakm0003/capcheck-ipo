@@ -1,0 +1,57 @@
+# Answer key: Clean Max Enviro Energy Solutions Limited, Red Herring Prospectus (dated February 16, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: cleanmax.pdf
+doc_type: rhp
+sha256: 2a7c8f4e4dcb6631e0dce2ee481b3813b701ecc6d066898e6cc5c82a44d8ec12
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2025: consolidated
+  Sep-2024: consolidated
+  FY25: consolidated
+  FY24: consolidated
+  FY23: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 28,
+     values: {Sep-2025: "9329.53", Sep-2024: "6764.66", FY25: "14957.01", FY24: "13898.37", FY23: "9295.82"}}
+  - {field: total_income, unit: INR million, page: 28,
+     values: {Sep-2025: "9693.45", Sep-2024: "7058.45", FY25: "16103.42", FY24: "14253.09", FY23: "9609.79"}}
+  - {field: pat, unit: INR million, page: 28,
+     values: {Sep-2025: "190.04", Sep-2024: "65.18", FY25: "194.29", FY24: "-376.43", FY23: "-594.73"}}
+  - {field: eps_basic, unit: INR, page: 28,
+     values: {Sep-2025: "1.09", Sep-2024: "0.36", FY25: "2.88", FY24: "-3.94", FY23: "-9.01"}}
+  - {field: eps_diluted, unit: INR, page: 28,
+     values: {Sep-2025: "1.05", Sep-2024: "0.35", FY25: "2.79", FY24: "-3.94", FY23: "-9.01"}}
+  - {field: equity_share_capital, unit: INR million, page: 28,
+     values: {Sep-2025: "101.44", Sep-2024: "48.63", FY25: "50.72", FY24: "43.99", FY23: "36.27"}}
+  - {field: other_equity, unit: INR million, page: 28,
+     values: {Sep-2025: "26565.21", Sep-2024: "23174.88", FY25: "25584.08", FY24: "18290.69", FY23: "12071.16"}}
+  - {field: total_equity, unit: INR million, page: 28,
+     values: {Sep-2025: "33991.87", Sep-2024: "26761.12", FY25: "32047.73", FY24: "22339.79", FY23: "14687.56"}}
+  - {field: ronw_reported, unit: percent, page: 28,
+     values: {Sep-2025: "0.43", Sep-2024: "0.15", FY25: "1.09", FY24: "-1.70", FY23: "-5.39"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 193, value: "-1.38"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 193, value: "-1.42"}
+  - {field: weighted_average_ronw, unit: percent, page: 194, value: "-0.92"}
+  - {field: peer_pe_highest, unit: x, page: 194, value: "132.94"}
+  - {field: peer_pe_lowest, unit: x, page: 194, value: "44.84"}
+  - {field: peer_average_pe, unit: x, page: 194, value: "86.59"}
+  - {field: fresh_issue_shares, unit: count, page: 104, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 104, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 104, value: "102833720"}
+  - {field: post_offer_shares, unit: count, page: 104, value: "[●]"}
+  - {field: face_value, unit: INR, page: 104, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U93090MH2010PLC208425"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Axis Capital Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2026-02-20"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2026-02-23"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2026-02-25"}

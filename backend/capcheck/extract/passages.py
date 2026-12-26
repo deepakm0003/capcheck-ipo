@@ -16,6 +16,7 @@ chapters (strength_01 ...), which the PDF reader marks from the font.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
@@ -75,12 +76,16 @@ class Passages:
         """A text value with one or more printings; two agreeing printings confirm a short token."""
         cands = []
         for text, page in readings:
-            text = text_key(text)
+            printed, text = " ".join(text.split()), text_key(text)
             word, bbox = _locate(page, text, 0) if text else (None, None)
+            if word is None and printed != text:  # a word hyphenated on the page: "pre- payment"
+                word, bbox = _locate(page, printed, 0)
+            else:
+                printed = text
             if word is None or bbox is None:
                 continue
             cand = Candidate(id=_candidate_id(name, page.number, bbox, None), field=name, period=None, value=text,
-                             placeholder=False, unit=Unit.TEXT, printed=text, page=page.number, bbox=bbox,
+                             placeholder=False, unit=Unit.TEXT, printed=printed, page=page.number, bbox=bbox,
                              quote=text[:300], section=section, label=label[:120])
             if anchor_ok(cand, {page.number: page}):
                 cands.append(cand)
@@ -194,28 +199,68 @@ def _paragraph_after(chapter: Sequence[Page], at: tuple[int, int], limit: int) -
     return None
 
 
+_MARKER = r"\(?(?:\d{1,2}|[a-z]|[ivx]{1,5})[.)]"
+# A title never ends here: the rest of it is on a line that was not read, or it is a table label.
+_CUT_SHORT = re.compile(r"\b(?:the|of|and|for|to|by|in|with|an?|or|per|as|on|at|our)$", re.I)
+_BULLET = re.compile(rf"{_MARKER}|[^A-Za-z0-9]{{1,3}}")  # printed beside a title as a piece of its own
+RUNNING_HEADER_PAGES = 4  # a line on this many pages of the chapter is a page header, not a heading
+LIST_GAP_PAGES = 3  # without a heading that ends it, a list does not pause for longer than this
+
+
 def _subheadings(chapter: Sequence[Page], at: tuple[int, int], until: str) -> list[tuple[str, Page]]:
     """Bold lines between a heading and the next chapter heading: the titles of the
-    strengths or strategies. Table headings are excluded by shape (digits, slashes, few words)."""
+    strengths or strategies. A title over several lines is joined. Left out are table headings (something
+    else is printed beside them), labels cut short, and the bold part of a quoted cross-reference."""
     stop = re.compile(rf"^{until}$", re.I)
+    named_end = not stop.match("anything at all")  # the list ends at a given heading, in any case
     i, j = at
-    out: list[tuple[str, Page]] = []
+    found: list[tuple[str, Page, float]] = []
+    headers = Counter(t for page in chapter for t in {_text(ws).strip() for ws in line_words(page)})
+    plain = Counter(round(w.size, 1) for page in chapter[i:i + 8] for w in page.words if not w.bold)
+    body = plain.most_common(1)[0][0] if plain else 0.0  # a title is never smaller than the text under it
     for page in chapter[i:]:
         rows = line_words(page)
+        boxes = [_box(ws) for ws in rows]
         for k, words in enumerate(rows):
             if page is chapter[i] and k <= j:
                 continue
             text = _text(words).strip()
-            if _bold(words) and text.isupper() and stop.match(text):
-                return out
-            if not _bold(words) or text.isupper():
+            if not _bold(words):
                 continue
-            n = len(text.split())
-            next_words = rows[k + 1] if k + 1 < len(rows) else None
-            if (4 <= n <= 25 and not re.search(r"[\d/\"“”]", text) and not text.endswith((":", ","))
-                    and len(text) <= TITLE_CHARS and (next_words is None or not _bold(next_words))):
-                out.append((text, page))
-    return out
+            if stop.match(text) and (named_end or (text.isupper() and headers[text] < RUNNING_HEADER_PAGES)):
+                return _one_style(found, paused=named_end)
+            if text.isupper() or words[0].size < body - 0.4 or (k + 1 < len(rows) and _bold(rows[k + 1])):
+                continue
+            top, height = boxes[k][1], boxes[k][3] - boxes[k][1]
+            if any(n != k and abs(boxes[n][1] - top) < height / 2
+                   and not _BULLET.fullmatch(_text(rows[n]).strip()) for n in range(len(rows))):
+                continue
+            first = k
+            while (first and _bold(rows[first - 1]) and boxes[first][1] - boxes[first - 1][1] < 1.4 * height
+                   and boxes[first - 1][2] > 0.8 * page.width and -30 < boxes[first - 1][0] - boxes[first][0] < 5):
+                first -= 1
+            joined = first < k
+            text = re.sub(rf"^{_MARKER}\s+", "", " ".join(_text(ws).strip() for ws in rows[first:k + 1]))
+            before = " ".join(_text(ws) for ws in rows[max(0, first - 3):first])
+            if (4 <= len(text.split()) <= (40 if joined else 25) and len(text) <= TITLE_CHARS and text[0].isupper()
+                    and not re.search(r"[\"“”%₹]" if joined else r"[\d/\"“”%₹]", text)
+                    and not text.endswith((":", ",")) and not _CUT_SHORT.search(text)
+                    and before.rfind("“") <= before.rfind("”") and text not in [t for t, _, _ in found]):
+                found.append((text, page, words[0].size))
+    return _one_style(found)
+
+
+def _one_style(found: Sequence[tuple[str, Page, float]], *, paused: bool = False) -> list[tuple[str, Page]]:
+    """The titles of one list are printed in one size; a bold line in another size is not one of them.
+    Unless the heading that ends the list was found (paused), a long pause ends it."""
+    sizes = Counter(round(size, 1) for _, _, size in found)
+    usual = sizes.most_common(1)[0][0] if sizes else 0.0
+    titles = [(text, page) for text, page, size in found if abs(size - usual) <= 0.6]
+    if not paused:
+        for n, (before, after) in enumerate(zip(titles, titles[1:], strict=False), start=1):
+            if after[1].number - before[1].number > LIST_GAP_PAGES:
+                return titles[:n]
+    return titles
 
 
 # --- people --------------------------------------------------------------------------------

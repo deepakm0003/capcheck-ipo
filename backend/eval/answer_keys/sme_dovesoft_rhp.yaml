@@ -1,0 +1,70 @@
+# Answer key: Dove Soft Limited, Red Herring Prospectus (dated September 22, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_dovesoft.pdf
+doc_type: rhp
+sha256: e7b809fdf42832e37316ade7755e13e6b32ded9163aa30774824a669b6188fde
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 57,
+     values: {FY26: "27398.01", FY25: "18773.86", FY24: "11972.69"}}
+  - {field: other_income, unit: INR lakh, page: 57,
+     values: {FY26: "76.18", FY25: "51.93", FY24: "6.33"}}
+  - {field: total_income, unit: INR lakh, page: 57,
+     values: {FY26: "27474.19", FY25: "18825.79", FY24: "11979.02"}}
+  - {field: finance_costs, unit: INR lakh, page: 57,
+     values: {FY26: "121.07", FY25: "115.92", FY24: "31.80"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 57,
+     values: {FY26: "209.52", FY25: "130.31", FY24: "78.68"}}
+  - {field: total_expenses, unit: INR lakh, page: 57,
+     values: {FY26: "24450.73", FY25: "16606.67", FY24: "10606.03"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 57,
+     values: {FY26: "3023.46", FY25: "2219.12", FY24: "1372.99"}}
+  - {field: pat, unit: INR lakh, page: 57,
+     values: {FY26: "2340.42", FY25: "1654.00", FY24: "1027.18"}}
+  - {field: eps_basic, unit: INR, page: 57,
+     values: {FY26: "12.01", FY25: "8.82", FY24: "5.60"}}
+  - {field: eps_diluted, unit: INR, page: 57,
+     values: {FY26: "11.78", FY25: "8.74", FY24: "5.60"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 56,
+     values: {FY26: "1905.88", FY25: "1905.88", FY24: "1806.01"}}
+  - {field: other_equity, unit: INR lakh, page: 56,
+     values: {FY26: "7017.58", FY25: "4703.58", FY24: "1480.03"}}
+  - {field: total_assets, unit: INR lakh, page: 56,
+     values: {FY26: "16440.04", FY25: "10898.58", FY24: "8556.20"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 56,
+     values: {FY26: "188.36", FY25: "644.94", FY24: "57.64"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 56,
+     values: {FY26: "741.42", FY25: "248.78", FY24: "276.03"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 56,
+     values: {FY26: "174.16", FY25: "130.90", FY24: "21.30"}}
+  - {field: ronw_reported, unit: percent, page: 105,
+     values: {FY26: "29.79", FY25: "33.12", FY24: "36.71"}}
+  - {field: nav_per_share, unit: INR, page: 105,
+     values: {FY26: "47.43", FY25: "35.02", FY24: "18.34"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 104, value: "9.89"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 104, value: "9.74"}
+  - {field: weighted_average_ronw, unit: percent, page: 105, value: "32.05"}
+  - {field: peer_pe_highest, unit: x, page: 104, value: "12.8"}
+  - {field: peer_pe_lowest, unit: x, page: 104, value: "8.95"}
+  - {field: peer_average_pe, unit: x, page: 104, value: "10.88"}
+  - {field: fresh_issue_shares, unit: count, page: 53, value: "5328000"}
+  - {field: offer_for_sale_shares, unit: count, page: 53, value: "1272000"}
+  - {field: post_offer_shares, unit: count, page: 53, value: "24386755"}
+  - {field: face_value, unit: INR, page: 2, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U74900MH2011PLC221087"}
+  - {field: registrar, unit: text, page: 2, value: "Purva Sharegistry (India) Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Swastika Investmart Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-10-05"}

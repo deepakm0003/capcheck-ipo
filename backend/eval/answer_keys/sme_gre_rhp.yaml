@@ -1,0 +1,65 @@
+# Answer key: GRE Renew Enertech Limited, Red Herring Prospectus (dated January 3, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_gre.pdf
+doc_type: rhp
+sha256: dde38ce89f12890009b6f8a960e9cd9274bac971a72f6b651c6c5dde91121487
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 62,
+     values: {Sep-2025: "4380.44", FY25: "8371.73", FY24: "9034.01", FY23: "5221.90"}}
+  - {field: other_income, unit: INR lakh, page: 62,
+     values: {Sep-2025: "17.24", FY25: "65.64", FY24: "181.39", FY23: "88.98"}}
+  - {field: total_income, unit: INR lakh, page: 62,
+     values: {Sep-2025: "4397.68", FY25: "8437.38", FY24: "9215.40", FY23: "5310.88"}}
+  - {field: finance_costs, unit: INR lakh, page: 62,
+     values: {Sep-2025: "24.21", FY25: "31.99", FY24: "38.90", FY23: "30.91"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 62,
+     values: {Sep-2025: "25.72", FY25: "35.44", FY24: "27.01", FY23: "37.30"}}
+  - {field: total_expenses, unit: INR lakh, page: 62,
+     values: {Sep-2025: "3858.47", FY25: "7490.87", FY24: "7952.05", FY23: "5158.72"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 62,
+     values: {Sep-2025: "539.21", FY25: "946.51", FY24: "1263.35", FY23: "152.16"}}
+  - {field: pat, unit: INR lakh, page: 62,
+     values: {Sep-2025: "399.98", FY25: "702.64", FY24: "990.52", FY23: "89.27"}}
+  - {field: eps_basic, unit: INR, page: 62,
+     values: {Sep-2025: "3.80", FY25: "6.71", FY24: "9.91", FY23: "0.89"}}
+  - {field: eps_diluted, unit: INR, page: 62,
+     values: {Sep-2025: "3.80", FY25: "6.71", FY24: "9.91", FY23: "0.89"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 61,
+     values: {Sep-2025: "1052.00", FY25: "1052.00", FY24: "125.00", FY23: "125.00"}}
+  - {field: other_equity, unit: INR lakh, page: 61,
+     values: {Sep-2025: "2469.76", FY25: "2070.54", FY24: "1978.35", FY23: "988.66"}}
+  - {field: total_assets, unit: INR lakh, page: 61,
+     values: {Sep-2025: "4277.44", FY25: "4546.14", FY24: "4912.43", FY23: "5164.71"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 61,
+     values: {Sep-2025: "104.28", FY25: "121.78", FY24: "196.77", FY23: "129.32"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 61,
+     values: {Sep-2025: "40.41", FY25: "37.40", FY24: "259.91", FY23: "345.99"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 61,
+     values: {Sep-2025: "539.51", FY25: "668.81", FY24: "629.91", FY23: "169.75"}}
+  - {field: ronw_reported, unit: percent, page: 108,
+     values: {Sep-2025: "12.04", FY25: "26.89", FY24: "61.58", FY23: "8.54"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 107, value: "6.81"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 107, value: "6.81"}
+  - {field: weighted_average_ronw, unit: percent, page: 108, value: "35.39"}
+  - {field: peer_pe_highest, unit: x, page: 108, value: "33.13"}
+  - {field: peer_pe_lowest, unit: x, page: 108, value: "29.58"}
+  - {field: peer_average_pe, unit: x, page: 108, value: "31.35"}
+  - {field: fresh_issue_shares, unit: count, page: 59, value: "3768000"}
+  - {field: issued_capital_shares, unit: count, page: 59, value: "10520000"}
+  - {field: post_offer_shares, unit: count, page: 59, value: "14288000"}
+  - {field: face_value, unit: INR, page: 2, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U31100GJ2008PLC055304"}
+  - {field: registrar, unit: text, page: 3, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Share India Capital Services Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-01-12"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-01-13"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-01-16"}

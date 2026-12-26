@@ -1,0 +1,75 @@
+# Answer key: Happy Forgings Limited, Red Herring Prospectus (dated December 9, 2023).
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: happyforgings.pdf
+doc_type: rhp
+sha256: a03bcd620de62930f467db024eb0357c7183fed19eb25ecade48fd32e97aa1dc
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2023: standalone
+  Sep-2022: consolidated
+  FY23: consolidated
+  FY22: consolidated
+  FY21: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 83,
+     values: {Sep-2023: "6729.00", Sep-2022: "5998.00", FY23: "11965.30", FY22: "8600.46", FY21: "5849.58"}}
+  - {field: other_income, unit: INR million, page: 83,
+     values: {Sep-2023: "28.33", Sep-2022: "21.91", FY23: "57.41", FY22: "60.59", FY21: "58.55"}}
+  - {field: total_income, unit: INR million, page: 83,
+     values: {Sep-2023: "6757.33", Sep-2022: "6019.91", FY23: "12022.71", FY22: "8661.05", FY21: "5908.13"}}
+  - {field: finance_costs, unit: INR million, page: 83,
+     values: {Sep-2023: "71.34", Sep-2022: "36.84", FY23: "124.75", FY22: "71.59", FY21: "117.84"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 83,
+     values: {Sep-2023: "316.53", Sep-2022: "243.20", FY23: "541.82", FY22: "377.40", FY21: "357.56"}}
+  - {field: total_expenses, unit: INR million, page: 83,
+     values: {Sep-2023: "5164.73", Sep-2022: "4459.42", FY23: "9222.47", FY22: "6740.58", FY21: "4737.52"}}
+  - {field: profit_before_tax, unit: INR million, page: 83,
+     values: {Sep-2023: "1592.60", Sep-2022: "1560.54", FY23: "2800.29", FY22: "1920.52", FY21: "1170.61"}}
+  - {field: pat, unit: INR million, page: 84,
+     values: {Sep-2023: "1192.99", Sep-2022: "1163.97", FY23: "2087.01", FY22: "1422.89", FY21: "864.48"}}
+  - {field: eps_basic, unit: INR, page: 84,
+     values: {Sep-2023: "13.33", Sep-2022: "13.01", FY23: "23.32", FY22: "15.90", FY21: "9.66"}}
+  - {field: eps_diluted, unit: INR, page: 84,
+     values: {Sep-2023: "13.33", Sep-2022: "13.01", FY23: "23.32", FY22: "15.90", FY21: "9.66"}}
+  - {field: equity_share_capital, unit: INR million, page: 82,
+     values: {Sep-2023: "179.00", Sep-2022: "179.00", FY23: "179.00", FY22: "179.00", FY21: "89.50"}}
+  - {field: other_equity, unit: INR million, page: 82,
+     values: {Sep-2023: "10854.34", Sep-2022: "8868.25", FY23: "9704.07", FY22: "7697.24", FY21: "6362.09"}}
+  - {field: total_equity, unit: INR million, page: 82,
+     values: {Sep-2023: "11033.34", Sep-2022: "9047.25", FY23: "9883.07", FY22: "7876.24", FY21: "6451.59"}}
+  - {field: total_assets, unit: INR million, page: 82,
+     values: {Sep-2023: "14897.98", Sep-2022: "12858.06", FY23: "13261.68", FY22: "11298.69", FY21: "8763.84"}}
+  - {field: long_term_borrowings, unit: INR million, page: 82,
+     values: {Sep-2023: "371.40", Sep-2022: "618.20", FY23: "581.76", FY22: "740.46", FY21: "299.96"}}
+  - {field: short_term_borrowings, unit: INR million, page: 83,
+     values: {Sep-2023: "2218.34", Sep-2022: "2005.24", FY23: "1603.40", FY22: "1663.06", FY21: "1234.74"}}
+  - {field: ronw_reported, unit: percent, page: 131,
+     values: {Sep-2023: "10.81", Sep-2022: "12.87", FY23: "21.12", FY22: "18.07", FY21: "13.40"}}
+  - {field: nav_per_share, unit: INR, page: 131,
+     values: {Sep-2023: "123.28", Sep-2022: "101.09", FY23: "110.43"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 130, value: "18.57"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 130, value: "18.57"}
+  - {field: weighted_average_ronw, unit: percent, page: 131, value: "18.82"}
+  - {field: peer_pe_highest, unit: x, page: 131, value: "102.63"}
+  - {field: peer_pe_lowest, unit: x, page: 131, value: "43.92"}
+  - {field: peer_average_pe, unit: x, page: 131, value: "70.37"}
+  - {field: fresh_issue_shares, unit: count, page: 80, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 80, value: "7159920"}
+  - {field: issued_capital_shares, unit: count, page: 80, value: "89499000"}
+  - {field: post_offer_shares, unit: count, page: 80, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "2"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U28910PB1979PLC004008"}
+  - {field: registrar, unit: text, page: 2, value: "Link Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "JM Financial Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2023-12-18"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2023-12-19"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2023-12-21"}

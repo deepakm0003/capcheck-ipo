@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
-import { needsReview, FieldStatus } from "../components/Status";
+import { batchable, byPerson, needsReview, notFound, FieldStatus } from "../components/Status";
 import { PdfViewer } from "../components/PdfViewer";
 import { plainCheck } from "../checks";
 import { fieldName } from "../fields";
@@ -25,27 +25,122 @@ function periodKey(p: string | null): number {
   return m ? Number(m[2]) * 12 + MONTHS.indexOf(m[1]) : 0;
 }
 
-const rank = (f: Field) => (needsReview(f) ? RANK[f.confidence] : 3);
-
 type Group = { field: string; items: Field[]; open: number };
 
-/** One group per field, those with open items first; inside a group, latest period first. */
+/** Open critical values first, then the other open ones, then what is settled. */
+const urgency = (g: Group) => Math.min(...g.items.map((f) =>
+  (needsReview(f) ? RANK[f.confidence] + (f.criticality === "critical" ? 0 : notFound(f) ? 4 : 2) : 9)));
+
+/** One group per field, the most urgent first; inside a group, latest period first. */
 function groupFields(fields: Field[]): Group[] {
   const by = new Map<string, Field[]>();
   for (const f of fields) by.set(f.field, [...(by.get(f.field) ?? []), f]);
   return [...by.entries()]
     .map(([field, items]) => ({ field, items: items.sort((a, b) => periodKey(b.period) - periodKey(a.period)),
       open: items.filter(needsReview).length }))
-    .sort((a, b) => Math.min(...a.items.map(rank)) - Math.min(...b.items.map(rank))
+    .sort((a, b) => urgency(a) - urgency(b)
       || fieldName(a.field).localeCompare(fieldName(b.field)));
 }
+
+type PageGroup = { key: string; doc: string; file: string; page: number; items: Field[] };
+
+/** Open values that one look at one page settles, page by page, the longest list first. */
+function pageGroups(open: Field[]): PageGroup[] {
+  const by = new Map<string, PageGroup>();
+  for (const f of open.filter(batchable)) {
+    const k = `${f.source!.document_id}|${f.source!.page}`;
+    const g = by.get(k) ?? { key: k, doc: f.source!.document_id, file: f.source!.file_name, page: f.source!.page, items: [] };
+    g.items.push(f);
+    by.set(k, g);
+  }
+  return [...by.values()].sort((a, b) => b.items.length - a.items.length || a.page - b.page);
+}
+
+/** Everything open on one page, to compare with the page beside it and confirm in one step. */
+function PageReview({ ipoId, group, canReview, onPick, onDone }: {
+  ipoId: string; group: PageGroup; canReview: boolean; onPick: (f: Field) => void; onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const [out, setOut] = useState<Set<string>>(new Set());  // values the person wants to look at alone
+  const picked = group.items.filter((f) => !out.has(f.id));
+  const confirm = useMutation({
+    mutationFn: () => api.post<Field[]>(`/api/ipos/${ipoId}/fields-review`, {
+      items: picked.map((f) => ({ field: f.field, period: f.period, expected_version: f.version })) }),
+    onSuccess: async () => { await qc.invalidateQueries(); onDone(); },
+  });
+  return (
+    <div className="detail page-review">
+      <h2>Page {group.page}: {group.items.length} value{group.items.length === 1 ? "" : "s"} to compare</h2>
+      <p className="small muted">{group.file} prints each of these once, so no second printing confirms them.
+        Compare them with the page, untick any that differ, and confirm the rest together.</p>
+      <table className="page-values">
+        <tbody>
+          {group.items.map((f) => (
+            <tr key={f.id}>
+              <td><input type="checkbox" checked={!out.has(f.id)} disabled={!canReview || confirm.isPending}
+                aria-label={`Include ${fieldName(f.field)}`}
+                onChange={() => setOut((o) => { const n = new Set(o); if (!n.delete(f.id)) n.add(f.id); return n; })} /></td>
+              <td><button className="link" onClick={() => onPick(f)}>{fieldName(f.field)}{f.period ? `, ${f.period}` : ""}</button></td>
+              <td className="num">{display(f.value, f.unit)} <span className="muted small">{unitLabel(f.unit)}</span></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {confirm.error && <p className="error" role="alert">{(confirm.error as ApiError).message}</p>}
+      {canReview
+        ? <button className="btn primary" disabled={!picked.length || confirm.isPending} onClick={() => confirm.mutate()}>
+            {confirm.isPending ? "Confirming…" : `These ${picked.length} match the page`}</button>
+        : <p className="small muted">The analyst (maker) confirms these.</p>}
+    </div>
+  );
+}
+
+/** Values the document may simply not print, to confirm as one list. */
+function AbsentReview({ ipoId, items, canReview, onPick, onDone }: {
+  ipoId: string; items: Field[]; canReview: boolean; onPick: (f: Field) => void; onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const [out, setOut] = useState<Set<string>>(new Set());  // values the person knows the document does print
+  const picked = items.filter((f) => !out.has(f.id));
+  const confirm = useMutation({
+    mutationFn: () => api.post<Field[]>(`/api/ipos/${ipoId}/fields-review`, {
+      items: picked.map((f) => ({ field: f.field, period: f.period, expected_version: f.version })) }),
+    onSuccess: async () => { await qc.invalidateQueries(); onDone(); },
+  });
+  return (
+    <div className="detail page-review">
+      <h2>Not found in the documents: {items.length} value{items.length === 1 ? "" : "s"}</h2>
+      <p className="small muted">CapCheck searched every page and did not find these. None is critical, and all stay blank.
+        Untick any that the document does print, then confirm the rest together. Open one to type in its value.</p>
+      <table className="page-values">
+        <tbody>
+          {items.map((f) => (
+            <tr key={f.id}>
+              <td><input type="checkbox" checked={!out.has(f.id)} disabled={!canReview || confirm.isPending}
+                aria-label={`Include ${fieldName(f.field)}`}
+                onChange={() => setOut((o) => { const n = new Set(o); if (!n.delete(f.id)) n.add(f.id); return n; })} /></td>
+              <td><button className="link" onClick={() => onPick(f)}>{fieldName(f.field)}{f.period ? `, ${f.period}` : ""}</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {confirm.error && <p className="error" role="alert">{(confirm.error as ApiError).message}</p>}
+      {canReview
+        ? <button className="btn primary" disabled={!picked.length || confirm.isPending} onClick={() => confirm.mutate()}>
+            {confirm.isPending ? "Confirming…" : `The document does not print these ${picked.length}`}</button>
+        : <p className="small muted">The analyst (maker) confirms these.</p>}
+    </div>
+  );
+}
+
+const ABSENT = "absent";  // the page key of that list
 
 type Filter = "all" | "open" | "auto" | "person";
 const FILTERS: [Filter, string, (f: Field) => boolean][] = [
   ["all", "All", () => true],
   ["open", "To review", needsReview],
   ["auto", "Verified", (f) => f.created_by === "system" && f.confidence === "GREEN"],
-  ["person", "Confirmed", (f) => f.created_by !== "system"],
+  ["person", "Confirmed", (f) => byPerson(f)],
 ];
 
 /** The quote with the value's printed form picked out, when it can be found in it. */
@@ -70,7 +165,7 @@ function Quote({ quote, value, unit }: { quote: string; value: string | null; un
 }
 
 function StatusDot({ f }: { f: Field }) {
-  if (f.created_by !== "system") return <span className="sdot person" title={`Confirmed by ${f.created_by}`}>✓</span>;
+  if (byPerson(f)) return <span className="sdot person" title={`Confirmed by ${f.created_by}`}>✓</span>;
   if (f.confidence === "GREEN") return <span className="sdot ok" title="Verified by the checks">✓</span>;
   if (f.confidence === "AMBER") return <span className="sdot warn" title="Needs review">!</span>;
   return <span className="sdot bad" title="Not found or conflicting">✕</span>;
@@ -260,11 +355,11 @@ function Detail({ f, onDone, correcting, setCorrecting, viewing, onView, onNotic
           <Readings f={f} canChoose={me.role === "maker"} busy={review.isPending} onView={onView}
             onChoose={(reading, reason) => review.mutate({ action: "resolve", reading, reason })} />
         )}
-        {(f.value !== null || f.status === "conflict" || f.created_by !== "system") && <ul className="d-checks small">
+        {(f.value !== null || f.status === "conflict" || byPerson(f)) && <ul className="d-checks small">
           {f.checks_failed.map((c, i) => <li key={`f${i}`} className="bad"><span className="ci">!</span>{plainCheck(c)}</li>)}
           {f.checks_passed.map((c, i) => <li key={`p${i}`} className="ok"><span className="ci">✓</span>{plainCheck(c)}</li>)}
           {f.note && <li className="info"><span className="ci">i</span>{f.note}</li>}
-          {f.reason && f.created_by !== "system" && <li className="info"><span className="ci">i</span>Reason: {f.reason}</li>}
+          {f.reason && byPerson(f) && <li className="info"><span className="ci">i</span>Reason: {f.reason}</li>}
         </ul>}
       </div>
       {me.role === "maker" && !correcting && (
@@ -332,16 +427,24 @@ export function Review({ ipoId }: { ipoId: string }) {
   const [page, setPage] = useState<{ doc: string; name: string; n: number } | null>(null);
   const [correcting, setCorrecting] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [pageKey, setPageKey] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const all = useMemo(() => groupFields(data?.fields ?? []).flatMap((g) => g.items), [data]);
   const open = all.filter(needsReview);  // in screen order, so "accept" moves on to the next one below
+  const pages = pageGroups(open).filter((g) => g.items.length > 1);
+  const pageGroup = pages.find((g) => g.key === pageKey) ?? null;
+  const absent = open.filter(notFound);
+  const showAbsent = pageKey === ABSENT && absent.length > 0;
+  const criticalOpen = open.filter((f) => f.criticality === "critical").length;
+  const looks = pageGroups(open).length + (absent.length ? 1 : 0) + open.filter((f) => !batchable(f) && !notFound(f)).length;
+  const showPage = (g: PageGroup) => { setPageKey(g.key); setCorrecting(false); setPage({ doc: g.doc, name: g.file, n: g.page }); };
   const test = FILTERS.find(([k]) => k === filter)![2];
   const groups = groupFields(all.filter((f) => test(f)
     && `${fieldName(f.field)} ${f.period ?? ""}`.toLowerCase().includes(query.toLowerCase())));
   const shown = groups.flatMap((g) => g.items);  // the order on screen, which J and K follow
   const auto = all.filter((f) => f.created_by === "system" && f.confidence === "GREEN").length;
-  const person = all.filter((f) => f.created_by !== "system").length;
+  const person = all.filter((f) => byPerson(f)).length;
   const pct = (n: number) => `${all.length ? (100 * n) / all.length : 0}%`;
   const key = (f: Field) => `${f.field}|${f.period ?? ""}`;
   const current = shown.find((f) => key(f) === selected) ?? shown[0];
@@ -355,6 +458,7 @@ export function Review({ ipoId }: { ipoId: string }) {
     const i = shown.indexOf(current);
     const next = shown[Math.min(Math.max(i + step, 0), shown.length - 1)];
     setSelected(key(next));
+    setPageKey(null);
     setCorrecting(false);
     listRef.current?.querySelector(`[data-key="${CSS.escape(key(next))}"]`)?.scrollIntoView({ block: "nearest" });
   };
@@ -417,6 +521,15 @@ export function Review({ ipoId }: { ipoId: string }) {
                 <span><i className="b-person" />{person} by a person</span>
                 <span><i className="b-open" />{open.length} to review</span>
               </div>
+              {(pages.length > 0 || absent.length > 0) && <div className="q-pages">
+                <p className="small"><strong>{open.length} values, {looks} step{looks === 1 ? "" : "s"}.</strong>{" "}
+                  {criticalOpen > 0 ? `${criticalOpen} critical, listed first. ` : ""}Confirm together:</p>
+                {pages.map((g) => (
+                  <button key={g.key} className={`btn small${g.key === pageKey ? " primary" : ""}`} onClick={() => showPage(g)}
+                    title={g.file}>Page {g.page} · {g.items.length} values</button>))}
+                {absent.length > 0 && <button className={`btn small${showAbsent ? " primary" : ""}`}
+                  onClick={() => { setPageKey(ABSENT); setCorrecting(false); }}>Not found · {absent.length} values</button>}
+              </div>}
             </div>
             <div className="search">
               <input placeholder="Find a value" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a value" />
@@ -440,7 +553,7 @@ export function Review({ ipoId }: { ipoId: string }) {
                 {g.items.map((f) => (
                   <button key={f.id} data-key={key(f)} role="option" aria-selected={f === current}
                     className={`row${f === current ? " current" : ""}${needsReview(f) ? " open" : ""}`}
-                    onClick={() => { setSelected(key(f)); setCorrecting(false); }}>
+                    onClick={() => { setSelected(key(f)); setCorrecting(false); setPageKey(null); }}>
                     <span className="row-period">{f.period ?? "Value"}</span>
                     <span className={`num row-value${f.value === null ? " blank" : ""}`}>{display(f.value, f.unit)}</span>
                     <StatusDot f={f} />
@@ -459,12 +572,16 @@ export function Review({ ipoId }: { ipoId: string }) {
               <button className="btn small" onClick={() => setNotice(null)} aria-label="Dismiss">✕</button>
             </div>
           )}
-          {current && <Detail f={current} onDone={nextOpen} correcting={correcting} setCorrecting={setCorrecting}
+          {pageGroup && <PageReview key={pageGroup.key} ipoId={ipoId} group={pageGroup} canReview={me.role === "maker"}
+            onPick={(f) => { setPageKey(null); setSelected(key(f)); }} onDone={() => setPageKey(null)} />}
+          {showAbsent && <AbsentReview ipoId={ipoId} items={absent} canReview={me.role === "maker"}
+            onPick={(f) => { setPageKey(null); setSelected(key(f)); }} onDone={() => setPageKey(null)} />}
+          {current && !pageGroup && !showAbsent && <Detail f={current} onDone={nextOpen} correcting={correcting} setCorrecting={setCorrecting}
             viewing={page} onView={setPage} onNotice={setNotice} />}
           </div>
           {page
             ? <PdfViewer documentId={page.doc} fileName={page.name} page={page.n}
-                bbox={current?.source && current.source.page === page.n && current.source.document_id === page.doc
+                bbox={!pageGroup && current?.source && current.source.page === page.n && current.source.document_id === page.doc
                   ? current.source.bbox : null}
                 onPage={(n) => setPage({ ...page, n })} />
             : <p className="muted" style={{ padding: 20 }}>Select a value to see its page.</p>}

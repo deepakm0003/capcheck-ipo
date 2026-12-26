@@ -1,0 +1,68 @@
+# Answer key: Horizon Reclaim (India) Limited, Red Herring Prospectus (dated June 5, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_horizon.pdf
+doc_type: rhp
+sha256: 1828d16a78ae3abdd69c1cfe62f031564d39e5cf12613fe0d128f4f68c7853fb
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 53,
+     values: {FY26: "4942.08", FY25: "3621.61", FY24: "2032.71"}}
+  - {field: other_income, unit: INR lakh, page: 53,
+     values: {FY26: "58.99", FY25: "17.24", FY24: "10.89"}}
+  - {field: total_income, unit: INR lakh, page: 53,
+     values: {FY26: "5001.07", FY25: "3638.85", FY24: "2043.60"}}
+  - {field: finance_costs, unit: INR lakh, page: 53,
+     values: {FY26: "119.79", FY25: "21.81", FY24: "0.16"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 53,
+     values: {FY26: "90.02", FY25: "54.88", FY24: "21.70"}}
+  - {field: total_expenses, unit: INR lakh, page: 53,
+     values: {FY26: "3572.28", FY25: "2666.44", FY24: "1948.51"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 53,
+     values: {FY26: "1428.79", FY25: "972.41", FY24: "95.09"}}
+  - {field: pat, unit: INR lakh, page: 53,
+     values: {FY26: "1050.06", FY25: "706.72", FY24: "71.14"}}
+  - {field: eps_basic, unit: INR, page: 53,
+     values: {FY26: "7.37", FY25: "4.96", FY24: "0.50"}}
+  - {field: eps_diluted, unit: INR, page: 53,
+     values: {FY26: "7.37", FY25: "4.96", FY24: "0.50"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 52,
+     values: {FY26: "1424.62", FY25: "1424.62", FY24: "74.98"}}
+  - {field: other_equity, unit: INR lakh, page: 52,
+     values: {FY26: "1058.25", FY25: "8.19", FY24: "651.11"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 52,
+     values: {FY26: "1797.09", FY25: "55.33", FY24: "0"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 52,
+     values: {FY26: "1778.57", FY25: "947.53", FY24: "0"}}
+  - {field: ronw_reported, unit: percent, page: 101,
+     values: {FY26: "42.29", FY25: "49.32", FY24: "9.80"}}
+  - {field: nav_per_share, unit: INR, page: 101,
+     values: {FY26: "17.43", FY25: "10.06", FY24: "5.10"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 100, value: "5.42"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 100, value: "5.42"}
+  - {field: weighted_average_ronw, unit: percent, page: 101, value: "39.22"}
+  - {field: peer_pe_highest, unit: x, page: 100, value: "19.04"}
+  - {field: peer_pe_lowest, unit: x, page: 100, value: "19.04"}
+  - {field: peer_average_pe, unit: x, page: 101, value: "19.04"}
+  - {field: fresh_issue_shares, unit: count, page: 49, value: "5269200"}
+  - {field: issued_capital_shares, unit: count, page: 49, value: "14246200"}
+  - {field: post_offer_shares, unit: count, page: 49, value: "19515400"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U22199UP2006PLC032294"}
+  - {field: registrar, unit: text, page: 1, value: "KFIN TECHNOLOGIES LIMITED"}
+  - {field: brlm_1, unit: text, page: 2, value: "GYR CAPITAL ADVISORS PRIVATE LIMITED"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-06-11"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-12"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-06-16"}

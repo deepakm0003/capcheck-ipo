@@ -89,6 +89,10 @@
 .note-table.icn-plain td:first-child { width: 22%; color: var(--ink2); font-weight: 600; }
 .note-table.icn-plain td { text-align: left !important; }
 .note-table.icn-plain td .ref { white-space: normal; }
+.note-table.icn-pairs thead { display: none; }
+.note-table.icn-pairs table.data td { text-align: left; width: 25%; min-width: 0; }
+.note-table.icn-pairs table.data td:nth-child(odd) { color: var(--ink2); font-weight: 400; font-size: 13px; }
+.note-table.icn-pairs td .ref { white-space: normal; text-align: left; }
 .note-table td .ref.icn-words { display: inline; text-align: left; }
 .note-table table.data td.icn-left { text-align: left; }
 
@@ -155,3 +159,54 @@
   .para { grid-template-columns: 1fr; gap: 4px; }
   .labels { flex-direction: row; }
 }
+
+/* The committee note: plain words and numbers. The source panel opens when a number is clicked. */
+.note-grid.alone { grid-template-columns: 1fr; }
+.view-seg { flex: none; }
+.paper.clean { padding-bottom: 40px; }
+.paper.clean .paper-head { gap: 4px; }
+.cn-kicker { margin: 0; font-size: 12px; font-weight: 700; color: var(--ink2); }
+.paper.clean .ref, .paper.clean .ref.fact, .paper.clean .ref.calc, .paper.clean .ref.input, .paper.clean .ref.ai {
+  background: none; border: 0; padding: 0; margin: 0; font-weight: inherit; text-decoration: none; }
+.paper.clean .ref:hover, .paper.clean .ref.selected { background: var(--hl); outline: 0; }
+.cn-para { margin: 0 0 9px; line-height: 1.6; }
+.cn-para.bullet { padding-left: 16px; position: relative; }
+.cn-para.bullet::before { content: "•"; position: absolute; left: 2px; color: var(--ink2); }
+.cn-para strong.flag { color: #a62b26; }
+.cn-para strong.ok { color: #1e6a4c; }
+.cn-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 14px 0 18px; }
+.cn-side { border: 1px solid var(--rule); border-radius: 10px; padding: 0 14px 6px; }
+.cn-side h3 { margin: 0 -14px 10px; padding: 8px 14px; font-size: 14px; border-radius: 10px 10px 0 0; }
+.cn-side.strengths h3 { background: #e8f3ee; color: #1e6a4c; }
+.cn-side.flags h3 { background: #faeceb; color: #a62b26; }
+.cn-side .cn-para.bullet { padding-left: 0; font-size: 14px; line-height: 1.5; }
+.cn-side .cn-para.bullet::before { content: none; }
+@media (max-width: 700px) { .cn-sides { grid-template-columns: 1fr; } }
+
+/* --- the note's two charts: one colour, values always written beside the bar --- */
+.nc-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 6px 0 18px; }
+.nc-panel, .nc-peers { margin: 0; }
+.nc-panel figcaption, .nc-peers figcaption { font-size: 13px; font-weight: 600; margin-bottom: 26px; color: var(--ink); }
+.nc-peers figcaption { margin-bottom: 8px; }
+.nc-peers figcaption span { font-weight: 400; color: var(--ink2); }
+.nc-plot { position: relative; height: 96px; display: flex; margin-bottom: 22px; }
+.nc-zero { position: absolute; left: 0; right: 0; height: 1px; background: #b9c0ca; }
+.nc-col { position: relative; flex: 1; border: 0; background: none; padding: 0; cursor: pointer; min-width: 0; }
+.nc-bar { position: absolute; left: 50%; width: 30px; margin-left: -15px; background: #2f6db5; border-radius: 4px 4px 0 0; }
+.nc-bar.down { border-radius: 0 0 4px 4px; }
+.nc-col:hover .nc-bar, .nc-peer:hover .nc-fill { filter: brightness(0.88); }
+.nc-value { font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nc-bar .nc-value { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(100% + 2px); }
+.nc-bar.down .nc-value { bottom: auto; top: calc(100% + 2px); }
+.nc-names { display: flex; font-size: 12.5px; color: var(--ink2); }
+.nc-names span { flex: 1; text-align: center; }
+.nc-peers { margin: 10px 0 18px; }
+.nc-peer { display: grid; grid-template-columns: minmax(120px, 34%) 1fr 48px; gap: 10px; align-items: center; width: 100%;
+  border: 0; background: none; padding: 3px 0; cursor: pointer; font: inherit; }
+.nc-name { font-size: 13px; text-align: right; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-track { position: relative; height: 12px; }
+.nc-fill { position: absolute; inset: 0 auto 0 0; background: #b4bdc9; border-radius: 0 4px 4px 0; }
+.nc-fill.own { background: #2f6db5; }
+.nc-median { position: absolute; top: -5px; bottom: -5px; width: 1.5px; background: var(--ink); }
+.nc-peer .nc-value { text-align: right; }
+@media (max-width: 700px) { .nc-row { grid-template-columns: 1fr; } }

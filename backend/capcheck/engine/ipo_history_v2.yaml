@@ -1,0 +1,5793 @@
+# Past IPOs, 2023 to 2026: how they did after listing and, where a public article names them, their anchor investors.
+#
+# Prices: the "price information of past issues" tables that SEBI makes every lead manager print in a prospectus. Read on
+# 25 December 2026 from 57 filed prospectuses; filed_in says how many of them print the IPO. opening_price is the listing
+# day's opening price. change_pct is the closing price against the issue price 30, 90 and 180 calendar days after listing,
+# index_pct the benchmark index over the same days, both as printed. null: those days had not passed, or the
+# documents print different figures.
+# Anchors: only the houses the cited articles name. An exchange filing lists more, so a house may have been in an IPO here
+# without being counted. The articles do not give each house's allotment.
+# Coverage: every IPO found in those tables, not a chosen list; 2023 and 2024 are best covered by the articles.
+# Left out: a few IPOs set aside by choice, whatever their results, and rows whose columns could not be read with certainty.
+# sector is CapCheck's own broad grouping.
+version: 2
+ipos:
+- company: Radiant Cash Management
+  listed: '2023-01-04'
+  issue_price: '94.00'
+  opening_price: '103.00'
+  change_pct:
+  - '2.55'
+  - '2.23'
+  - '-1.31'
+  index_pct:
+  - '-2.40'
+  - '-3.75'
+  - '6.35'
+  filed_in: 1
+- company: Divgi TorqTransfer Systems
+  listed: '2023-03-14'
+  issue_price: '590.00'
+  opening_price: '600.00'
+  change_pct:
+  - '12.04'
+  - '39.64'
+  - '67.75'
+  index_pct:
+  - '4.30'
+  - '8.16'
+  - '14.51'
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - Edelweiss Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/divgi-torqtransfer-ipo-price-band-sets-at-rs-560-590-per-share-anchor-investment-opens-tomorrow
+  - https://www.indiainfoline.com/news/ipo/divgi-torqtransfer-systems-raises-rs-185-45-crore-via-anchor-book-ipo-opens-today
+- company: Avalon Technologies
+  listed: '2023-04-18'
+  issue_price: '436'
+  opening_price: '436.00'
+  change_pct:
+  - '-10.09'
+  - '59.45'
+  - '21.32'
+  index_pct:
+  - '2.95'
+  - '10.78'
+  - '11.84'
+  filed_in: 1
+  sector: Industrials and engineering
+  anchors:
+  - Franklin Templeton
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - Mahindra Manulife Mutual Fund
+  - Nomura
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/avalon-technologies-mobilizes-rs-389-crore-from-anchor-book-ahead-ipo
+- company: Mankind Pharma
+  listed: '2023-05-09'
+  issue_price: '1080.00'
+  opening_price: '1300.00'
+  change_pct:
+  - '37.61'
+  - '74.13'
+  - '64.36'
+  index_pct:
+  - '2.52'
+  - '6.85'
+  - '5.28'
+  filed_in: 2
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - BlackRock
+  - Canada Pension Plan
+  - Fidelity
+  - Franklin Templeton
+  - Goldman Sachs
+  - Government of Singapore
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - Morgan Stanley
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/markets/mankind-pharma-raises-rs-1298-crore-from-anchor-book-issue-opens-for-subscription-today
+- company: IKIO Lighting
+  listed: '2023-06-16'
+  issue_price: '285.00'
+  opening_price: '391.00'
+  change_pct:
+  - '44.77'
+  - '23.84'
+  - null
+  index_pct:
+  - '4.22'
+  - '6.44'
+  - null
+  filed_in: 1
+  sector: Industrials and engineering
+  anchors:
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Motilal Oswal Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/ikio-lighting-raises-rs-181-95-crore-via-anchor-book-ipo-opens-today
+- company: Spectrum Talent Management
+  listed: '2023-06-22'
+  issue_price: '173.00'
+  opening_price: '155.00'
+  change_pct:
+  - '-2.92'
+  - '-9.03'
+  - '-23.09'
+  index_pct:
+  - '4.80'
+  - '26.08'
+  - '43.56'
+  filed_in: 1
+- company: IdeaForge Technology
+  listed: '2023-07-07'
+  issue_price: '672.00'
+  opening_price: '1300.00'
+  change_pct:
+  - '64.59'
+  - '27.93'
+  - null
+  index_pct:
+  - '0.96'
+  - '0.54'
+  - null
+  filed_in: 1
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Max Life Insurance
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  sources:
+  - https://www.indiainfoline.com/news/ipo/ideaforge-technology-mobilize-rs-254-88-crore-from-anchor-book-ahead-ipo
+- company: Cyient DLM
+  listed: '2023-07-10'
+  issue_price: '265.00'
+  opening_price: '403.00'
+  change_pct:
+  - '86.79'
+  - '152.17'
+  - null
+  index_pct:
+  - '1.11'
+  - '1.54'
+  - null
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - DSP Mutual Fund
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - LIC Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/cyient-dlm-mobilizes-rs-260-crore-ahead-of-ipo-from-anchor-investors
+- company: Senco Gold
+  listed: '2023-07-14'
+  issue_price: '317.00'
+  opening_price: '430.00'
+  change_pct:
+  - '25.28'
+  - '105.32'
+  - null
+  index_pct:
+  - '-0.70'
+  - '1.26'
+  - null
+  filed_in: 1
+- company: Utkarsh Small Finance Bank
+  listed: '2023-07-21'
+  issue_price: '25'
+  opening_price: '40.00'
+  change_pct:
+  - '92.80'
+  - '119.00'
+  - '144.40'
+  index_pct:
+  - '-2.20'
+  - '-0.37'
+  - '11.58'
+  filed_in: 1
+  sector: Financial services
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/utkarsh-sfb-raises-rs-222-crore-from-anchor-investors-ahead-ipo
+- company: Netweb Technologies India
+  listed: '2023-07-27'
+  issue_price: '500.00'
+  opening_price: '942.50'
+  change_pct:
+  - '73.20'
+  - '67.87'
+  - null
+  index_pct:
+  - '-2.08'
+  - '-2.56'
+  - null
+  filed_in: 3
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Franklin Templeton
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/netweb-technologies-mobilizes-rs-189-crore-ahead-ipo-from-anchor-investors
+- company: Khazanchi Jewellers
+  listed: '2023-08-07'
+  issue_price: '140'
+  opening_price: '142.3'
+  change_pct:
+  - '51.43'
+  - '102.21'
+  - '143.57'
+  index_pct:
+  - '-0.26'
+  - '-2.41'
+  - '9.30'
+  filed_in: 1
+- company: Yatharth Hospital Trauma Care Services
+  listed: '2023-08-07'
+  issue_price: '300'
+  opening_price: '304.00'
+  change_pct:
+  - '23.30'
+  - '20.58'
+  - '26.23'
+  index_pct:
+  - '-0.26'
+  - '-2.41'
+  - '9.30'
+  filed_in: 2
+  sector: Healthcare and pharma
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Bandhan Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Max Life Insurance
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/yatharth-hospital-secures-rs-206-crore-in-anchor-book-preceding-ipo
+- company: SBFC Finance
+  listed: '2023-08-16'
+  issue_price: '57.00'
+  opening_price: '82.00'
+  change_pct:
+  - '51.75'
+  - '61.14'
+  - '54.12'
+  index_pct:
+  - '3.28'
+  - '-0.11'
+  - '11.91'
+  filed_in: 3
+  sector: Financial services
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - DSP Mutual Fund
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  - Sundaram Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/sbfc-finance-raises-rs-304-42-crore-ahead-ipo-through-anchor-book
+- company: Concord Biotech
+  listed: '2023-08-18'
+  issue_price: '741.00'
+  opening_price: '900.05'
+  change_pct:
+  - '36.82'
+  - '83.91'
+  - '88.78'
+  index_pct:
+  - '4.57'
+  - '1.89'
+  - '12.60'
+  filed_in: 2
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Bandhan Mutual Fund
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - Franklin Templeton
+  - Government Pension Fund Global (Norway)
+  - Government of Singapore
+  - HSBC Mutual Fund
+  - Invesco Mutual Fund
+  - Max Life Insurance
+  - Motilal Oswal Mutual Fund
+  - SBI Life Insurance
+  - UTI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/concord-biotech-secures-rs-465-crore-from-anchor-investors-prior-to-ipo-launch
+- company: TVS Supply Chain Solutions
+  listed: '2023-08-23'
+  issue_price: '197'
+  opening_price: '207.05'
+  change_pct:
+  - '8.71'
+  - '6.57'
+  - '-7.46'
+  index_pct:
+  - '1.53'
+  - '1.29'
+  - '13.35'
+  filed_in: 9
+  sector: Industrials and engineering
+  anchors:
+  - Franklin Templeton
+  - SBI Life Insurance
+  - Sundaram Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/markets/tvs-supply-chain-solutions-raises-rs-396-crore-through-anchor-book-ahead-of-issue-opening
+- company: Rishabh Instruments
+  listed: '2023-09-11'
+  issue_price: '441.00'
+  opening_price: '460.05'
+  change_pct:
+  - '20.12'
+  - null
+  - null
+  index_pct:
+  - '-1.53'
+  - null
+  - null
+  filed_in: 1
+  sector: Industrials and engineering
+  anchors:
+  - Bandhan Mutual Fund
+  - HDFC Mutual Fund
+  - Sundaram Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/rishabh-instruments-successfully-raises-rs-147-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: Jupiter Lifeline Hospitals
+  listed: '2023-09-18'
+  issue_price: '735.00'
+  opening_price: '973.00'
+  change_pct:
+  - '42.27'
+  - '56.54'
+  - '51.67'
+  index_pct:
+  - '-1.60'
+  - '6.57'
+  - '9.39'
+  filed_in: 5
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Fidelity
+  - Goldman Sachs
+  - Government of Singapore
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nomura
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/jupiter-life-line-hospitals-mobilises-rs-261-crore-from-anchor-investors-ahead-ipo
+- company: R R Kabel
+  listed: '2023-09-20'
+  issue_price: '1035.00'
+  opening_price: '1179.00'
+  change_pct:
+  - '34.45'
+  - '64.44'
+  - '36.24'
+  index_pct:
+  - '-1.75'
+  - '6.76'
+  - '8.75'
+  filed_in: 7
+  sector: Industrials and engineering
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Franklin Templeton
+  - Government Pension Fund Global (Norway)
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Mirae Asset Mutual Fund
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - Tata Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/rr-kabel-secures-rs-585-62-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: SAMHI Hotels
+  listed: '2023-09-22'
+  issue_price: '126'
+  opening_price: '130.55'
+  change_pct:
+  - '15.16'
+  - '27.94'
+  - '62.98'
+  index_pct:
+  - '-0.93'
+  - '6.81'
+  - '9.09'
+  filed_in: 4
+  sector: Property, hotels and telecom
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - Government of Singapore
+  - ICICI Prudential Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/samhi-hotels-raises-rs-616-54-crore-from-anchor-investors-ahead-of-ipo-debut
+- company: Zaggle Prepaid Ocean Services
+  listed: '2023-09-22'
+  issue_price: '164.00'
+  opening_price: '164.00'
+  change_pct:
+  - '30.95'
+  - null
+  - null
+  index_pct:
+  - '-0.67'
+  - null
+  - null
+  filed_in: 3
+  sector: Technology and internet
+  anchors:
+  - Goldman Sachs
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - LIC Mutual Fund
+  - Morgan Stanley
+  sources:
+  - https://www.indiainfoline.com/news/ipo/zaggle-prepaid-ocean-services-secures-rs-253-52-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: Sai Silks (Kalamandir)
+  listed: '2023-09-27'
+  issue_price: '222'
+  opening_price: '230.10'
+  change_pct:
+  - '8.09'
+  - '25.09'
+  - '-12.30'
+  index_pct:
+  - '-4.49'
+  - '7.54'
+  - '10.15'
+  filed_in: 7
+  sector: Consumer and retail
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Mirae Asset Mutual Fund
+  - SBI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/sai-silks-kalamandir-secures-rs-360-3-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: Signatureglobal (India)
+  listed: '2023-09-27'
+  issue_price: '385'
+  opening_price: '444.00'
+  change_pct:
+  - '35.79'
+  - '112.43'
+  - '244.65'
+  index_pct:
+  - '-4.36'
+  - '8.28'
+  - '12.07'
+  filed_in: 4
+  sector: Property, hotels and telecom
+  anchors:
+  - Bandhan Mutual Fund
+  - Goldman Sachs
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - Nomura
+  sources:
+  - https://www.indiainfoline.com/news/ipo/signature-global-india-raises-rs-318-5-crore-from-anchor-investors-ahead-of-ipo
+- company: Yatra Online
+  listed: '2023-09-28'
+  issue_price: '142.00'
+  opening_price: '130.00'
+  change_pct:
+  - '-11.06'
+  - '-0.21'
+  - '7.64'
+  index_pct:
+  - '-2.63'
+  - '8.90'
+  - '11.18'
+  filed_in: 4
+  sector: Technology and internet
+  anchors:
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - ICICI Prudential Mutual Fund
+  - Max Life Insurance
+  - Mirae Asset Mutual Fund
+  - Morgan Stanley
+  - Tata Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/yatra-online-attracts-rs-348-75-crore-from-anchor-investors-ahead-of-ipo
+- company: JSW Infrastructure
+  listed: '2023-10-03'
+  issue_price: '119'
+  opening_price: '143.00'
+  change_pct:
+  - '41.34'
+  - '75.04'
+  - '106.30'
+  index_pct:
+  - '-2.93'
+  - '10.27'
+  - '12.42'
+  filed_in: 9
+  sector: Industrials and engineering
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Bajaj Life Insurance
+  - Goldman Sachs
+  - Government of Singapore
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - LIC Mutual Fund
+  - Max Life Insurance
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Sundaram Mutual Fund
+  - Tata Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://ca.finance.yahoo.com/news/jsw-infrastructure-gathers-rs-1-145728485.html
+  - https://www.indiainfoline.com/news/ipo/jsw-infrastructure-attracts-rs-1260-crore-from-anchor-investor-interest-ahead-of-ipo
+  - https://www.indiainfoline.com/news/markets/jsw-infrastructure-raises-rs-1260-crore-from-anchor-investors-ahead-of-ipo
+- company: Digikore Studios
+  listed: '2023-10-04'
+  issue_price: '171.00'
+  opening_price: '270.00'
+  change_pct:
+  - '-3.92'
+  - '16.05'
+  - '101.06'
+  index_pct:
+  - '11.10'
+  - '18.31'
+  - '23.91'
+  filed_in: 1
+- company: Updater Services
+  listed: '2023-10-04'
+  issue_price: '300.00'
+  opening_price: '299.90'
+  change_pct:
+  - '-13.72'
+  - '9.05'
+  - '6.77'
+  index_pct:
+  - '-1.76'
+  - '10.80'
+  - '12.92'
+  filed_in: 5
+  sector: Industrials and engineering
+  anchors:
+  - Bandhan Mutual Fund
+  - Franklin Templeton
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nomura
+  sources:
+  - https://www.indiainfoline.com/news/ipo/updater-services-raises-rs-288-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: Vinyas Innovaive Technologies
+  listed: '2023-10-06'
+  issue_price: '165.00'
+  opening_price: '330.00'
+  change_pct:
+  - '22.91'
+  - '98.11'
+  - '87.59'
+  index_pct:
+  - '8.27'
+  - '18.65'
+  - '24.18'
+  filed_in: 2
+- company: IRM Energy
+  listed: '2023-10-26'
+  issue_price: '505'
+  opening_price: '477.25'
+  change_pct:
+  - '-7.20'
+  - '-0.25'
+  - '19.69'
+  index_pct:
+  - '4.49'
+  - '12.63'
+  - '18.45'
+  filed_in: 6
+  sector: Energy and resources
+  anchors:
+  - DSP Mutual Fund
+  - HDFC Life Insurance
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/irm-energy-ipo-anchor-book-subscribes-rs-160-crore
+- company: Blue Jet Healthcare
+  listed: '2023-11-01'
+  issue_price: '346'
+  opening_price: '380.00'
+  change_pct:
+  - '4.08'
+  - '10.10'
+  - '11.16'
+  index_pct:
+  - '6.02'
+  - '14.47'
+  - '18.07'
+  filed_in: 4
+  sector: Healthcare and pharma
+  anchors:
+  - Edelweiss Mutual Fund
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/blue-jet-healthcare-secures-rs-252-crore-from-anchor-investors-before-ipo
+- company: Cello World
+  listed: '2023-11-06'
+  issue_price: '648.00'
+  opening_price: '829.00'
+  change_pct:
+  - '21.92'
+  - '32.99'
+  - '40.57'
+  index_pct:
+  - '7.44'
+  - '12.58'
+  - '15.78'
+  filed_in: 7
+  sector: Consumer and retail
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Goldman Sachs
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Max Life Insurance
+  - Morgan Stanley
+  - Nomura
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/markets/cello-world-raises-rs-567-crore-from-anchor-investors-ahead-of-public-issue-opening
+- company: Honasa Consumer
+  listed: '2023-11-07'
+  issue_price: '324.00'
+  opening_price: '330.00'
+  change_pct:
+  - '17.58'
+  - '34.77'
+  - '29.68'
+  index_pct:
+  - '7.89'
+  - '12.61'
+  - '15.81'
+  filed_in: 5
+  sector: Technology and internet
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - Fidelity
+  - Franklin Templeton
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/markets/honasa-consumer-parent-of-mamaearth-raises-rs-765-crore-from-anchor-investors
+- company: ESAF Small Finance Bank
+  listed: '2023-11-10'
+  issue_price: '60.00'
+  opening_price: '71.90'
+  change_pct:
+  - '12.87'
+  - '31.18'
+  - '0.77'
+  index_pct:
+  - '7.58'
+  - '11.17'
+  - '13.26'
+  filed_in: 5
+  sector: Financial services
+  anchors:
+  - Edelweiss Mutual Fund
+  - ICICI Prudential Life Insurance
+  - Kotak Mahindra Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/esaf-small-finance-bank-raises-rs-135-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: Protean eGov Technologies
+  listed: '2023-11-13'
+  issue_price: '792.00'
+  opening_price: '792.00'
+  change_pct:
+  - '45.21'
+  - '73.18'
+  - null
+  index_pct:
+  - '7.11'
+  - '10.26'
+  - null
+  filed_in: 6
+  sector: Technology and internet
+  anchors:
+  - Baroda BNP Paribas Mutual Fund
+  - LIC Mutual Fund
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/protean-egov-technologies-ipo-issue-opened-for-subscription-raised-rs-143-5-crore-via-anchor-book
+- company: ASK Automotive
+  listed: '2023-11-15'
+  issue_price: '282.00'
+  opening_price: '303.30'
+  change_pct:
+  - '2.73'
+  - '6.29'
+  - '5.05'
+  index_pct:
+  - '7.66'
+  - '9.86'
+  - '12.10'
+  filed_in: 6
+  sector: Industrials and engineering
+  anchors:
+  - Bajaj Life Insurance
+  - Canara Robeco Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/ask-automotive-raises-rs-250-2-crore-via-anchor-book-ahead-of-ipo
+- company: Sunrest Lifescience
+  listed: '2023-11-20'
+  issue_price: '84'
+  opening_price: '84.00'
+  change_pct:
+  - '-27.26'
+  - '-12.50'
+  - '-11.90'
+  index_pct:
+  - '8.93'
+  - '11.92'
+  - '12.82'
+  filed_in: 1
+- company: Indian Renewable Energy Development Agency
+  listed: '2023-11-29'
+  issue_price: '32.00'
+  opening_price: '50.00'
+  change_pct:
+  - '204.06'
+  - '373.44'
+  - '479.84'
+  index_pct:
+  - '8.37'
+  - '10.08'
+  - '14.23'
+  filed_in: 3
+  sector: Financial services
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - DSP Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - LIC Mutual Fund
+  - Max Life Insurance
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Sundaram Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.dtnext.in/news/business/state-run-ireda-raises-rs-643-cr-from-anchor-investors-749742
+  - https://www.energetica-india.net/news/ireda-secures-inr-64326-crore-from-anchor-investors-ahead-of-ipo-launch
+  - https://www.indiainfoline.com/news/ipo/ireda-gears-up-for-ipo-with-strong-anchor-investor-backing-raised-rs-643-crore
+- company: Fedbank Financial Services
+  listed: '2023-11-30'
+  issue_price: '140.00'
+  opening_price: '138.00'
+  change_pct:
+  - '-2.75'
+  - '-12.39'
+  - '-13.43'
+  index_pct:
+  - '7.94'
+  - '10.26'
+  - '13.90'
+  filed_in: 5
+  sector: Financial services
+  anchors:
+  - Goldman Sachs
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/fedbank-financial-services-raises-rs-324-68-crore-from-anchor-investors-ahead-of-ipo
+- company: Gandhar Oil Refinery (India)
+  listed: '2023-11-30'
+  issue_price: '169.00'
+  opening_price: '298.00'
+  change_pct:
+  - '61.51'
+  - '41.57'
+  - null
+  index_pct:
+  - '7.94'
+  - '10.26'
+  - null
+  filed_in: 3
+  sector: Energy and resources
+  anchors:
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Morgan Stanley
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/gandhar-oil-refinery-secures-rs-150-2-crore-from-anchor-investors-ahead-of-ipo
+- company: Tata Technologies
+  listed: '2023-11-30'
+  issue_price: '500.00'
+  opening_price: '1199.95'
+  change_pct:
+  - '136.09'
+  - '115.24'
+  - null
+  index_pct:
+  - '7.84'
+  - '9.12'
+  - null
+  filed_in: 5
+  sector: Technology and internet
+  anchors:
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - HDFC Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Sundaram Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/global-engineering-firm-tata-technologies-raises-rs-791-crore-in-anchor-book-for-ipo
+  - https://www.outlookbusiness.com/news/ahead-of-ipo-tata-technologies-collects-rs-791-cr-from-anchor-investors
+- company: Flair Writing Industries
+  listed: '2023-12-01'
+  issue_price: '304.00'
+  opening_price: '501.00'
+  change_pct:
+  - '14.69'
+  - '-8.63'
+  - null
+  index_pct:
+  - '7.22'
+  - '8.31'
+  - null
+  filed_in: 3
+  sector: Consumer and retail
+  anchors:
+  - HDFC Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/flair-writing-industries-secures-rs-177-9-crore-from-anchor-investors-ahead-of-ipo
+  mf_share_pct: '47.34'
+- company: DOMS Industries
+  listed: '2023-12-20'
+  issue_price: '790.00'
+  opening_price: '1400.00'
+  change_pct:
+  - '80.59'
+  - '82.13'
+  - '143.28'
+  index_pct:
+  - '0.97'
+  - '3.18'
+  - '9.20'
+  filed_in: 7
+  sector: Consumer and retail
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Axis Mutual Fund
+  - Fidelity
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - SBI Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/doms-industries-secures-rs-537-75-crore-ahead-of-ipo-from-anchor-investors
+- company: India Shelter Finance Corporation
+  listed: '2023-12-20'
+  issue_price: '493'
+  opening_price: '620.00'
+  change_pct:
+  - '17.64'
+  - '10.50'
+  - '41.91'
+  index_pct:
+  - '1.48'
+  - '4.28'
+  - '10.95'
+  filed_in: 2
+  sector: Financial services
+  anchors:
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Edelweiss Mutual Fund
+  - Franklin Templeton
+  - Goldman Sachs
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - Tata Mutual Fund
+  - UTI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/india-shelter-finance-scores-rs-360-crore-from-anchor-investors-ahead-of-ipo
+- company: Inox India
+  listed: '2023-12-21'
+  issue_price: '660.00'
+  opening_price: '933.15'
+  change_pct:
+  - '32.01'
+  - '70.81'
+  - null
+  index_pct:
+  - '1.15'
+  - '1.62'
+  - null
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Canara Robeco Mutual Fund
+  - Fidelity
+  - Goldman Sachs
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  - Sundaram Mutual Fund
+  - Tata Mutual Fund
+  - UTI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/inox-india-secures-rs-437-8-crore-via-anchor-book-ahead-ipo
+- company: Muthoot Microfin
+  listed: '2023-12-26'
+  issue_price: '291.00'
+  opening_price: '278.00'
+  change_pct:
+  - '-20.77'
+  - '-31.15'
+  - null
+  index_pct:
+  - '-0.39'
+  - '2.10'
+  - null
+  filed_in: 3
+- company: Credo Brands Marketing
+  listed: '2023-12-27'
+  issue_price: '280.00'
+  opening_price: '282.00'
+  change_pct:
+  - '-9.89'
+  - '-35.86'
+  - '-39.34'
+  index_pct:
+  - '-1.86'
+  - '1.10'
+  - '7.18'
+  filed_in: 2
+  sector: Consumer and retail
+  anchors:
+  - Bajaj Life Insurance
+  - HSBC Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/credo-brands-marketing-raises-rs-164-93-crore-from-anchor-investors-ahead-of-ipo
+- company: Happy Forgings
+  listed: '2023-12-27'
+  issue_price: '850.00'
+  opening_price: '1000.00'
+  change_pct:
+  - '14.06'
+  - '4.44'
+  - null
+  index_pct:
+  - '-1.40'
+  - '2.04'
+  - null
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - HDFC Life Insurance
+  - ICICI Prudential Life Insurance
+  - Morgan Stanley
+  - SBI Life Insurance
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/happy-forgings-ipo-anchor-book-shines-rs-302-crore-raised
+- company: Azad Engineering
+  listed: '2023-12-28'
+  issue_price: '524.00'
+  opening_price: '710.00'
+  change_pct:
+  - '29.06'
+  - '153.72'
+  - null
+  index_pct:
+  - '-2.36'
+  - '0.08'
+  - null
+  filed_in: 4
+  sector: Industrials and engineering
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - HDFC Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/azad-engineering-attracts-top-tier-investors-with-rs-220-8-crore-anchor-book-ahead-of-ipo
+- company: Innova Captab
+  listed: '2023-12-29'
+  issue_price: '448.00'
+  opening_price: '452.10'
+  change_pct:
+  - '15.16'
+  - null
+  - null
+  index_pct:
+  - '-1.74'
+  - null
+  - null
+  filed_in: 1
+  sector: Healthcare and pharma
+  anchors:
+  - Bandhan Mutual Fund
+  - Canara Robeco Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mutual Fund
+  - Morgan Stanley
+  - SBI Life Insurance
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/innova-captab-raises-rs-171-crore-from-anchor-investors-ahead-of-ipo
+- company: Jyoti CNC Automation
+  listed: '2024-01-16'
+  issue_price: '331.00'
+  opening_price: '370.00'
+  change_pct:
+  - '78.07'
+  - '135.94'
+  - null
+  index_pct:
+  - '-0.87'
+  - '2.21'
+  - null
+  filed_in: 4
+  sector: Industrials and engineering
+  anchors:
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - HDFC Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  sources:
+  - https://www.indiainfoline.com/news/ipo/jyoti-cnc-automation-secures-rs-448-crore-from-anchor-investors-ahead-ipo
+- company: Mediassist Healthcare Services
+  listed: '2024-01-23'
+  issue_price: '418.00'
+  opening_price: '465.00'
+  change_pct:
+  - '22.32'
+  - '15.66'
+  - '33.86'
+  index_pct:
+  - '3.20'
+  - '3.86'
+  - '14.54'
+  filed_in: 4
+  sector: Healthcare and pharma
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - Canara Robeco Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Mirae Asset Mutual Fund
+  - Nomura
+  - SBI Life Insurance
+  - Sundaram Mutual Fund
+  - Tata Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/medi-assist-healthcare-services-secures-rs-351-5-crore-in-anchor-book-ipo-opens-on-january-15
+- company: EPACK Durable
+  listed: '2024-01-30'
+  issue_price: '230.00'
+  opening_price: '225.00'
+  change_pct:
+  - '-19.96'
+  - '-9.76'
+  - '14.04'
+  index_pct:
+  - '-1.64'
+  - '3.64'
+  - '14.33'
+  filed_in: 5
+  sector: Industrials and engineering
+  anchors:
+  - Bajaj Life Insurance
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/epack-durable-secures-rs-192-02-crore-from-institutional-investors-in-anchor-book-ahead-of-ipo-launch
+- company: Apeejay Surrendra Park Hotels
+  listed: '2024-02-12'
+  issue_price: '155.00'
+  opening_price: '186.00'
+  change_pct:
+  - '17.39'
+  - '17.55'
+  - null
+  index_pct:
+  - '3.33'
+  - '2.03'
+  - null
+  filed_in: 4
+- company: Capital Small Finance Bank
+  listed: '2024-02-14'
+  issue_price: '468.00'
+  opening_price: '435.00'
+  change_pct:
+  - '-25.25'
+  - '-26.09'
+  - '-31.44'
+  index_pct:
+  - '1.77'
+  - '1.33'
+  - '10.98'
+  filed_in: 3
+  sector: Financial services
+  anchors:
+  - Edelweiss Mutual Fund
+  - HDFC Life Insurance
+  - ICICI Prudential Life Insurance
+  - Kotak Mahindra Life Insurance
+  - Nippon India Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/capital-small-finance-garnered-523-07-crore-from-anchor-book-ahead-ipo
+- company: Jana Small Finance Bank
+  listed: '2024-02-14'
+  issue_price: '414.00'
+  opening_price: '396.00'
+  change_pct:
+  - '-5.23'
+  - '50.70'
+  - '44.72'
+  index_pct:
+  - '1.77'
+  - '1.33'
+  - '10.98'
+  filed_in: 5
+  sector: Financial services
+  anchors:
+  - Bandhan Mutual Fund
+  - HDFC Life Insurance
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/markets/jana-small-finance-bank-raises-166-95-crore-from-anchor-investors-ahead-of-ipo
+- company: Rashi Peripherals
+  listed: '2024-02-14'
+  issue_price: '311.00'
+  opening_price: '335.00'
+  change_pct:
+  - '-0.77'
+  - '1.06'
+  - '37.28'
+  index_pct:
+  - '1.77'
+  - '1.33'
+  - '10.98'
+  filed_in: 6
+  sector: Technology and internet
+  anchors:
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/rashi-peripherals-locks-in-180-crore-from-anchors-ahead-of-ipo-launch
+  mf_share_pct: '33.89'
+- company: Juniper Hotels
+  listed: '2024-02-28'
+  issue_price: '360.00'
+  opening_price: '365.00'
+  change_pct:
+  - '43.76'
+  - '21.22'
+  - '9.83'
+  index_pct:
+  - '1.71'
+  - '4.47'
+  - '13.08'
+  filed_in: 7
+  sector: Property, hotels and telecom
+  anchors:
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - Kotak Mutual Fund
+  - Tata Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/hyatt-backed-juniper-hotels-ropes-in-810-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: GPT Healthcare
+  listed: '2024-02-29'
+  issue_price: '186.00'
+  opening_price: '216.15'
+  change_pct:
+  - '-5.13'
+  - '-20.67'
+  - '0.30'
+  index_pct:
+  - '1.59'
+  - '3.68'
+  - '12.69'
+  filed_in: 2
+  sector: Healthcare and pharma
+  anchors:
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Kotak Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/gpt-healthcare-garnered-157-54-crore-via-anchor-book-ahead-ipo
+- company: R K Swamy
+  listed: '2024-03-12'
+  issue_price: '288.00'
+  opening_price: '252.00'
+  change_pct:
+  - '-1.30'
+  - '-6.70'
+  - null
+  index_pct:
+  - '1.86'
+  - '4.11'
+  - null
+  filed_in: 4
+  sector: Consumer and retail
+  anchors:
+  - Bajaj Life Insurance
+  - Goldman Sachs
+  - LIC Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/rk-swamy-secures-187-crore-through-anchor-book-ahead-ipo
+- company: Gopal Snacks
+  listed: '2024-03-14'
+  issue_price: '401.00'
+  opening_price: '350.00'
+  change_pct:
+  - '-18.13'
+  - '-19.35'
+  - null
+  index_pct:
+  - '1.57'
+  - '4.60'
+  - null
+  filed_in: 4
+  sector: Consumer and retail
+  anchors:
+  - DSP Mutual Fund
+  - HDFC Life Insurance
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/gopal-snacks-secures-194-crore-anchor-investment-ahead-of-ipo-launch
+- company: Popular Vehicles and Services
+  listed: '2024-03-19'
+  issue_price: '295.00'
+  opening_price: '289.20'
+  change_pct:
+  - '-15.59'
+  - null
+  - null
+  index_pct:
+  - '1.51'
+  - null
+  - null
+  filed_in: 3
+  sector: Consumer and retail
+  anchors:
+  - HDFC Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/popular-vehicles-secures-180-crore-from-anchor-investors
+- company: Aluwind Architectural
+  listed: '2024-04-09'
+  issue_price: '45.00'
+  opening_price: '47.25'
+  change_pct:
+  - '14.71'
+  - '50.89'
+  - '35.45'
+  index_pct:
+  - '9.91'
+  - '29.06'
+  - '5.86'
+  filed_in: 1
+- company: Bharti Hexacom
+  listed: '2024-04-12'
+  issue_price: '570.00'
+  opening_price: '755.20'
+  change_pct:
+  - '58.25'
+  - '85.03'
+  - '158.31'
+  index_pct:
+  - '-2.13'
+  - '7.65'
+  - '9.95'
+  filed_in: 6
+  sector: Property, hotels and telecom
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - BlackRock
+  - DSP Mutual Fund
+  - Fidelity
+  - Franklin Templeton
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - PGIM India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Sundaram Mutual Fund
+  - Tata Mutual Fund
+  - UTI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/bharti-hexacom-secures-1923-75-crore-from-anchor-investors-ahead-of-ipo
+- company: JNK India
+  listed: '2024-04-30'
+  issue_price: '415.00'
+  opening_price: '621.00'
+  change_pct:
+  - '54.47'
+  - '81.75'
+  - null
+  index_pct:
+  - '0.44'
+  - '9.87'
+  - null
+  filed_in: 4
+  sector: Industrials and engineering
+  anchors:
+  - Bajaj Life Insurance
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - Kotak Mutual Fund
+  - LIC Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/jnk-india-secures-195-crore-from-anchor-investors-ahead-of-ipo-launch
+- company: Indegene
+  listed: '2024-05-13'
+  issue_price: '452.00'
+  opening_price: '655.00'
+  change_pct:
+  - '24.28'
+  - '26.86'
+  - '52.57'
+  index_pct:
+  - '5.25'
+  - '10.24'
+  - '9.25'
+  filed_in: 4
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Bajaj Life Insurance
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - Fidelity
+  - ICICI Prudential Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/indegene-raises-indian-rupee549-cr-from-anchor-investors-ahead-of-ipo/article-84270/
+  - https://www.indiainfoline.com/news/ipo/indegene-secures-549-crore-pre-ipo-boost-from-anchor-investors
+- company: Aadhar Housing Finance
+  listed: '2024-05-15'
+  issue_price: '315.00'
+  opening_price: '315.00'
+  change_pct:
+  - '25.56'
+  - '33.89'
+  - '45.98'
+  index_pct:
+  - '5.40'
+  - '9.67'
+  - '8.77'
+  filed_in: 4
+  sector: Financial services
+  anchors:
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - LIC Mutual Fund
+  - Mahindra Manulife Mutual Fund
+  - Morgan Stanley
+  - SBI Life Insurance
+  - WhiteOak Capital
+  sources:
+  - https://upstox.com/news/market-news/ipo/aadhar-housing-finance-raises-indian-rupee898-crore-from-anchor-investors/article-85030/
+  - https://www.indiainfoline.com/news/ipo/aadhar-housing-finance-raises-898-crore-via-anchor-book
+- company: TBO Tek
+  listed: '2024-05-15'
+  issue_price: '920.00'
+  opening_price: '1426.00'
+  change_pct:
+  - '69.94'
+  - '84.90'
+  - '85.23'
+  index_pct:
+  - '5.40'
+  - '9.67'
+  - '8.77'
+  filed_in: 5
+  sector: Technology and internet
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - BlackRock
+  - Canara Robeco Mutual Fund
+  - DSP Mutual Fund
+  - Fidelity
+  - Franklin Templeton
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  - SBI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/tbo-tek-secures-696-51-crore-via-anchor-book-before-ipo-launch
+- company: Go Digit General Insurance
+  listed: '2024-05-23'
+  issue_price: '272'
+  opening_price: '286.00'
+  change_pct:
+  - '22.83'
+  - '30.79'
+  - '16.25'
+  index_pct:
+  - '2.32'
+  - '7.54'
+  - '2.12'
+  filed_in: 8
+  sector: Financial services
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Fidelity
+  - Goldman Sachs
+  sources:
+  - https://www.indiainfoline.com/news/ipo/go-digit-raised-1176-crore-from-anchor-book-ahead-ipo
+  mf_share_pct: '33.51'
+- company: Awfis Space Solutions
+  listed: '2024-05-30'
+  issue_price: '383.00'
+  opening_price: '435.00'
+  change_pct:
+  - '34.36'
+  - '100.18'
+  - '83.16'
+  index_pct:
+  - '6.77'
+  - '11.25'
+  - '7.71'
+  filed_in: 4
+  sector: Property, hotels and telecom
+  anchors:
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Canara Robeco Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - UTI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/awfis-space-solutions-raises-268-6-crore-from-anchor-book-ahead-of-ipo
+- company: Le Travenues Technology
+  listed: '2024-06-18'
+  issue_price: '93.00'
+  opening_price: '135.00'
+  change_pct:
+  - '86.34'
+  - '67.63'
+  - '65.59'
+  index_pct:
+  - '4.42'
+  - '7.23'
+  - '6.25'
+  filed_in: 4
+  sector: Technology and internet
+  anchors:
+  - Bajaj Life Insurance
+  - Government of Singapore
+  - HDFC Mutual Fund
+  - Morgan Stanley
+  - Motilal Oswal Mutual Fund
+  - Nomura
+  - SBI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://upstox.com/news/market-news/ipo/ixigo-raises-indian-rupee333-crore-from-anchor-investors-ahead-of-ipo/article-93591/
+  - https://www.indiainfoline.com/news/ipo/ixigo-mobilises-333-crore-from-anchor-investors-ahead-of-ipo
+  mf_share_pct: '33.75'
+- company: Akme Fintrade (India)
+  listed: '2024-06-26'
+  issue_price: '120.00'
+  opening_price: '127.00'
+  change_pct:
+  - '-11.82'
+  - '-13.15'
+  - '-28.58'
+  index_pct:
+  - '3.38'
+  - '7.93'
+  - '-0.17'
+  filed_in: 1
+- company: Dee Development Engineers
+  listed: '2024-06-26'
+  issue_price: '203.00'
+  opening_price: '339.00'
+  change_pct:
+  - '81.16'
+  - '47.44'
+  - null
+  index_pct:
+  - '2.25'
+  - '8.67'
+  - null
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - HDFC Mutual Fund
+  - Kotak Mutual Fund
+  - LIC Mutual Fund
+  - Morgan Stanley
+  sources:
+  - https://www.indiainfoline.com/news/ipo/dee-development-engineers-secures-125-crore-from-anchor-investors
+- company: Stanley Lifestyles
+  listed: '2024-06-28'
+  issue_price: '369.00'
+  opening_price: '499.00'
+  change_pct:
+  - '55.96'
+  - '31.29'
+  - null
+  index_pct:
+  - '2.91'
+  - '7.77'
+  - null
+  filed_in: 3
+  sector: Consumer and retail
+  anchors:
+  - Bandhan Mutual Fund
+  - HDFC Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/stanley-lifestyles-mobilises-161-1-crore-from-anchor-investors
+- company: Bansal Wire Industries
+  listed: '2024-07-10'
+  issue_price: '256.00'
+  opening_price: '356.00'
+  change_pct:
+  - '37.40'
+  - '61.17'
+  - null
+  index_pct:
+  - '-0.85'
+  - '1.94'
+  - null
+  filed_in: 3
+  sector: Industrials and engineering
+  anchors:
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - HDFC Mutual Fund
+  - HSBC Mutual Fund
+  - Kotak Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/bansal-wire-industries-raises-rs-223-5-crore-from-anchor-investors
+- company: Emcure Pharmaceuticals
+  listed: '2024-07-10'
+  issue_price: '1008.00'
+  opening_price: '1325.05'
+  change_pct:
+  - '27.94'
+  - '32.08'
+  - '45.3'
+  index_pct:
+  - '-0.85'
+  - '1.94'
+  - '-1.3'
+  filed_in: 6
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - Morgan Stanley
+  - Nomura
+  - SBI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/emcure-pharmaceuticals-raises-582-crore-from-48-anchor-investors-ahead-of-ipo-launch/article-98983/
+- company: Akums Drugs and Pharmaceuticals
+  listed: '2024-08-06'
+  issue_price: '679.00'
+  opening_price: '725.00'
+  change_pct:
+  - '32.10'
+  - null
+  - '-15.67'
+  index_pct:
+  - '5.03'
+  - null
+  - '-2.13'
+  filed_in: 4
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Bandhan Mutual Fund
+  - BlackRock
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - Franklin Templeton
+  - HDFC Life Insurance
+  - ICICI Prudential Life Insurance
+  - Max Life Insurance
+  - Motilal Oswal Mutual Fund
+  - PGIM India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/akums-drugs-raises-828-8-crore-from-anchor-investors
+- company: Ceigall India
+  listed: '2024-08-08'
+  issue_price: '401.00'
+  opening_price: '419.00'
+  change_pct:
+  - '-4.89'
+  - '-14.01'
+  - null
+  index_pct:
+  - '3.05'
+  - '0.40'
+  - null
+  filed_in: 5
+  sector: Industrials and engineering
+  anchors:
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Max Life Insurance
+  - Morgan Stanley
+  - Nomura
+  sources:
+  - https://www.indiainfoline.com/news/ipo/ceigall-india-mobilizes-375-crore-from-anchor-investors
+- company: Ola Electric Mobility
+  listed: '2024-08-09'
+  issue_price: '76.00'
+  opening_price: '76.00'
+  change_pct:
+  - '44.17'
+  - '-2.11'
+  - '-1.51'
+  index_pct:
+  - '1.99'
+  - '0.48'
+  - '-2.58'
+  filed_in: 10
+  sector: Consumer and retail
+  anchors:
+  - Bandhan Mutual Fund
+  - Fidelity
+  - Franklin Templeton
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Nippon India Mutual Fund
+  - Nomura
+  - SBI Mutual Fund
+  - Sundaram Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/ola-electric-raises-2-763-crore-from-anchor-investors-ahead-of-ipo-launch/article-107032/
+  - https://www.indiainfoline.com/news/ipo/ola-electric-ipo-anchored-with-rs-2763-crore
+- company: Brainbees Solutions
+  listed: '2024-08-13'
+  issue_price: '465.00'
+  opening_price: '651.00'
+  change_pct:
+  - '37.49'
+  - '21.39'
+  - '-10.02'
+  index_pct:
+  - '3.23'
+  - '0.04'
+  - '-2.4'
+  filed_in: 7
+  sector: Technology and internet
+  anchors:
+  - Abu Dhabi Investment Authority
+  - DSP Mutual Fund
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Nomura
+  - SBI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/firstcry-ipo-anchor-book-mobilizes-1885-8-crore
+- company: Unicommerce eSolutions
+  listed: '2024-08-13'
+  issue_price: '108.00'
+  opening_price: '235.00'
+  change_pct:
+  - '109.98'
+  - '89.71'
+  - '39.56'
+  index_pct:
+  - '3.23'
+  - '0.04'
+  - '-2.40'
+  filed_in: 4
+  sector: Technology and internet
+  anchors:
+  - DSP Mutual Fund
+  - Franklin Templeton
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/unicommerce-esolutions-raises-rs-124-5-crore-via-anchor-book
+- company: Interarch Building Products
+  listed: '2024-08-26'
+  issue_price: '900.00'
+  opening_price: '1299.00'
+  change_pct:
+  - '41.04'
+  - '59.33'
+  - null
+  index_pct:
+  - '3.72'
+  - '-4.41'
+  - null
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - ICICI Prudential Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/interarch-building-products-ipo-here-s-how-much-the-company-raised-in-anchor-round-ahead-of-public-issue/article-111046/
+  mf_share_pct: '35.93'
+- company: Premier Energies
+  listed: '2024-09-03'
+  issue_price: '450.00'
+  opening_price: '991.00'
+  change_pct:
+  - '146.93'
+  - '172.4'
+  - '94.0'
+  index_pct:
+  - '2.07'
+  - '-3.33'
+  - '-11.3'
+  filed_in: 4
+- company: Ecos (India) Mobility Hospitality
+  listed: '2024-09-04'
+  issue_price: '334.00'
+  opening_price: '390.00'
+  change_pct:
+  - '42.28'
+  - '-0.51'
+  - '-46.42'
+  index_pct:
+  - '0.20'
+  - '-3.66'
+  - '-12.20'
+  filed_in: 3
+  sector: Consumer and retail
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Bandhan Mutual Fund
+  - Edelweiss Mutual Fund
+  - Franklin Templeton
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - Nomura
+  - Tata Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/ecos-india-ipo-raises-178-crore-from-anchor-investors
+- company: Baazar Style Retail
+  listed: '2024-09-06'
+  issue_price: '389.00'
+  opening_price: '389.00'
+  change_pct:
+  - '-1.32'
+  - '-16.11'
+  - '-43.43'
+  index_pct:
+  - '0.62'
+  - '-0.28'
+  - '-10.09'
+  filed_in: 2
+  sector: Consumer and retail
+  anchors:
+  - Bajaj Life Insurance
+  - Bandhan Mutual Fund
+  - HDFC Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/bazaar-style-retail-ipo-raised-250-crore-from-anchor-book
+- company: Jeyyam Global Foods
+  listed: '2024-09-09'
+  issue_price: '61.00'
+  opening_price: '61.00'
+  change_pct:
+  - '-13.82'
+  - '-17.87'
+  - '-30.90'
+  index_pct:
+  - '-1.31'
+  - '4.22'
+  - '-20.28'
+  filed_in: 1
+- company: Bajaj Housing Finance
+  listed: '2024-09-16'
+  issue_price: '70.00'
+  opening_price: '150.00'
+  change_pct:
+  - '99.86'
+  - '89.23'
+  - '64.64'
+  index_pct:
+  - '-1.29'
+  - '-2.42'
+  - '-11.77'
+  filed_in: 6
+  sector: Financial services
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Fidelity
+  - Goldman Sachs
+  - Government of Singapore
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - JP Morgan
+  - Kotak Mutual Fund
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - Nomura
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://www.dtnext.in/amp/story/news/business/ahead-of-ipo-bajaj-housing-finance-garners-rs-1758-cr-from-anchor-investors-802701
+  - https://www.indiainfoline.com/news/ipo/bajaj-housing-finance-ipo-raises-1758-crore-from-anchor-book
+- company: P N Gadgil Jewellers
+  listed: '2024-09-17'
+  issue_price: '480.00'
+  opening_price: '830.00'
+  change_pct:
+  - '61.14'
+  - '53.04'
+  - '4.83'
+  index_pct:
+  - '-1.76'
+  - '-2.56'
+  - '-11.89'
+  filed_in: 1
+  sector: Consumer and retail
+  anchors:
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - Mirae Asset Mutual Fund
+  - Nippon India Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/pn-gadgil-launches-ipo-raises-330-crore-from-anchor-investors
+- company: Northern Arc Capital
+  listed: '2024-09-24'
+  issue_price: '263.00'
+  opening_price: '350.00'
+  change_pct:
+  - '-7.15'
+  - '-15.71'
+  - '-33.46'
+  index_pct:
+  - '-5.80'
+  - '-9.07'
+  - '-9.98'
+  filed_in: 3
+- company: Western Carriers (India)
+  listed: '2024-09-24'
+  issue_price: '172.00'
+  opening_price: '171.00'
+  change_pct:
+  - '-20.69'
+  - null
+  - null
+  index_pct:
+  - '-5.80'
+  - null
+  - null
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/western-carriers-india-raised-148-crore-via-anchor-book
+- company: SAJ Hotels
+  listed: '2024-10-07'
+  issue_price: '65.00'
+  opening_price: '55.00'
+  change_pct:
+  - '-25.38'
+  - '-25.15'
+  - '12.00'
+  index_pct:
+  - '9.05'
+  - '10.35'
+  - '-15.13'
+  filed_in: 1
+- company: Garuda Construction and Engineering Limited (NSE and BSE)
+  listed: '2024-10-15'
+  issue_price: '95.00'
+  opening_price: '105.00'
+  change_pct:
+  - '-11.47'
+  - '24.94'
+  - '8.65'
+  index_pct:
+  - '-1.65'
+  - '-2.25'
+  - '-18.79'
+  filed_in: 1
+- company: Hyundai Motor India
+  listed: '2024-10-22'
+  issue_price: '1960.00'
+  opening_price: '1934.00'
+  change_pct:
+  - '-6.64'
+  - '-8.72'
+  - '-15.22'
+  index_pct:
+  - '-3.90'
+  - '-5.19'
+  - '-2.54'
+  filed_in: 5
+  sector: Consumer and retail
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - BlackRock
+  - Canada Pension Plan
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - Government of Singapore
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - JP Morgan
+  - Kotak Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/hyundai-motor-india-ipo-automaker-raises-8-315-crore-from-anchor-investors-details-here/article-122163/
+  - https://www.indiainfoline.com/news/ipo/hyundai-motor-india-secures-8315-crore-from-anchor-investors
+  - https://www.outlookbusiness.com/markets/ahead-of-mega-ipo-hyundai-motor-india-mobilises-rs-8315-crore-from-anchor-investors
+  mf_share_pct: '34.42'
+- company: Waaree Energies
+  listed: '2024-10-28'
+  issue_price: '1503.00'
+  opening_price: '2500.00'
+  change_pct:
+  - '68.05'
+  - '49.15'
+  - '78.08'
+  index_pct:
+  - '-0.59'
+  - '-5.12'
+  - '-1.23'
+  filed_in: 6
+  sector: Energy and resources
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Bandhan Mutual Fund
+  - BlackRock
+  - Canara Robeco Mutual Fund
+  - Goldman Sachs
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Morgan Stanley
+  - SBI Life Insurance
+  - Tata Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/waaree-energies-secures-1-277-crore-from-anchor-investors-ahead-of-ipo/article-123178/
+  - https://www.indiainfoline.com/news/ipo/waaree-energies-raises-1277-crore-from-anchor-investors
+  mf_share_pct: '33.33'
+- company: Godavari Biorefineries
+  listed: '2024-10-30'
+  issue_price: '352.00'
+  opening_price: '310.55'
+  change_pct:
+  - '-0.16'
+  - null
+  - null
+  index_pct:
+  - '-1.12'
+  - null
+  - null
+  filed_in: 1
+  sector: Energy and resources
+  anchors:
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/godavari-biorefineries-raised-166-42-crore-from-anchor-book
+- company: Afcons Infrastructure
+  listed: '2024-11-04'
+  issue_price: '463.00'
+  opening_price: '426.00'
+  change_pct:
+  - '6.56'
+  - '2.03'
+  - '-9.29'
+  index_pct:
+  - '1.92'
+  - '-2.03'
+  - '1.46'
+  filed_in: 7
+  sector: Industrials and engineering
+  anchors:
+  - BlackRock
+  - Fidelity
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/afcons-infrastructure-mobilises-1621-crore-from-anchor-book
+  mf_share_pct: '33.44'
+- company: Sagility India
+  listed: '2024-11-12'
+  issue_price: '30.00'
+  opening_price: '31.06'
+  change_pct:
+  - '42.9'
+  - '75.4'
+  - '36.1'
+  index_pct:
+  - '3.18'
+  - '-1.35'
+  - '0.52'
+  filed_in: 5
+  sector: Healthcare and pharma
+  anchors:
+  - Baroda BNP Paribas Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Max Life Insurance
+  - Mirae Asset Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nomura
+  - PGIM India Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/sagility-india-ipo-kicks-off-today-anchor-investors-pour-in-945-crore
+- company: Acme Solar Holdings
+  listed: '2024-11-13'
+  issue_price: '289.00'
+  opening_price: '251.00'
+  change_pct:
+  - '-6.02'
+  - '-25.62'
+  - '-26.51'
+  index_pct:
+  - '4.20'
+  - '-0.75'
+  - '1.91'
+  filed_in: 6
+  sector: Energy and resources
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - Nomura
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/acme-solar-holdings-raised-1300-crore-from-anchor-book
+- company: Swiggy
+  listed: '2024-11-13'
+  issue_price: '390.00'
+  opening_price: '420.00'
+  change_pct:
+  - '29.31'
+  - '-7.15'
+  - '-19.72'
+  index_pct:
+  - '4.2'
+  - '-0.75'
+  - '1.91'
+  filed_in: 9
+  sector: Technology and internet
+  anchors:
+  - BlackRock
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - HDFC Life Insurance
+  - ICICI Prudential Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - Nomura
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/swiggy-ipo-opens-on-november-6-food-delivery-major-raises-nearly-5-100-crore-from-anchor-investors/article-126411/
+  - https://www.indiainfoline.com/news/ipo/swiggy-ipo-opens-today-anchor-investors-pour-in-5085-crore
+  - https://www.outlookbusiness.com/corporate/ahead-of-ipo-swiggy-mobilises-rs-5085-crore-from-anchor-investors
+  mf_share_pct: '40.6'
+- company: Niva Bupa Health Insurance Company
+  listed: '2024-11-14'
+  issue_price: '74.00'
+  opening_price: '78.14'
+  change_pct:
+  - '12.97'
+  - '8.09'
+  - '14.96'
+  index_pct:
+  - '5.25'
+  - '-1.96'
+  - '5.92'
+  filed_in: 8
+- company: Niva Bupa Insurance Company
+  listed: '2024-11-14'
+  issue_price: '74.00'
+  opening_price: '78.14'
+  change_pct:
+  - '12.97'
+  - null
+  - null
+  index_pct:
+  - '5.25'
+  - null
+  - null
+  filed_in: 2
+- company: NTPC Green Energy
+  listed: '2024-11-27'
+  issue_price: '108.00'
+  opening_price: '111.50'
+  change_pct:
+  - '16.69'
+  - '-8.89'
+  - '3.00'
+  index_pct:
+  - '-2.16'
+  - '-7.09'
+  - '2.38'
+  filed_in: 6
+  sector: Energy and resources
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Baroda BNP Paribas Mutual Fund
+  - Canara Robeco Mutual Fund
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - Government of Singapore
+  - HDFC Life Insurance
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Life Insurance Corporation of India
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - WhiteOak Capital
+  sources:
+  - https://www.goodreturns.in/news/ntpc-green-energy-ipo-lic-goldman-mutual-funds-like-ipo-how-much-psu-earned-from-anchor-investors-1389003.html
+  - https://www.indiainfoline.com/news/ipo/ntpc-green-energy-ipo-raised-3960-crore-from-anchor-book
+  mf_share_pct: '39.6'
+- company: C2C Advanced Systems
+  listed: '2024-12-03'
+  issue_price: '226'
+  opening_price: '429.40'
+  change_pct:
+  - '279.27'
+  - '66.79'
+  - '99.03'
+  index_pct:
+  - '-2.92'
+  - '-9.54'
+  - '1.20'
+  filed_in: 1
+- company: Suraksha Diagnostic
+  listed: '2024-12-06'
+  issue_price: '441.00'
+  opening_price: '438.00'
+  change_pct:
+  - '-14.32'
+  - '-37.11'
+  - '-23.90'
+  index_pct:
+  - '-3.04'
+  - '-9.76'
+  - '-1.19'
+  filed_in: 6
+  sector: Healthcare and pharma
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Kotak Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/ahead-of-ipo-suraksha-diagnostic-collects-254-crore-from-anchor-investors/article-132131/
+- company: One Mobikwik Systems
+  listed: '2024-12-18'
+  issue_price: '279.00'
+  opening_price: '440.00'
+  change_pct:
+  - '69.50'
+  - '-11.00'
+  - '-4.34'
+  index_pct:
+  - '-3.67'
+  - '-6.98'
+  - '2.15'
+  filed_in: 2
+  sector: Technology and internet
+  anchors:
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - Morgan Stanley
+  - SBI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/one-mobikwik-raised-257-crore-ahead-ipo-via-anchor-investors
+- company: Sai Life Sciences
+  listed: '2024-12-18'
+  issue_price: '549.00'
+  opening_price: '650.00'
+  change_pct:
+  - '30.57'
+  - '28.39'
+  - '40.3'
+  index_pct:
+  - '-3.67'
+  - '-6.98'
+  - '1.6'
+  filed_in: 2
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - BlackRock
+  - Fidelity
+  - Franklin Templeton
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - HSBC Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mahindra Life Insurance
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Morgan Stanley
+  - Nippon India Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/sai-life-sciences-raises-912-78-crore-from-anchor-investors
+- company: Vishal Mega Mart
+  listed: '2024-12-18'
+  issue_price: '78'
+  opening_price: '104.00'
+  change_pct:
+  - '39.96'
+  - '29.95'
+  - '58.58'
+  index_pct:
+  - '-3.67'
+  - '-6.98'
+  - '2.15'
+  filed_in: 6
+  sector: Consumer and retail
+  anchors:
+  - Axis Mutual Fund
+  - Government of Singapore
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Nomura
+  - SBI Mutual Fund
+  sources:
+  - https://www.deccanherald.com/business/companies/vishal-mega-mart-collects-rs-24k-cr-from-anchor-investors-ipo-opens-for-subscription-3312741
+  mf_share_pct: '53.33'
+- company: Inventurus Knowledge Solutions
+  listed: '2024-12-19'
+  issue_price: '1329'
+  opening_price: '1900.00'
+  change_pct:
+  - '40.85'
+  - '13.77'
+  - '30.17'
+  index_pct:
+  - '-3.13'
+  - '-4.67'
+  - '4.15'
+  filed_in: 8
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - Mirae Asset Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://upstox.com/news/market-news/ipo/inventurus-knowledge-solutions-garners-1-120-crore-from-anchor-investors-ipo-opens/article-134846/
+- company: International Gemmological Institute (India)
+  listed: '2024-12-20'
+  issue_price: '417.00'
+  opening_price: '510.00'
+  change_pct:
+  - '24.24'
+  - '-21.39'
+  - '-11.45'
+  index_pct:
+  - '-1.63'
+  - '-2.88'
+  - '5.37'
+  filed_in: 4
+- company: Concord Enviro Systems
+  listed: '2024-12-27'
+  issue_price: '701.00'
+  opening_price: '832.00'
+  change_pct:
+  - '-8.00'
+  - '-28.01'
+  - '-18.59'
+  index_pct:
+  - '-3.03'
+  - '-1.37'
+  - '5.17'
+  filed_in: 3
+- company: Sanathan Textiles
+  listed: '2024-12-27'
+  issue_price: '321.00'
+  opening_price: '422.30'
+  change_pct:
+  - '6.32'
+  - '13.86'
+  - '39.53'
+  index_pct:
+  - '-3.03'
+  - '-1.37'
+  - '5.17'
+  filed_in: 3
+  sector: Consumer and retail
+  anchors:
+  - Edelweiss Mutual Fund
+  - HDFC Mutual Fund
+  - Kotak Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.indiainfoline.com/news/ipo/sanathan-textiles-ipo-opens-raised-165-crore-via-anchor-book
+- company: Transrail Lighting
+  listed: '2024-12-27'
+  issue_price: '432.00'
+  opening_price: '585.15'
+  change_pct:
+  - '22.45'
+  - '14.25'
+  - '48.37'
+  index_pct:
+  - '-3.19'
+  - '-1.79'
+  - '4.26'
+  filed_in: 4
+- company: Carraro India
+  listed: '2024-12-30'
+  issue_price: '704.00'
+  opening_price: '651.00'
+  change_pct:
+  - '-27.73'
+  - '-56.10'
+  - '-38.17'
+  index_pct:
+  - '-2.91'
+  - '-0.53'
+  - '7.66'
+  filed_in: 5
+- company: Senores Pharmaceuticals
+  listed: '2024-12-30'
+  issue_price: '391.00'
+  opening_price: '600.00'
+  change_pct:
+  - '28.49'
+  - '45.93'
+  - '45.32'
+  index_pct:
+  - '-2.91'
+  - '-0.53'
+  - '8.43'
+  filed_in: 1
+- company: Ventive Hospitality
+  listed: '2024-12-30'
+  issue_price: '643.00'
+  opening_price: '716.00'
+  change_pct:
+  - '5.51'
+  - '10.80'
+  - '7.10'
+  index_pct:
+  - '-2.91'
+  - '-0.53'
+  - '8.43'
+  filed_in: 7
+  sector: Property, hotels and telecom
+  anchors:
+  - Government Pension Fund Global (Norway)
+  - SBI Life Insurance
+  sources:
+  - https://www.indiainfoline.com/news/ipo/ventive-hospitality-raised-719-crore-from-anchor-investors
+- company: Unimech Aerospace and Manufacturing
+  listed: '2024-12-31'
+  issue_price: '785.00'
+  opening_price: '1491.00'
+  change_pct:
+  - '65.87'
+  - '23.08'
+  - '67.39'
+  index_pct:
+  - '-2.06'
+  - '-0.93'
+  - '7.58'
+  filed_in: 2
+- company: Standard Glass Lining Technology
+  listed: '2025-01-13'
+  issue_price: '140.00'
+  opening_price: '172.00'
+  change_pct:
+  - '14.49'
+  - '-2.76'
+  - '29.06'
+  index_pct:
+  - '-0.06'
+  - '-1.11'
+  - '8.94'
+  filed_in: 3
+- company: Laxmi Dental
+  listed: '2025-01-20'
+  issue_price: '428.00'
+  opening_price: '528.00'
+  change_pct:
+  - '-18.04'
+  - '-4.98'
+  - '12.24'
+  index_pct:
+  - '-1.44'
+  - '1.92'
+  - '6.08'
+  filed_in: 5
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Max Life Insurance
+  - Mirae Asset Mutual Fund
+  - Nomura
+  - Tata Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/laxmi-dental-raises-314-crore-from-anchor-investors-ahead-of-ipo/article-139901/
+- company: Dr. Agarwal's Healthcare
+  listed: '2025-02-04'
+  issue_price: '402.00'
+  opening_price: '396.90'
+  change_pct:
+  - '3.82'
+  - '-12.14'
+  - '12.38'
+  index_pct:
+  - '-6.18'
+  - '2.44'
+  - '2.57'
+  filed_in: 7
+- company: Ajax Engineering
+  listed: '2025-02-17'
+  issue_price: '629.00'
+  opening_price: '576.00'
+  change_pct:
+  - '-2.86'
+  - '6.78'
+  - '12.42'
+  index_pct:
+  - '-0.55'
+  - '8.97'
+  - '7.28'
+  filed_in: 7
+  sector: Industrials and engineering
+  anchors:
+  - Axis Mutual Fund
+  - Edelweiss Mutual Fund
+  - Franklin Templeton
+  - HSBC Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/ahead-of-ipo-ajax-engineering-secures-379-crore-from-anchor-investors/article-144824/
+- company: Hexaware Technologies
+  listed: '2025-02-19'
+  issue_price: '708.00'
+  opening_price: '745.50'
+  change_pct:
+  - '3.45'
+  - '5.16'
+  - '1.31'
+  index_pct:
+  - '1.12'
+  - '8.78'
+  - '7.41'
+  filed_in: 5
+  sector: Technology and internet
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Bajaj Life Insurance
+  - Fidelity
+  - Goldman Sachs
+  - Government of Singapore
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - JP Morgan
+  - Kotak Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/carlyle-backed-hexaware-technologies-collects-2-598-crore-from-anchor-investors/article-145522/
+  - https://www.outlookbusiness.com/markets/carlyle-backed-hexaware-technologies-collects-rs-2598-crore-from-anchor-investors
+- company: Ather Energy
+  listed: '2025-05-06'
+  issue_price: '321.00'
+  opening_price: '328.00'
+  change_pct:
+  - '-4.30'
+  - '8.19'
+  - '115.56'
+  index_pct:
+  - '0.99'
+  - '0.76'
+  - '5.51'
+  filed_in: 8
+  sector: Consumer and retail
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Franklin Templeton
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Morgan Stanley
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+  - https://upstox.com/news/market-news/ipo/ather-energy-ipo-company-raises-1-340-crore-from-anchor-investors-check-key-details/article-163415/
+  - https://www.5paisa.com/news/ather-energy-ipo-anchor-allocation-at-45-percent
+- company: Iware Supplychain Services
+  listed: '2025-05-06'
+  issue_price: '95'
+  opening_price: '85.05'
+  change_pct:
+  - '3.89'
+  - '11.49'
+  - '148.26'
+  index_pct:
+  - '0.99'
+  - '0.76'
+  - '5.51'
+  filed_in: 2
+- company: Belrise Industries
+  listed: '2025-05-28'
+  issue_price: '90.00'
+  opening_price: '100.00'
+  change_pct:
+  - '14.08'
+  - '58.30'
+  - '79.16'
+  index_pct:
+  - '3.22'
+  - '0.87'
+  - '5.32'
+  filed_in: 6
+  sector: Industrials and engineering
+  anchors:
+  - Bajaj Life Insurance
+  - BlackRock
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/belrise-industries-ipo-pune-based-firm-raises-645-crore-from-anchor-investors/article-168827/
+  - https://www.5paisa.com/news/belrise-industries-ipo-anchor-allocation-at-30-percentage
+- company: Aegis Vopak Terminals
+  listed: '2025-06-02'
+  issue_price: '235.00'
+  opening_price: '220.00'
+  change_pct:
+  - '3.74'
+  - '5.09'
+  - '10.89'
+  index_pct:
+  - '2.86'
+  - '-1.92'
+  - '5.32'
+  filed_in: 9
+- company: Schloss Bangalore
+  listed: '2025-06-02'
+  issue_price: '435'
+  opening_price: '406.00'
+  change_pct:
+  - '-6.86'
+  - '-8.17'
+  - '-5.34'
+  index_pct:
+  - '3.34'
+  - '-1.17'
+  - '6.01'
+  filed_in: 9
+  sector: Property, hotels and telecom
+  anchors:
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Nippon India Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://upstox.com/news/market-news/ipo/ahead-of-ipo-leela-palaces-parent-firm-raises-1-575-crore-from-anchor-investors/article-169525/
+  - https://www.5paisa.com/news/leela-hotels-ipo-anchor-allocation-at-45-percent
+- company: Scoda Tubes
+  listed: '2025-06-04'
+  issue_price: '140.00'
+  opening_price: '140.00'
+  change_pct:
+  - '47.97'
+  - '19.49'
+  - '20.84'
+  index_pct:
+  - '3.19'
+  - '0.02'
+  - '6.43'
+  filed_in: 1
+- company: 3B Films
+  listed: '2025-06-06'
+  issue_price: '50.00'
+  opening_price: '48.50'
+  change_pct:
+  - '-46.40'
+  - '-22.48'
+  - '-48.60'
+  index_pct:
+  - '1.51'
+  - '-1.97'
+  - '3.59'
+  filed_in: 1
+- company: Oswal Pumps
+  listed: '2025-06-20'
+  issue_price: '614.00'
+  opening_price: '634.00'
+  change_pct:
+  - '17.96'
+  - '29.28'
+  - null
+  index_pct:
+  - '-0.57'
+  - '0.87'
+  - null
+  filed_in: 6
+  sector: Industrials and engineering
+  anchors:
+  - Bandhan Mutual Fund
+  - Edelweiss Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Mahindra Manulife Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Sundaram Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/oswal-pumps-raises-416-crore-from-anchor-investors-ahead-of-ipo-launch/article-173274/
+  - https://www.5paisa.com/news/oswal-pumps-ipo-anchor-allocation-at-30-percent
+- company: Patil Automation
+  listed: '2025-06-23'
+  issue_price: '120'
+  opening_price: '155.00'
+  change_pct:
+  - '86.92'
+  - '62.58'
+  - '57.88'
+  index_pct:
+  - '0.99'
+  - '0.92'
+  - '4.80'
+  filed_in: 1
+- company: Arisinfra Solutions
+  listed: '2025-06-25'
+  issue_price: '222.00'
+  opening_price: '205.00'
+  change_pct:
+  - '-33.84'
+  - '-23.21'
+  - null
+  index_pct:
+  - '-0.72'
+  - '-0.17'
+  - null
+  filed_in: 5
+- company: Ellenbarrie Industrial Gases
+  listed: '2025-07-01'
+  issue_price: '400.00'
+  opening_price: '486.00'
+  change_pct:
+  - '41.09'
+  - null
+  - null
+  index_pct:
+  - '-2.69'
+  - null
+  - null
+  filed_in: 5
+- company: Kalpataru
+  listed: '2025-07-01'
+  issue_price: '414.00'
+  opening_price: '414.00'
+  change_pct:
+  - '-2.83'
+  - '-9.66'
+  - '-16.81'
+  index_pct:
+  - '-2.69'
+  - '-3.47'
+  - '1.96'
+  filed_in: 8
+- company: HDB Financial Services
+  listed: '2025-07-02'
+  issue_price: '740.00'
+  opening_price: '835.00'
+  change_pct:
+  - '2.51'
+  - '1.10'
+  - '2.49'
+  index_pct:
+  - '-2.69'
+  - '-3.22'
+  - '2.31'
+  filed_in: 13
+  sector: Financial services
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - BlackRock
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - HSBC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Life Insurance Corporation of India
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://www.outlookbusiness.com/markets/hdb-financial-services-ipo-opens-today-raises-rs-3368-crore-from-anchor-investors
+  mf_share_pct: '42'
+- company: Sambhv Steel Tubes
+  listed: '2025-07-02'
+  issue_price: '82.00'
+  opening_price: '110.00'
+  change_pct:
+  - '55.74'
+  - '31.82'
+  - '18.87'
+  index_pct:
+  - '-2.69'
+  - '-3.22'
+  - '2.31'
+  filed_in: 4
+- company: PRO FX Tech
+  listed: '2025-07-03'
+  issue_price: '87.00'
+  opening_price: '95.00'
+  change_pct:
+  - '26.44'
+  - '-3.45'
+  - '-12.01'
+  index_pct:
+  - '-3.31'
+  - '-3.13'
+  - '2.11'
+  filed_in: 1
+- company: Silky Overseas
+  listed: '2025-07-07'
+  issue_price: '161.00'
+  opening_price: '171.00'
+  change_pct:
+  - '-24.84'
+  - '-28.59'
+  - '-11.11'
+  index_pct:
+  - '-3.48'
+  - '-1.51'
+  - '3.41'
+  filed_in: 1
+- company: Vandan Foods
+  listed: '2025-07-07'
+  issue_price: '115.00'
+  opening_price: '125.00'
+  change_pct:
+  - '-70.60'
+  - '-58.93'
+  - '-56.70'
+  index_pct:
+  - '-3.27'
+  - '-2.68'
+  - '2.78'
+  filed_in: 1
+- company: Crizac
+  listed: '2025-07-09'
+  issue_price: '245.00'
+  opening_price: '280.00'
+  change_pct:
+  - '22.90'
+  - '15.59'
+  - '15.45'
+  index_pct:
+  - '-3.49'
+  - '-2.09'
+  - '2.66'
+  filed_in: 3
+- company: Happy Square Outsourcing Services
+  listed: '2025-07-10'
+  issue_price: '76.00'
+  opening_price: '77.00'
+  change_pct:
+  - '-1.71'
+  - '-7.63'
+  - '-9.28'
+  index_pct:
+  - '-1.41'
+  - '2.01'
+  - '-5.14'
+  filed_in: 1
+- company: Meta Infotech
+  listed: '2025-07-11'
+  issue_price: '161.00'
+  opening_price: '225.00'
+  change_pct:
+  - '-0.12'
+  - '-10.00'
+  - '-29.25'
+  index_pct:
+  - '-3.20'
+  - '-0.88'
+  - '3.11'
+  filed_in: 1
+- company: Travel Food Services
+  listed: '2025-07-14'
+  issue_price: '1100.00'
+  opening_price: '1125.00'
+  change_pct:
+  - '5.13'
+  - '22.22'
+  - '4.53'
+  index_pct:
+  - '-2.37'
+  - '0.81'
+  - '2.40'
+  filed_in: 6
+- company: Smartworks Coworking Spaces
+  listed: '2025-07-17'
+  issue_price: '407.00'
+  opening_price: '435.00'
+  change_pct:
+  - '11.79'
+  - '32.85'
+  - '12.15'
+  index_pct:
+  - '-1.91'
+  - '0.14'
+  - '2.70'
+  filed_in: 4
+- company: Anthem Biosciences
+  listed: '2025-07-21'
+  issue_price: '570.00'
+  opening_price: '723.10'
+  change_pct:
+  - '43.54'
+  - '32.87'
+  - '8.0'
+  index_pct:
+  - '-0.68'
+  - '2.13'
+  - '1.7'
+  filed_in: 4
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Axis Mutual Fund
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - UTI Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/anthem-biosciences-ipo-firm-raises-1-016-crore-from-anchor-investors/article-177989/
+- company: GNG Electronics
+  listed: '2025-07-30'
+  issue_price: '237.00'
+  opening_price: '355.00'
+  change_pct:
+  - '42.55'
+  - null
+  - null
+  index_pct:
+  - '-1.42'
+  - null
+  - null
+  filed_in: 2
+- company: IndiQube Spaces
+  listed: '2025-07-30'
+  issue_price: '237.00'
+  opening_price: '216.00'
+  change_pct:
+  - '-9.64'
+  - null
+  - null
+  index_pct:
+  - '-1.42'
+  - null
+  - null
+  filed_in: 2
+  sector: Property, hotels and telecom
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Motilal Oswal Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Brigade Hotel Ventures
+  listed: '2025-07-31'
+  issue_price: '90'
+  opening_price: '81.10'
+  change_pct:
+  - '-3.22'
+  - '-7.32'
+  - null
+  index_pct:
+  - '-1.38'
+  - '4.72'
+  - null
+  filed_in: 3
+- company: Sellowrap Industries
+  listed: '2025-08-01'
+  issue_price: '83.00'
+  opening_price: '90.00'
+  change_pct:
+  - '9.05'
+  - '9.84'
+  - '-23.81'
+  index_pct:
+  - '0.24'
+  - '6.06'
+  - '3.16'
+  filed_in: 1
+- company: Aditya Infotech
+  listed: '2025-08-05'
+  issue_price: '675.00'
+  opening_price: '1015.00'
+  change_pct:
+  - '101.14'
+  - '94.67'
+  - null
+  index_pct:
+  - '0.27'
+  - '4.35'
+  - null
+  filed_in: 3
+- company: M B Engineering
+  listed: '2025-08-06'
+  issue_price: '385.00'
+  opening_price: '385.00'
+  change_pct:
+  - '6.71'
+  - '17.84'
+  - '-20.32'
+  index_pct:
+  - '0.65'
+  - '4.84'
+  - '1.02'
+  filed_in: 2
+- company: Mehul Colours
+  listed: '2025-08-06'
+  issue_price: '72'
+  opening_price: '85.00'
+  change_pct:
+  - '9.72'
+  - '14.58'
+  - null
+  index_pct:
+  - '0.21'
+  - '3.62'
+  - null
+  filed_in: 1
+- company: National Securities Depository
+  listed: '2025-08-06'
+  issue_price: '800.00'
+  opening_price: '880.00'
+  change_pct:
+  - '54.48'
+  - '40.72'
+  - '20.43'
+  index_pct:
+  - '0.22'
+  - '4.26'
+  - '0.22'
+  filed_in: 5
+- company: Sri Lotus Developers and Realty
+  listed: '2025-08-06'
+  issue_price: '150.00'
+  opening_price: '178.00'
+  change_pct:
+  - '21.84'
+  - '18.11'
+  - '0.17'
+  index_pct:
+  - '0.65'
+  - '4.84'
+  - '0.01'
+  filed_in: 1
+- company: Takyon Networks
+  listed: '2025-08-06'
+  issue_price: '54.00'
+  opening_price: '55.85'
+  change_pct:
+  - '-2.67'
+  - '-12.87'
+  - null
+  index_pct:
+  - '0.22'
+  - '4.26'
+  - null
+  filed_in: 1
+- company: Al l Time Plastics
+  listed: '2025-08-14'
+  issue_price: '275'
+  opening_price: '314.30'
+  change_pct:
+  - '-0.67'
+  - '1.82'
+  - '-10.93'
+  index_pct:
+  - '1.62'
+  - '4.06'
+  - '4.30'
+  filed_in: 1
+- company: JSW Cement
+  listed: '2025-08-14'
+  issue_price: '147.00'
+  opening_price: '153.50'
+  change_pct:
+  - '1.17'
+  - '-16.64'
+  - '-16.03'
+  index_pct:
+  - '1.96'
+  - '4.32'
+  - '5.02'
+  filed_in: 5
+- company: Bluestone Jewellery and Lifestyle
+  listed: '2025-08-19'
+  issue_price: '517.00'
+  opening_price: '510.00'
+  change_pct:
+  - '15.13'
+  - '11.17'
+  - null
+  index_pct:
+  - '1.40'
+  - '3.72'
+  - null
+  filed_in: 3
+  sector: Consumer and retail
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - DSP Mutual Fund
+  - Goldman Sachs
+  - HDFC Life Insurance
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - PGIM India Mutual Fund
+  - SBI Life Insurance
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+  - https://upstox.com/news/market-news/ipo/bluestone-jewellery-ipo-opens-on-august-11-firm-raises-693-crore-from-anchor-investors-check-all-details/article-179486/
+- company: Studio LSD
+  listed: '2025-08-25'
+  issue_price: '54.00'
+  opening_price: '43.20'
+  change_pct:
+  - '-59.72'
+  - '-70.28'
+  - '-80.65'
+  index_pct:
+  - '1.62'
+  - '1.04'
+  - '-13.97'
+  filed_in: 1
+- company: LGT Business Connextions
+  listed: '2025-08-26'
+  issue_price: '107'
+  opening_price: '85.60'
+  change_pct:
+  - '-62.62'
+  - '-47.66'
+  - '-48.43'
+  index_pct:
+  - '1.15'
+  - '5.50'
+  - '2.51'
+  filed_in: 1
+- company: Vikram Solar
+  listed: '2025-08-26'
+  issue_price: '332.00'
+  opening_price: '338.00'
+  change_pct:
+  - '-1.48'
+  - '-13.25'
+  - '-42.06'
+  index_pct:
+  - '1.40'
+  - '5.49'
+  - '3.48'
+  filed_in: 5
+- company: ARC Insulation Insulators
+  listed: '2025-08-29'
+  issue_price: '125.00'
+  opening_price: '145.00'
+  change_pct:
+  - '-28.71'
+  - '-42.9'
+  - '-63.92'
+  index_pct:
+  - '0.85'
+  - '7.28'
+  - '4.32'
+  filed_in: 1
+- company: Shivashrit Foods
+  listed: '2025-09-01'
+  issue_price: '142'
+  opening_price: '148.50'
+  change_pct:
+  - '-9.86'
+  - '-7.08'
+  - '-6.12'
+  index_pct:
+  - '-0.06'
+  - '6.41'
+  - '2.25'
+  filed_in: 1
+- company: Vikran Engineering
+  listed: '2025-09-03'
+  issue_price: '97.00'
+  opening_price: '99.00'
+  change_pct:
+  - '-0.81'
+  - '5.40'
+  - '-29.42'
+  index_pct:
+  - '0.49'
+  - '5.91'
+  - '1.88'
+  filed_in: 2
+  sector: Industrials and engineering
+  anchors:
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.indiainfoline.com/news/ipo/vikran-engineering-raised-231-6-crore-from-anchor-investors-on-august-25-2025
+- company: Karbonsteel Engineering
+  listed: '2025-09-16'
+  issue_price: '159'
+  opening_price: '185.10'
+  change_pct:
+  - '16.67'
+  - '8.18'
+  - null
+  index_pct:
+  - '1.32'
+  - '3.44'
+  - null
+  filed_in: 1
+- company: Taurian MPS
+  listed: '2025-09-16'
+  issue_price: '171.00'
+  opening_price: '210.00'
+  change_pct:
+  - '49.66'
+  - '-6.1'
+  - '-76.62'
+  index_pct:
+  - '1.87'
+  - '3.12'
+  - '-8.27'
+  filed_in: 1
+- company: Dev Accelerator
+  listed: '2025-09-17'
+  issue_price: '61.00'
+  opening_price: '61.00'
+  change_pct:
+  - '-28.90'
+  - '-29.57'
+  - '-39.34'
+  index_pct:
+  - '1.01'
+  - '2.75'
+  - '-8.60'
+  filed_in: 2
+- company: Urban Company
+  listed: '2025-09-17'
+  issue_price: '103.00'
+  opening_price: '162.25'
+  change_pct:
+  - '53.83'
+  - null
+  - null
+  index_pct:
+  - '1.01'
+  - null
+  - null
+  filed_in: 2
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Euro Pratik Sales
+  listed: '2025-09-23'
+  issue_price: '247.00'
+  opening_price: '272.10'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: iValue Infosolutions
+  listed: '2025-09-25'
+  issue_price: '299.00'
+  opening_price: '284.95'
+  change_pct:
+  - '-13.01'
+  - null
+  - null
+  index_pct:
+  - '3.63'
+  - null
+  - null
+  filed_in: 3
+- company: GK Energy
+  listed: '2025-09-26'
+  issue_price: '153'
+  opening_price: '171.00'
+  change_pct:
+  - '44.81'
+  - null
+  - null
+  index_pct:
+  - '4.63'
+  - null
+  - null
+  filed_in: 2
+- company: Saatvik Green Energy
+  listed: '2025-09-26'
+  issue_price: '465.00'
+  opening_price: '460.00'
+  change_pct:
+  - '9.26'
+  - null
+  - null
+  index_pct:
+  - '4.71'
+  - null
+  - null
+  filed_in: 1
+- company: Atlanta Electricals
+  listed: '2025-09-29'
+  issue_price: '754.00'
+  opening_price: '858.10'
+  change_pct:
+  - '27.82'
+  - null
+  - null
+  index_pct:
+  - '5.30'
+  - null
+  - null
+  filed_in: 2
+- company: Ganesh Consumer Products
+  listed: '2025-09-29'
+  issue_price: '322.00'
+  opening_price: '293.95'
+  change_pct:
+  - '-12.05'
+  - null
+  - null
+  index_pct:
+  - '5.31'
+  - null
+  - null
+  filed_in: 2
+- company: An and Rathi Share Stock Brokers
+  listed: '2025-09-30'
+  issue_price: '414.00'
+  opening_price: '432.00'
+  change_pct:
+  - '24.03'
+  - '52.00'
+  - '5.98'
+  index_pct:
+  - '5.86'
+  - '5.82'
+  - '-7.28'
+  filed_in: 1
+- company: Anand Rathi Share Stock Brokers
+  listed: '2025-09-30'
+  issue_price: '414.00'
+  opening_price: '432.00'
+  change_pct:
+  - '24.03'
+  - '52.00'
+  - '5.98'
+  index_pct:
+  - '5.86'
+  - '5.82'
+  - '-7.28'
+  filed_in: 3
+- company: Ecoline Exim
+  listed: '2025-09-30'
+  issue_price: '141.00'
+  opening_price: '140.85'
+  change_pct:
+  - '-2.55'
+  - '-7.87'
+  - null
+  index_pct:
+  - '5.86'
+  - '5.82'
+  - null
+  filed_in: 1
+- company: Jaro Institute of Technology Management Research
+  listed: '2025-09-30'
+  issue_price: '890.00'
+  opening_price: '890.00'
+  change_pct:
+  - '-32.12'
+  - '-43.52'
+  - null
+  index_pct:
+  - '5.86'
+  - '5.82'
+  - null
+  filed_in: 2
+- company: Seshaasai Technologies
+  listed: '2025-09-30'
+  issue_price: '423.00'
+  opening_price: '436.00'
+  change_pct:
+  - '-11.45'
+  - null
+  - null
+  index_pct:
+  - '5.89'
+  - null
+  - null
+  filed_in: 2
+- company: Solarworld Energy Solutions
+  listed: '2025-09-30'
+  issue_price: '351.00'
+  opening_price: '388.50'
+  change_pct:
+  - '-3.59'
+  - '-24.62'
+  - null
+  index_pct:
+  - '5.86'
+  - '5.82'
+  - null
+  filed_in: 2
+- company: Epack Prefab Technologies
+  listed: '2025-10-01'
+  issue_price: '204.00'
+  opening_price: '183.85'
+  change_pct:
+  - '29.77'
+  - '34.58'
+  - '-31.80'
+  index_pct:
+  - '4.19'
+  - '0.25'
+  - '-11.82'
+  filed_in: 4
+- company: Gurunanak Agriculture India Limited (NSE EMERGE)
+  listed: '2025-10-01'
+  issue_price: '75'
+  opening_price: '60.00'
+  change_pct:
+  - '-55.07'
+  - '-55.80'
+  - '-66.87'
+  index_pct:
+  - '4.19'
+  - '4.45'
+  - '-8.12'
+  filed_in: 1
+- company: Jain Resource Recycling
+  listed: '2025-10-01'
+  issue_price: '232.00'
+  opening_price: '265.05'
+  change_pct:
+  - '71.37'
+  - '69.48'
+  - '99.98'
+  index_pct:
+  - '4.19'
+  - '0.25'
+  - '-11.82'
+  filed_in: 4
+- company: Systematic Industries
+  listed: '2025-10-01'
+  issue_price: '195.00'
+  opening_price: '193.80'
+  change_pct:
+  - '20.90'
+  - '-4.33'
+  - null
+  index_pct:
+  - '4.22'
+  - '4.58'
+  - null
+  filed_in: 1
+- company: Earkart
+  listed: '2025-10-03'
+  issue_price: '135.00'
+  opening_price: '135.50'
+  change_pct:
+  - '58.31'
+  - '2.64'
+  - '-14.94'
+  index_pct:
+  - '3.41'
+  - '-9.53'
+  - '-27.47'
+  filed_in: 2
+- company: Gujarat Peanut and Agri Products
+  listed: '2025-10-03'
+  issue_price: '80'
+  opening_price: '64.00'
+  change_pct:
+  - '1.13'
+  - '13.13'
+  - '-7.15'
+  index_pct:
+  - '3.36'
+  - '4.94'
+  - '-11.40'
+  filed_in: 1
+- company: TruAlt Bioenergy
+  listed: '2025-10-03'
+  issue_price: '496.00'
+  opening_price: '550.00'
+  change_pct:
+  - '-9.79'
+  - '-18.50'
+  - '-19.12'
+  index_pct:
+  - '3.36'
+  - '4.94'
+  - '-11.40'
+  filed_in: 4
+- company: Ameenji Rubber
+  listed: '2025-10-06'
+  issue_price: '100.00'
+  opening_price: '101.00'
+  change_pct:
+  - '47.10'
+  - '34.00'
+  - null
+  index_pct:
+  - '2.04'
+  - '4.86'
+  - null
+  filed_in: 1
+- company: M P K Steels (I)
+  listed: '2025-10-06'
+  issue_price: '79.00'
+  opening_price: '80.00'
+  change_pct:
+  - '-8.74'
+  - '71.56'
+  - '52.1'
+  index_pct:
+  - '2.04'
+  - '4.46'
+  - '-10.36'
+  filed_in: 1
+- company: Dhillon Freight Carrier
+  listed: '2025-10-07'
+  issue_price: '72'
+  opening_price: '57.60'
+  change_pct:
+  - '-43.61'
+  - '-44.44'
+  - '-56.39'
+  index_pct:
+  - '1.87'
+  - '4.68'
+  - '-10.51'
+  filed_in: 1
+- company: Glottis
+  listed: '2025-10-07'
+  issue_price: '129.00'
+  opening_price: '88.00'
+  change_pct:
+  - '-43.67'
+  - '-52.22'
+  - '-66.80'
+  index_pct:
+  - '1.87'
+  - '4.68'
+  - '-10.51'
+  filed_in: 2
+- company: Chiraharit
+  listed: '2025-10-08'
+  issue_price: '21'
+  opening_price: '16.80'
+  change_pct:
+  - '-38.57'
+  - '-58.67'
+  - '-70.00'
+  index_pct:
+  - '1.88'
+  - '4.48'
+  - '-10.34'
+  filed_in: 2
+- company: Munish Forge
+  listed: '2025-10-08'
+  issue_price: '96.00'
+  opening_price: '105.00'
+  change_pct:
+  - '7.94'
+  - '-6.58'
+  - '-41.95'
+  index_pct:
+  - '1.78'
+  - '4.52'
+  - '-8.3'
+  filed_in: 1
+- company: Sunsky Logistics
+  listed: '2025-10-08'
+  issue_price: '46.00'
+  opening_price: '51.00'
+  change_pct:
+  - '65.22'
+  - '55.67'
+  - '30.46'
+  index_pct:
+  - '1.88'
+  - '4.48'
+  - '-10.56'
+  filed_in: 1
+- company: Zelio E-Mobility
+  listed: '2025-10-08'
+  issue_price: '136.00'
+  opening_price: '154.90'
+  change_pct:
+  - '159.38'
+  - '197.35'
+  - null
+  index_pct:
+  - '1.88'
+  - '4.48'
+  - null
+  filed_in: 1
+- company: WeWork India Management
+  listed: '2025-10-10'
+  issue_price: '648.00'
+  opening_price: '650.00'
+  change_pct:
+  - '-2.48'
+  - '-4.21'
+  - '-30.18'
+  index_pct:
+  - '0.82'
+  - '3.38'
+  - '-8.55'
+  filed_in: 3
+  sector: Property, hotels and telecom
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Tata Capital
+  listed: '2025-10-13'
+  issue_price: '326'
+  opening_price: '330.00'
+  change_pct:
+  - '-0.11'
+  - '10.43'
+  - '0.18'
+  index_pct:
+  - '1.85'
+  - '1.81'
+  - '-4.66'
+  filed_in: 4
+  sector: Financial services
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Baroda BNP Paribas Mutual Fund
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mutual Fund
+  - Life Insurance Corporation of India
+  - Mahindra Manulife Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - PGIM India Mutual Fund
+  - UTI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://www.outlookmoney.com/invest/equity/tata-capital-attracts-investments-from-18-domestic-mutual-funds-is-yours-in-the-list
+  mf_share_pct: '35.50'
+- company: LG Electronics India
+  listed: '2025-10-14'
+  issue_price: '1140.00'
+  opening_price: '1710.10'
+  change_pct:
+  - '45.38'
+  - '23.10'
+  - '29.62'
+  index_pct:
+  - '2.90'
+  - '2.14'
+  - '-4.35'
+  filed_in: 6
+  sector: Consumer and retail
+  anchors:
+  - Abu Dhabi Investment Authority
+  - BlackRock
+  - Fidelity
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - Government of Singapore
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Mirae Asset Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://hdfcsky.com/news/lg-electronics-india-ipo-opens-today
+  - https://www.freepressjournal.in/business/lg-electronics-india-rakes-in-3475-crore-from-anchor-investors-before-initial-share-sale-opening-for-public-subscription
+  mf_share_pct: '48.9'
+- company: Canara Robeco Asset Management
+  listed: '2025-10-16'
+  issue_price: '266.00'
+  opening_price: '280.25'
+  change_pct:
+  - '9.81'
+  - '5.62'
+  - '-3.07'
+  index_pct:
+  - '1.27'
+  - '0.57'
+  - '-6.81'
+  filed_in: 3
+- company: Rubicon Research
+  listed: '2025-10-16'
+  issue_price: '485.00'
+  opening_price: '620.00'
+  change_pct:
+  - '47.18'
+  - '39.61'
+  - '69.02'
+  index_pct:
+  - '1.27'
+  - '0.57'
+  - '-6.81'
+  filed_in: 3
+- company: Canara HSBC Life Insurance Company
+  listed: '2025-10-17'
+  issue_price: '106.00'
+  opening_price: '106.00'
+  change_pct:
+  - '13.50'
+  - '34.92'
+  - '36.73'
+  index_pct:
+  - '0.78'
+  - '-0.94'
+  - '-7.26'
+  filed_in: 4
+- company: Midwest
+  listed: '2025-10-24'
+  issue_price: '1065.00'
+  opening_price: '1165.00'
+  change_pct:
+  - '13.67'
+  - '25.26'
+  - '25.07'
+  index_pct:
+  - '1.06'
+  - '-2.47'
+  - '-4.72'
+  filed_in: 7
+- company: Game Changers Texfab Limited )
+  listed: '2025-11-04'
+  issue_price: '102.00'
+  opening_price: '104.15'
+  change_pct:
+  - '34.02'
+  - '25.49'
+  - '4.90'
+  index_pct:
+  - '-4.10'
+  - '-18.44'
+  - '-10.50'
+  filed_in: 1
+- company: Orkla India
+  listed: '2025-11-06'
+  issue_price: '730.00'
+  opening_price: '751.50'
+  change_pct:
+  - '-13.60'
+  - '-24.79'
+  - '-12.27'
+  index_pct:
+  - '2.88'
+  - '0.51'
+  - '-7.25'
+  filed_in: 4
+- company: Studds Accessories
+  listed: '2025-11-07'
+  issue_price: '585.00'
+  opening_price: '570.00'
+  change_pct:
+  - '-8.33'
+  - '-13.09'
+  - null
+  index_pct:
+  - '3.00'
+  - '0.72'
+  - null
+  filed_in: 3
+- company: Lenskart Solutions
+  listed: '2025-11-10'
+  issue_price: '402.00'
+  opening_price: '395.00'
+  change_pct:
+  - '1.60'
+  - '13.76'
+  - '21.70'
+  index_pct:
+  - '1.04'
+  - '0.47'
+  - '-5.47'
+  filed_in: 8
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Franklin Templeton
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Billionbrains Garage Ventures
+  listed: '2025-11-12'
+  issue_price: '100.00'
+  opening_price: '112.00'
+  change_pct:
+  - '45.45'
+  - '66.18'
+  - '104.59'
+  index_pct:
+  - '0.09'
+  - '-0.03'
+  - '-6.57'
+  filed_in: 7
+  sector: Financial services
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Franklin Templeton
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Curis Lifesciences
+  listed: '2025-11-14'
+  issue_price: '128.00'
+  opening_price: '146.10'
+  change_pct:
+  - '-12.50'
+  - '-17.93'
+  - '3.13'
+  index_pct:
+  - '0.53'
+  - '-0.40'
+  - '-9.64'
+  filed_in: 1
+- company: Pine Labs
+  listed: '2025-11-14'
+  issue_price: '221.00'
+  opening_price: '242.00'
+  change_pct:
+  - '7.30'
+  - '-5.54'
+  - '-14.93'
+  index_pct:
+  - '0.53'
+  - '0.17'
+  - '-9.77'
+  filed_in: 7
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Franklin Templeton
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Emmvee Photovoltaic Power
+  listed: '2025-11-18'
+  issue_price: '217.00'
+  opening_price: '217.00'
+  change_pct:
+  - '-18.14'
+  - '-3.09'
+  - '18.89'
+  index_pct:
+  - '-0.35'
+  - '-1.69'
+  - '-8.75'
+  filed_in: 5
+- company: Physicswallah
+  listed: '2025-11-18'
+  issue_price: '109.00'
+  opening_price: '145.00'
+  change_pct:
+  - '22.76'
+  - '-1.53'
+  - '4.45'
+  index_pct:
+  - '-0.35'
+  - '-1.69'
+  - '-8.75'
+  filed_in: 8
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Franklin Templeton
+  - Goldman Sachs
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Tenneco Clean Air India
+  listed: '2025-11-19'
+  issue_price: '397.00'
+  opening_price: '505.00'
+  change_pct:
+  - '18.35'
+  - '38.04'
+  - '51.71'
+  index_pct:
+  - '-0.91'
+  - '-1.42'
+  - '-9.25'
+  filed_in: 7
+- company: Fujiyama Power Systems
+  listed: '2025-11-20'
+  issue_price: '228.00'
+  opening_price: '218.40'
+  change_pct:
+  - '-14.45'
+  - '-8.27'
+  - '15.37'
+  index_pct:
+  - '-0.82'
+  - '-1.74'
+  - '-11.32'
+  filed_in: 4
+- company: Capillary Technologies India
+  listed: '2025-11-21'
+  issue_price: '577.00'
+  opening_price: '560.00'
+  change_pct:
+  - '16.58'
+  - '-7.59'
+  - '-10.06'
+  index_pct:
+  - '-0.35'
+  - '-2.09'
+  - '-11.77'
+  filed_in: 6
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Excelsoft Technologies
+  listed: '2025-11-26'
+  issue_price: '120.00'
+  opening_price: '135.00'
+  change_pct:
+  - '-26.33'
+  - '-31.06'
+  - '-17.91'
+  index_pct:
+  - '-0.23'
+  - '-2.70'
+  - '-11.91'
+  filed_in: 2
+- company: Gallard Steel
+  listed: '2025-11-26'
+  issue_price: '150'
+  opening_price: '223.10'
+  change_pct:
+  - '35.67'
+  - null
+  - null
+  index_pct:
+  - '-0.66'
+  - null
+  - null
+  filed_in: 1
+- company: Sudeep Pharma
+  listed: '2025-11-28'
+  issue_price: '593.00'
+  opening_price: '730.00'
+  change_pct:
+  - '4.97'
+  - '9.36'
+  - '17.55'
+  index_pct:
+  - '-0.61'
+  - '-2.75'
+  - '-8.74'
+  filed_in: 5
+- company: Astron Multigrain
+  listed: '2025-12-08'
+  issue_price: '63.00'
+  opening_price: '50.40'
+  change_pct:
+  - '-68.56'
+  - '-71.03'
+  - '-73.17'
+  index_pct:
+  - '-0.17'
+  - '-7.27'
+  - '-12.76'
+  filed_in: 1
+- company: Aequs
+  listed: '2025-12-10'
+  issue_price: '124.00'
+  opening_price: '140.00'
+  change_pct:
+  - '15.61'
+  - '5.33'
+  - '50.77'
+  index_pct:
+  - '0.46'
+  - '-6.72'
+  - '-9.28'
+  filed_in: 6
+  sector: Industrials and engineering
+  anchors:
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Meesho
+  listed: '2025-12-10'
+  issue_price: '111.00'
+  opening_price: '162.50'
+  change_pct:
+  - '48.56'
+  - '29.14'
+  - '49.50'
+  index_pct:
+  - '0.46'
+  - '-6.72'
+  - '-9.28'
+  filed_in: 6
+  sector: Technology and internet
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Franklin Templeton
+  - Goldman Sachs
+  - Motilal Oswal Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Vidya Wires
+  listed: '2025-12-10'
+  issue_price: '52.00'
+  opening_price: '52.13'
+  change_pct:
+  - '-3.27'
+  - '-3.25'
+  - '80.19'
+  index_pct:
+  - '-0.25'
+  - '-8.09'
+  - '-12.02'
+  filed_in: 2
+- company: CORONA Remedies
+  listed: '2025-12-15'
+  issue_price: '1062.00'
+  opening_price: '1470.00'
+  change_pct:
+  - '34.92'
+  - '44.88'
+  - '62.74'
+  index_pct:
+  - '-1.13'
+  - '-11.05'
+  - '-9.24'
+  filed_in: 6
+- company: Wakefit Innovations
+  listed: '2025-12-15'
+  issue_price: '195.00'
+  opening_price: '195.00'
+  change_pct:
+  - '-9.64'
+  - '-16.93'
+  - '-41.15'
+  index_pct:
+  - '-1.13'
+  - '-11.05'
+  - '-9.24'
+  filed_in: 6
+  sector: Consumer and retail
+  anchors:
+  - HDFC Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Nephrocare Health Services
+  listed: '2025-12-17'
+  issue_price: '460.00'
+  opening_price: '490.00'
+  change_pct:
+  - '7.26'
+  - '14.52'
+  - '62.64'
+  index_pct:
+  - '-0.59'
+  - '-9.33'
+  - '-8.50'
+  filed_in: 5
+- company: Park Medi World
+  listed: '2025-12-17'
+  issue_price: '162.00'
+  opening_price: '158.80'
+  change_pct:
+  - '-7.61'
+  - '14.29'
+  - '69.51'
+  index_pct:
+  - '-0.59'
+  - '-9.33'
+  - '-8.50'
+  filed_in: 4
+- company: Shipwaves Online
+  listed: '2025-12-17'
+  issue_price: '12'
+  opening_price: '12.00'
+  change_pct:
+  - '-58.58'
+  - '-68.33'
+  - '-70.92'
+  index_pct:
+  - '-1.39'
+  - '-10.71'
+  - '-10.68'
+  filed_in: 2
+- company: Unisem Agritech
+  listed: '2025-12-17'
+  issue_price: '65.00'
+  opening_price: '65'
+  change_pct:
+  - '-9.31'
+  - '-2.83'
+  - '-17.81'
+  index_pct:
+  - '-0.59'
+  - '-9.33'
+  - '-8.50'
+  filed_in: 2
+- company: ICICI Prudential Asset Management
+  listed: '2025-12-19'
+  issue_price: '2165.00'
+  opening_price: '2600.00'
+  change_pct:
+  - '35.59'
+  - '39.49'
+  - '49.90'
+  index_pct:
+  - '-1.05'
+  - '-8.43'
+  - '-7.61'
+  filed_in: 10
+  sector: Financial services
+  anchors:
+  - HDFC Mutual Fund
+  - Kotak Mutual Fund
+  - Life Insurance Corporation of India
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://www.business-standard.com/markets/ipo/icici-prudential-amc-raises-3-021-cr-from-anchor-investors-ahead-of-ipo-125121101416_1.html
+- company: KSH International
+  listed: '2025-12-23'
+  issue_price: '384.00'
+  opening_price: '370.00'
+  change_pct:
+  - '-9.00'
+  - '12.99'
+  - '130.74'
+  index_pct:
+  - '-4.23'
+  - '-12.85'
+  - '-10.20'
+  filed_in: 2
+- company: EPW India
+  listed: '2025-12-30'
+  issue_price: '97.00'
+  opening_price: '111'
+  change_pct:
+  - '-14.19'
+  - '-3.22'
+  - '64.18'
+  index_pct:
+  - '-2.30'
+  - '-12.03'
+  - '-7.26'
+  filed_in: 2
+- company: Gujarat Kidney and Super Speciality
+  listed: '2025-12-30'
+  issue_price: '114.00'
+  opening_price: '120.00'
+  change_pct:
+  - '-9.30'
+  - '-10.70'
+  - '12.28'
+  index_pct:
+  - '-2.75'
+  - '-13.10'
+  - '-8.95'
+  filed_in: 1
+- company: Bai-Kakaji Polymers
+  listed: '2025-12-31'
+  issue_price: '186.00'
+  opening_price: '190.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: Dhara Rail Projects
+  listed: '2025-12-31'
+  issue_price: '126.00'
+  opening_price: '150.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: E to E Transportation Infrastructure
+  listed: '2026-01-02'
+  issue_price: '174'
+  opening_price: '330.60'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: Victory Electric Vehicles International
+  listed: '2026-01-14'
+  issue_price: '41.00'
+  opening_price: '34.45'
+  change_pct:
+  - '-48.78'
+  - '-62.93'
+  - '-58.17'
+  index_pct:
+  - '-3.26'
+  - '-3.98'
+  - '3.56'
+  filed_in: 1
+- company: Bharat Coking Coal
+  listed: '2026-01-19'
+  issue_price: '23.00'
+  opening_price: '45.00'
+  change_pct:
+  - '47.96'
+  - '55.48'
+  - null
+  index_pct:
+  - '0.55'
+  - '-4.82'
+  - null
+  filed_in: 2
+- company: Amagi Media Labs
+  listed: '2026-01-21'
+  issue_price: '361.00'
+  opening_price: '317.00'
+  change_pct:
+  - '13.23'
+  - '1.80'
+  - '55.76'
+  index_pct:
+  - '0.72'
+  - '-4.14'
+  - '-4.59'
+  filed_in: 9
+- company: Shadowfax Technologies
+  listed: '2026-01-28'
+  issue_price: '124.00'
+  opening_price: '112.60'
+  change_pct:
+  - '-2.26'
+  - '26.02'
+  - '72.97'
+  index_pct:
+  - '0.61'
+  - '-4.93'
+  - '-6.22'
+  filed_in: 3
+  sector: Technology and internet
+  anchors:
+  - ICICI Prudential Mutual Fund
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Brandman Retail
+  listed: '2026-02-11'
+  issue_price: '176.00'
+  opening_price: '183.00'
+  change_pct:
+  - '-27.14'
+  - '-3.02'
+  - '-0.03'
+  index_pct:
+  - '-10.8'
+  - '-9.92'
+  - '-5.28'
+  filed_in: 1
+- company: Grover Jewells Limited (NSE EMERGE)
+  listed: '2026-02-11'
+  issue_price: '88'
+  opening_price: '96.00'
+  change_pct:
+  - '146.31'
+  - '59.09'
+  - '113.64'
+  index_pct:
+  - '-8.92'
+  - '-8.24'
+  - '-5.33'
+  filed_in: 2
+- company: Aye Finance
+  listed: '2026-02-16'
+  issue_price: '129.00'
+  opening_price: '129.00'
+  change_pct:
+  - '-20.71'
+  - '-2.89'
+  - null
+  index_pct:
+  - '-8.18'
+  - '-7.94'
+  - null
+  filed_in: 6
+- company: Fractal Analytics
+  listed: '2026-02-16'
+  issue_price: '900.00'
+  opening_price: '876.00'
+  change_pct:
+  - '-11.52'
+  - '4.44'
+  - null
+  index_pct:
+  - '-8.18'
+  - '-7.94'
+  - null
+  filed_in: 5
+- company: Fractal Industries
+  listed: '2026-02-24'
+  issue_price: '216.00'
+  opening_price: '229.00'
+  change_pct:
+  - '-5.56'
+  - '-0.51'
+  - '-6.02'
+  index_pct:
+  - '-8.46'
+  - '-6.98'
+  - '-5.70'
+  filed_in: 1
+- company: Clean Max Enviro Energy Solutions
+  listed: '2026-03-02'
+  issue_price: '1053.00'
+  opening_price: '960.00'
+  change_pct:
+  - '-26.90'
+  - '5.40'
+  - '18.79'
+  index_pct:
+  - '-10.19'
+  - '-5.30'
+  - '-2.78'
+  filed_in: 6
+- company: Omnitech Engineering
+  listed: '2026-03-05'
+  issue_price: '227.00'
+  opening_price: '202.00'
+  change_pct:
+  - '22.71'
+  - '122.09'
+  - '138.11'
+  index_pct:
+  - '-8.29'
+  - '-5.18'
+  - '-2.77'
+  filed_in: 4
+- company: Acetech E-commerce India
+  listed: '2026-03-09'
+  issue_price: '112.00'
+  opening_price: '112.00'
+  change_pct:
+  - '14.54'
+  - '8.87'
+  - '12.24'
+  index_pct:
+  - '-0.13'
+  - '-3.77'
+  - '-1.04'
+  filed_in: 1
+- company: Sedemac Mechatronics
+  listed: '2026-03-11'
+  issue_price: '1352.00'
+  opening_price: '1535.00'
+  change_pct:
+  - '21.13'
+  - '75.05'
+  - '108.17'
+  index_pct:
+  - '-0.38'
+  - '-3.12'
+  - '0.13'
+  filed_in: 6
+  sector: Industrials and engineering
+  anchors:
+  - Aditya Birla Sun Life Mutual Fund
+  - Goldman Sachs
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Nippon India Mutual Fund
+  - SBI Mutual Fund
+  sources:
+  - https://inc42.com/features/top-anchor-investors-powering-indian-new-age-tech-ipos/
+- company: Elfin Agro India
+  listed: '2026-03-12'
+  issue_price: '47'
+  opening_price: '47.30'
+  change_pct:
+  - '9.57'
+  - '45.74'
+  - '110.53'
+  index_pct:
+  - '1.99'
+  - '-2.78'
+  - '0.13'
+  filed_in: 2
+- company: Rajputana Stainless
+  listed: '2026-03-19'
+  issue_price: '122.00'
+  opening_price: '122.00'
+  change_pct:
+  - '2.00'
+  - '5.33'
+  - '55.66'
+  index_pct:
+  - '5.78'
+  - '3.51'
+  - '0.77'
+  filed_in: 1
+- company: GSP Crop Science
+  listed: '2026-03-24'
+  issue_price: '320.00'
+  opening_price: '332.30'
+  change_pct:
+  - '30.00'
+  - '36.45'
+  - '50.72'
+  index_pct:
+  - '6.01'
+  - '-2.18'
+  - '0.31'
+  filed_in: 5
+- company: Central Mine Planning Design Institute
+  listed: '2026-03-30'
+  issue_price: '172.00'
+  opening_price: '160.00'
+  change_pct:
+  - '10.72'
+  - '44.66'
+  - null
+  index_pct:
+  - '7.45'
+  - '7.72'
+  - null
+  filed_in: 1
+  sector: Industrials and engineering
+  anchors:
+  - Edelweiss Mutual Fund
+  - Goldman Sachs
+  - ICICI Prudential Mutual Fund
+  - Life Insurance Corporation of India
+  - Nippon India Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/cmpdi-ipo-here-s-how-much-coal-india-s-subsidiary-raised-from-lic-other-anchor-investors/article-190921/
+- company: Powerica
+  listed: '2026-04-02'
+  issue_price: '395.00'
+  opening_price: '366.00'
+  change_pct:
+  - '24.01'
+  - '56.14'
+  - null
+  index_pct:
+  - '5.66'
+  - '5.07'
+  - null
+  filed_in: 3
+- company: OnEMI Technology Solutions
+  listed: '2026-05-08'
+  issue_price: '171.00'
+  opening_price: '190.00'
+  change_pct:
+  - '57.81'
+  - '80.00'
+  - '88.19'
+  index_pct:
+  - '-3.35'
+  - '1.86'
+  - '-1.51'
+  filed_in: 3
+- company: Teamtech Formwork Solutions
+  listed: '2026-05-26'
+  issue_price: '63.00'
+  opening_price: '75.00'
+  change_pct:
+  - '33.81'
+  - '86.05'
+  - null
+  index_pct:
+  - '0.45'
+  - '1.41'
+  - null
+  filed_in: 1
+- company: SMR Jewels
+  listed: '2026-06-08'
+  issue_price: '128'
+  opening_price: '102.95'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: CMR Green Technologies
+  listed: '2026-06-10'
+  issue_price: '192.00'
+  opening_price: '275.40'
+  change_pct:
+  - '16.98'
+  - '15.31'
+  - null
+  index_pct:
+  - '3.73'
+  - '2.91'
+  - null
+  filed_in: 5
+- company: Leapfrog Engineering Services
+  listed: '2026-06-24'
+  issue_price: '23'
+  opening_price: '22.00'
+  change_pct:
+  - '-3.30'
+  - '-5.35'
+  - null
+  index_pct:
+  - '-0.78'
+  - '-2.77'
+  - null
+  filed_in: 2
+- company: Turtlemint Fintech Solutions
+  listed: '2026-06-29'
+  issue_price: '152.00'
+  opening_price: '134.90'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 4
+- company: Sampark India Logistics
+  listed: '2026-07-07'
+  issue_price: '84'
+  opening_price: '89.00'
+  change_pct:
+  - '7.98'
+  - '31.55'
+  - null
+  index_pct:
+  - '0.51'
+  - '-8.02'
+  - null
+  filed_in: 2
+- company: Knack Packaging
+  listed: '2026-07-08'
+  issue_price: '170.00'
+  opening_price: '188.00'
+  change_pct:
+  - '22.18'
+  - '11.12'
+  - null
+  index_pct:
+  - '3.16'
+  - '-5.55'
+  - null
+  filed_in: 2
+- company: Kusumgar
+  listed: '2026-07-15'
+  issue_price: '419.00'
+  opening_price: '569.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 2
+- company: Laser Power and Infra
+  listed: '2026-07-16'
+  issue_price: '214.00'
+  opening_price: '250.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: SBI Funds Management
+  listed: '2026-07-21'
+  issue_price: '574.00'
+  opening_price: '613.30'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 2
+  sector: Financial services
+  anchors:
+  - Abu Dhabi Investment Authority
+  - BlackRock
+  - Fidelity
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - Government of Singapore
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Life Insurance Corporation of India
+  - Nippon India Mutual Fund
+  sources:
+  - https://www.outlookbusiness.com/amp/story/news/sbi-funds-management-secures-2663-cr-from-anchor-investors-ipo-opens-tuesday
+  mf_share_pct: '37'
+- company: Caliber Mining and Logistics
+  listed: '2026-07-24'
+  issue_price: '424.00'
+  opening_price: '500.25'
+  change_pct:
+  - '24.92'
+  - '29.91'
+  - null
+  index_pct:
+  - '2.04'
+  - '-4.02'
+  - null
+  filed_in: 2
+- company: INDO-MIM
+  listed: '2026-07-30'
+  issue_price: '485.00'
+  opening_price: '700.00'
+  change_pct:
+  - '78.98'
+  - '127.05'
+  - null
+  index_pct:
+  - '-0.58'
+  - '-6.45'
+  - null
+  filed_in: 6
+- company: Lohia Corp
+  listed: '2026-07-30'
+  issue_price: '425.00'
+  opening_price: '461.00'
+  change_pct:
+  - '32.96'
+  - '28.27'
+  - null
+  index_pct:
+  - '-0.58'
+  - '-6.45'
+  - null
+  filed_in: 3
+- company: Manipal Health Enterprises
+  listed: '2026-08-05'
+  issue_price: '590.00'
+  opening_price: '652.00'
+  change_pct:
+  - '23.05'
+  - '10.76'
+  - null
+  index_pct:
+  - '-3.05'
+  - '-4.81'
+  - null
+  filed_in: 6
+  sector: Healthcare and pharma
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Fidelity
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - HDFC Mutual Fund
+  - HSBC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Mirae Asset Mutual Fund
+  - Morgan Stanley
+  - Nomura
+  - UTI Mutual Fund
+  sources:
+  - https://www.kotakneo.com/news/ipos/manipal-health-ipo-anchor-investors-4167-crore-july-29-2026/
+  mf_share_pct: '40.01'
+- company: Juniper Green Energy
+  listed: '2026-08-06'
+  issue_price: '225.00'
+  opening_price: '245.00'
+  change_pct:
+  - '17.82'
+  - '11.11'
+  - null
+  index_pct:
+  - '-3.00'
+  - '-3.35'
+  - null
+  filed_in: 7
+- company: Ardee Industries
+  listed: '2026-08-12'
+  issue_price: '53.00'
+  opening_price: '72.00'
+  change_pct:
+  - '-0.72'
+  - '-11.51'
+  - null
+  index_pct:
+  - '-3.92'
+  - '2.49'
+  - null
+  filed_in: 2
+- company: LEAP India
+  listed: '2026-08-14'
+  issue_price: '159.00'
+  opening_price: '165.90'
+  change_pct:
+  - '-9.22'
+  - '-21.01'
+  - null
+  index_pct:
+  - '-3.97'
+  - '3.65'
+  - null
+  filed_in: 3
+- company: Dhoot Transmission
+  listed: '2026-08-17'
+  issue_price: '871.00'
+  opening_price: '1200.00'
+  change_pct:
+  - '78.63'
+  - '88.13'
+  - null
+  index_pct:
+  - '-4.81'
+  - '3.53'
+  - null
+  filed_in: 6
+- company: Molbio Diagnostics
+  listed: '2026-08-17'
+  issue_price: '807.00'
+  opening_price: '980.00'
+  change_pct:
+  - '68.70'
+  - '85.23'
+  - null
+  index_pct:
+  - '-4.79'
+  - '4.97'
+  - null
+  filed_in: 3
+- company: Shiprocket
+  listed: '2026-08-19'
+  issue_price: '97.00'
+  opening_price: '131.00'
+  change_pct:
+  - '24.67'
+  - '30.46'
+  - null
+  index_pct:
+  - '-3.35'
+  - '5.04'
+  - null
+  filed_in: 5
+- company: Skytech Infinite Platform Limited (NSE EMERGE)
+  listed: '2026-08-21'
+  issue_price: '77'
+  opening_price: '74.00'
+  change_pct:
+  - '-67.27'
+  - '-68.18'
+  - null
+  index_pct:
+  - '-3.73'
+  - '4.02'
+  - null
+  filed_in: 2
+- company: Horizon Industrial Parks
+  listed: '2026-08-24'
+  issue_price: '60.00'
+  opening_price: '60.25'
+  change_pct:
+  - '12.07'
+  - '-18.52'
+  - null
+  index_pct:
+  - '-3.67'
+  - '6.53'
+  - null
+  filed_in: 3
+- company: Lalith aa Jewellery Mart
+  listed: '2026-08-24'
+  issue_price: '201.00'
+  opening_price: '265.30'
+  change_pct:
+  - '67.16'
+  - '57.64'
+  - null
+  index_pct:
+  - '-3.76'
+  - '8.47'
+  - null
+  filed_in: 2
+- company: Dhanwel hybrid seeds
+  listed: '2026-08-26'
+  issue_price: '99'
+  opening_price: '99.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: Tempsens Instruments (India)
+  listed: '2026-08-28'
+  issue_price: '300.00'
+  opening_price: '634.00'
+  change_pct:
+  - '77.02'
+  - '62.47'
+  - null
+  index_pct:
+  - '-4.28'
+  - '6.80'
+  - null
+  filed_in: 2
+- company: Au gmont
+  listed: '2026-08-31'
+  issue_price: '788.00'
+  opening_price: '961.00'
+  change_pct:
+  - '34.80'
+  - '15.29'
+  - null
+  index_pct:
+  - '-5.67'
+  - '6.34'
+  - null
+  filed_in: 2
+- company: Symbiotec Pharmalab
+  listed: '2026-09-01'
+  issue_price: '988.00'
+  opening_price: '978.20'
+  change_pct:
+  - '19.03'
+  - '53.24'
+  - null
+  index_pct:
+  - '-5.80'
+  - '8.31'
+  - null
+  filed_in: 3
+- company: Lumino Industries
+  listed: '2026-09-03'
+  issue_price: '82.00'
+  opening_price: '110.00'
+  change_pct:
+  - '28.20'
+  - null
+  - null
+  index_pct:
+  - '-6.33'
+  - null
+  - null
+  filed_in: 3
+- company: ESDS Software Solution
+  listed: '2026-09-04'
+  issue_price: '429.00'
+  opening_price: '757.00'
+  change_pct:
+  - '234.29'
+  - '151.45'
+  - null
+  index_pct:
+  - '-6.18'
+  - '7.42'
+  - null
+  filed_in: 2
+- company: Priority Jewels
+  listed: '2026-09-04'
+  issue_price: '200.00'
+  opening_price: '225.20'
+  change_pct:
+  - '46.05'
+  - '26.68'
+  - null
+  index_pct:
+  - '-5.40'
+  - '9.30'
+  - null
+  filed_in: 1
+- company: Ashutosh Fibre
+  listed: '2026-09-07'
+  issue_price: '92.00'
+  opening_price: '140.00'
+  change_pct:
+  - '51.03'
+  - '27.17'
+  - null
+  index_pct:
+  - '-4.22'
+  - '9.01'
+  - null
+  filed_in: 1
+- company: Purple Style Labs
+  listed: '2026-09-07'
+  issue_price: '575.00'
+  opening_price: '535.00'
+  change_pct:
+  - '-9.81'
+  - '-15.87'
+  - null
+  index_pct:
+  - '-4.22'
+  - '8.07'
+  - null
+  filed_in: 3
+- company: Glass Wall Systems (India)
+  listed: '2026-09-16'
+  issue_price: '182.00'
+  opening_price: '190.10'
+  change_pct:
+  - '30.00'
+  - null
+  - null
+  index_pct:
+  - '-0.95'
+  - null
+  - null
+  filed_in: 2
+- company: Kanohar Electricals
+  listed: '2026-09-16'
+  issue_price: '632.00'
+  opening_price: '685.50'
+  change_pct:
+  - '57.95'
+  - null
+  - null
+  index_pct:
+  - '-0.95'
+  - null
+  - null
+  filed_in: 1
+- company: Prasol Chemicals
+  listed: '2026-09-16'
+  issue_price: '676.00'
+  opening_price: '610.00'
+  change_pct:
+  - '9.39'
+  - null
+  - null
+  index_pct:
+  - '-0.95'
+  - null
+  - null
+  filed_in: 2
+- company: Karamtara Engineering
+  listed: '2026-09-17'
+  issue_price: '254.00'
+  opening_price: '320.00'
+  change_pct:
+  - '52.11'
+  - null
+  - null
+  index_pct:
+  - '-0.53'
+  - null
+  - null
+  filed_in: 2
+- company: LCC Projects
+  listed: '2026-09-17'
+  issue_price: '146.00'
+  opening_price: '191.90'
+  change_pct:
+  - '-6.75'
+  - null
+  - null
+  index_pct:
+  - '0.56'
+  - null
+  - null
+  filed_in: 2
+- company: Manipal Payment Identity Solutions
+  listed: '2026-09-17'
+  issue_price: '339.00'
+  opening_price: '330.00'
+  change_pct:
+  - '-2.54'
+  - null
+  - null
+  index_pct:
+  - '-0.53'
+  - null
+  - null
+  filed_in: 7
+- company: Rentomojo
+  listed: '2026-09-17'
+  issue_price: '404.00'
+  opening_price: '482.45'
+  change_pct:
+  - '43.89'
+  - null
+  - null
+  index_pct:
+  - '-0.53'
+  - null
+  - null
+  filed_in: 5
+- company: Steam house India
+  listed: '2026-09-17'
+  issue_price: '81.00'
+  opening_price: '93.00'
+  change_pct:
+  - '61.23'
+  - null
+  - null
+  index_pct:
+  - '0.56'
+  - null
+  - null
+  filed_in: 1
+- company: Manika Plastech
+  listed: '2026-09-21'
+  issue_price: '43.00'
+  opening_price: '43.00'
+  change_pct:
+  - '12.65'
+  - '4.91'
+  - null
+  index_pct:
+  - '-1.34'
+  - '11.75'
+  - null
+  filed_in: 2
+- company: Vama Wovenfab
+  listed: '2026-09-22'
+  issue_price: '341.00'
+  opening_price: '341.00'
+  change_pct:
+  - '-74.58'
+  - null
+  - null
+  index_pct:
+  - '-1.72'
+  - null
+  - null
+  filed_in: 1
+- company: Hero Motors
+  listed: '2026-09-23'
+  issue_price: '84.00'
+  opening_price: '82.10'
+  change_pct:
+  - '38.81'
+  - null
+  - null
+  index_pct:
+  - '-2.11'
+  - null
+  - null
+  filed_in: 6
+- company: SS Retail
+  listed: '2026-09-23'
+  issue_price: '424.00'
+  opening_price: '624.00'
+  change_pct:
+  - '59.76'
+  - null
+  - null
+  index_pct:
+  - '-3.24'
+  - null
+  - null
+  filed_in: 1
+- company: National Stock Exchange of India
+  listed: '2026-09-24'
+  issue_price: '1785.00'
+  opening_price: '1800.00'
+  change_pct:
+  - '-6.52'
+  - null
+  - null
+  index_pct:
+  - '-0.62'
+  - null
+  - null
+  filed_in: 11
+  sector: Financial services
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bandhan Mutual Fund
+  - Baroda BNP Paribas Mutual Fund
+  - DSP Mutual Fund
+  - Edelweiss Mutual Fund
+  - Fidelity
+  - Franklin Templeton
+  - Goldman Sachs
+  - Government Pension Fund Global (Norway)
+  - Government of Singapore
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - HSBC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mutual Fund
+  - LIC Mutual Fund
+  - Life Insurance Corporation of India
+  - Max Life Insurance
+  - Mirae Asset Mutual Fund
+  - Morgan Stanley
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - PGIM India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  - Tata Mutual Fund
+  - UTI Mutual Fund
+  - WhiteOak Capital
+  sources:
+  - https://upstox.com/news/market-news/ipo/nse-ipo-open-for-subscription-exchange-raises-6-746-from-anchor-investors-at-1785-per-share/article-200399/
+  - https://www.businesstoday.in/markets/ipo-corner/story/nse-ipo-exchange-raises-rs-6746-crore-from-189-anchor-investors-lic-gic-fidelity-among-buyers-555996-2026-09-16
+  - https://www.indiainfoline.com/news/ipo/nse-ipo-lic-norways-sovereign-fund-gic-adia-among-key-participants-in-anchor-book
+  - https://www.indiainfoline.com/news/ipo/nse-ipo-opens-tomorrow-unexpectedly-large-demand-anchor-book-cut-track-gmp
+- company: Himalaya Nutravedi cs India
+  listed: '2026-09-29'
+  issue_price: '106.00'
+  opening_price: '118.00'
+  change_pct:
+  - '8.49'
+  - null
+  - null
+  index_pct:
+  - '0.99'
+  - null
+  - null
+  filed_in: 1
+- company: Varmora Granito
+  listed: '2026-09-29'
+  issue_price: '148.00'
+  opening_price: '155.00'
+  change_pct:
+  - '-17.36'
+  - null
+  - null
+  index_pct:
+  - '-0.08'
+  - null
+  - null
+  filed_in: 4
+- company: Elevate Campuses
+  listed: '2026-09-30'
+  issue_price: '362.00'
+  opening_price: '355.10'
+  change_pct:
+  - '-18.92'
+  - null
+  - null
+  index_pct:
+  - '1.40'
+  - null
+  - null
+  filed_in: 5
+- company: Moneyview
+  listed: '2026-10-01'
+  issue_price: '34.00'
+  opening_price: '55.00'
+  change_pct:
+  - '48.06'
+  - null
+  - null
+  index_pct:
+  - '2.81'
+  - null
+  - null
+  filed_in: 9
+- company: AceVector
+  listed: '2026-10-05'
+  issue_price: '32.00'
+  opening_price: '28.32'
+  change_pct:
+  - '-40.44'
+  - null
+  - null
+  index_pct:
+  - '5.56'
+  - null
+  - null
+  filed_in: 5
+- company: German Green Steel and Power
+  listed: '2026-10-05'
+  issue_price: '139.00'
+  opening_price: '142.00'
+  change_pct:
+  - '-26.56'
+  - null
+  - null
+  index_pct:
+  - '5.56'
+  - null
+  - null
+  filed_in: 2
+- company: Orient Cables (India)
+  listed: '2026-10-05'
+  issue_price: '272.00'
+  opening_price: '450.00'
+  change_pct:
+  - '24.06'
+  - null
+  - null
+  index_pct:
+  - '5.56'
+  - null
+  - null
+  filed_in: 8
+- company: Runwal Enterprises
+  listed: '2026-10-05'
+  issue_price: '305.00'
+  opening_price: '305.00'
+  change_pct:
+  - '-32.76'
+  - null
+  - null
+  index_pct:
+  - '5.56'
+  - null
+  - null
+  filed_in: 2
+- company: imalayan Solar Limited NSE EMERGE)
+  listed: '2026-10-05'
+  issue_price: '103'
+  opening_price: '85.00'
+  change_pct:
+  - '-19.17'
+  - null
+  - null
+  index_pct:
+  - '5.56'
+  - null
+  - null
+  filed_in: 1
+- company: udani Retail Limited BSE SME)
+  listed: '2026-10-05'
+  issue_price: '29'
+  opening_price: '25.00'
+  change_pct:
+  - '-73.17'
+  - null
+  - null
+  index_pct:
+  - '6.27'
+  - null
+  - null
+  filed_in: 1
+- company: Vans Electroengineerings
+  listed: '2026-10-07'
+  issue_price: '118.00'
+  opening_price: '224.20'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: ollfege Smart Electronics imited
+  listed: '2026-10-08'
+  issue_price: '55'
+  opening_price: '104.40'
+  change_pct:
+  - '17.69'
+  - null
+  - null
+  index_pct:
+  - '13.18'
+  - null
+  - null
+  filed_in: 1
+- company: Acme India Industries
+  listed: '2026-10-09'
+  issue_price: '196.00'
+  opening_price: '221.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: HD Fire Protect
+  listed: '2026-10-21'
+  issue_price: '271.00'
+  opening_price: '334.40'
+  change_pct:
+  - '5.92'
+  - null
+  - null
+  index_pct:
+  - '12.63'
+  - null
+  - null
+  filed_in: 6
+- company: Fusion CX
+  listed: '2026-10-22'
+  issue_price: '289.00'
+  opening_price: '305.00'
+  change_pct:
+  - '-3.58'
+  - null
+  - null
+  index_pct:
+  - '13.72'
+  - null
+  - null
+  filed_in: 6
+- company: Jio Platforms
+  listed: '2026-10-28'
+  issue_price: '1119.00'
+  opening_price: '1358.00'
+  change_pct:
+  - '23.80'
+  - null
+  - null
+  index_pct:
+  - '14.03'
+  - null
+  - null
+  filed_in: 10
+  sector: Property, hotels and telecom
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - BlackRock
+  - Fidelity
+  - Government Pension Fund Global (Norway)
+  - Government of Singapore
+  - HDFC Life Insurance
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Kotak Mutual Fund
+  - Life Insurance Corporation of India
+  - Nippon India Mutual Fund
+  - SBI Life Insurance
+  - SBI Mutual Fund
+  sources:
+  - https://www.5paisa.com/blog/jio-platforms-ipo-anchor-investors-who-bid-and-what-it-signals
+  - https://www.5paisa.com/blog/mutual-funds-receive-rs278496-crore-in-jio-platforms-anchor-allocation
+  - https://www.indiainfoline.com/news/ipo/jio-ipo-makes-history-as-anchor-book-draws-over-2-5-lakh-crore-in-bids-demand-exceeds-30-times
+  mf_share_pct: '34.34'
+- company: Paras Healthcare
+  listed: '2026-10-28'
+  issue_price: '693.00'
+  opening_price: '720.00'
+  change_pct:
+  - '26.10'
+  - null
+  - null
+  index_pct:
+  - '14.03'
+  - null
+  - null
+  filed_in: 6
+- company: EAAA India Alternatives
+  listed: '2026-11-02'
+  issue_price: '1665.00'
+  opening_price: '1675.50'
+  change_pct:
+  - '14.58'
+  - null
+  - null
+  index_pct:
+  - '10.46'
+  - null
+  - null
+  filed_in: 5
+- company: SFC Environmental Technologies
+  listed: '2026-11-03'
+  issue_price: '330.00'
+  opening_price: '355.10'
+  change_pct:
+  - '40.17'
+  - null
+  - null
+  index_pct:
+  - '7.81'
+  - null
+  - null
+  filed_in: 9
+- company: Crystal Crop Protection
+  listed: '2026-11-26'
+  issue_price: '272.00'
+  opening_price: '278.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 6
+- company: Mahanadi Coalfields
+  listed: '2026-11-27'
+  issue_price: '136.00'
+  opening_price: '134.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 7
+  sector: Energy and resources
+  anchors:
+  - Abu Dhabi Investment Authority
+  - Aditya Birla Sun Life Mutual Fund
+  - Axis Mutual Fund
+  - Bajaj Life Insurance
+  - Edelweiss Mutual Fund
+  - HDFC Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - Invesco Mutual Fund
+  - Life Insurance Corporation of India
+  - Motilal Oswal Mutual Fund
+  - Nippon India Mutual Fund
+  - Tata Mutual Fund
+  sources:
+  - https://upstox.com/news/market-news/ipo/mahanadi-coalfields-ipo-opens-november-19-firm-raises-2-295-crore-from-anchor-investors-lic-abu-dhabi-investment-authority-invesco-mutual-fund-among-buyers/article-203663/
+  mf_share_pct: '53'
+- company: Foodlink FB Holdings (India)
+  listed: '2026-12-03'
+  issue_price: '191.00'
+  opening_price: '192.15'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 2
+- company: Swara Baby Products
+  listed: '2026-12-09'
+  issue_price: '111.00'
+  opening_price: '112.10'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 2
+- company: Encube Ethicals
+  listed: '2026-12-10'
+  issue_price: '657.00'
+  opening_price: '945.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 3
+- company: Integris Medtech
+  listed: '2026-12-11'
+  issue_price: '473.00'
+  opening_price: '480.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 2
+- company: Travelstack Tech
+  listed: '2026-12-11'
+  issue_price: '175.00'
+  opening_price: '173.90'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: Milestone Gears
+  listed: '2026-12-15'
+  issue_price: '222.00'
+  opening_price: '227.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: InCred Holdings
+  listed: '2026-12-16'
+  issue_price: '130.00'
+  opening_price: '129.80'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1
+- company: Veritas Finance
+  listed: '2026-12-16'
+  issue_price: '351.00'
+  opening_price: '325.00'
+  change_pct:
+  - null
+  - null
+  - null
+  index_pct:
+  - null
+  - null
+  - null
+  filed_in: 1

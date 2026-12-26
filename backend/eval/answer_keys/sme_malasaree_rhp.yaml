@@ -1,0 +1,97 @@
+# Answer key: Shree Balaji (Mala) Textiles Limited, Red Herring Prospectus (dated July 15, 2026), an SME-platform issue.
+#
+# Written by hand from the page text (no CapCheck code) on 24 December 2026, with the reader code
+# frozen and before CapCheck was ever run on this document. That first run is the held-out result.
+# The reader was then improved on this document, so any later score is a development score.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value. Figures are in INR lakh. No subsidiaries or associates
+# (page 171), so the statements are standalone.
+# Left out on purpose: total equity (no total is printed in the statement) and the peer table's basis.
+
+document: malasaree.pdf
+doc_type: rhp
+sha256: 7213debda9ea8c4fd911450e9ea8f17ab40be6c8c21e0936340db565a3b362e6
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 66,
+     values: {FY26: "21197.18", FY25: "19304.37", FY24: "19554.07"}}
+  - {field: other_income, unit: INR lakh, page: 66,
+     values: {FY26: "42.72", FY25: "39.19", FY24: "35.30"}}
+  - {field: total_income, unit: INR lakh, page: 66,
+     values: {FY26: "21239.90", FY25: "19343.56", FY24: "19589.37"}}
+  - {field: finance_costs, unit: INR lakh, page: 66,
+     values: {FY26: "741.67", FY25: "631.65", FY24: "661.49"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 66,
+     values: {FY26: "35.99", FY25: "37.35", FY24: "38.52"}}
+  - {field: total_expenses, unit: INR lakh, page: 66,
+     values: {FY26: "20446.78", FY25: "18684.19", FY24: "19260.02"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 66,
+     values: {FY26: "793.12", FY25: "659.37", FY24: "329.35"}}
+  - {field: pat, unit: INR lakh, page: 66,
+     values: {FY26: "585.42", FY25: "494.61", FY24: "245.64"}}
+  - {field: eps_basic, unit: INR, page: 66,
+     values: {FY26: "8.13", FY25: "6.86", FY24: "3.41"}}
+  - {field: eps_diluted, unit: INR, page: 66,
+     values: {FY26: "8.13", FY25: "6.86", FY24: "3.41"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 65,
+     values: {FY26: "720.50", FY25: "72.05", FY24: "72.05"}}
+  - {field: other_equity, unit: INR lakh, page: 65,
+     values: {FY26: "2030.00", FY25: "2093.03", FY24: "1598.42"}}
+  - {field: total_assets, unit: INR lakh, page: 65,
+     values: {FY26: "14864.35", FY25: "13888.16", FY24: "12750.55"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 65,
+     values: {FY26: "2.63", FY25: "128.33", FY24: "240.81"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 65,
+     values: {FY26: "6905.70", FY25: "4746.58", FY24: "4896.03"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 65,
+     values: {FY26: "584.38", FY25: "255.98", FY24: "422.10"}}
+  - {field: ebitda_reported, unit: INR lakh, page: 112,
+     values: {FY26: "1550.10", FY25: "1320.29", FY24: "1022.69"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 112,
+     values: {FY26: "7.30", FY25: "6.83", FY24: "5.22"}}
+  - {field: pat_margin_reported, unit: percent, page: 112,
+     values: {FY26: "2.76", FY25: "2.56", FY24: "1.26"}}
+  - {field: roe_reported, unit: percent, page: 112,
+     values: {FY26: "23.82", FY25: "25.79", FY24: "15.87"}}
+  - {field: roce_reported, unit: percent, page: 112,
+     values: {FY26: "15.65", FY25: "18.17", FY24: "14.41"}}
+  - {field: ronw_reported, unit: percent, page: 110,
+     values: {FY26: "21.28", FY25: "22.84", FY24: "14.70"}}
+  - {field: nav_per_share, unit: INR, page: 110,
+     values: {FY26: "38.17", FY25: "30.05", FY24: "23.18"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 109, value: "6.92"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 109, value: "6.92"}
+  - {field: weighted_average_ronw, unit: percent, page: 110, value: "20.70"}
+  - {field: peer_pe_highest, unit: x, page: 110, value: "15.03"}
+  - {field: peer_pe_lowest, unit: x, page: 110, value: "9.32"}
+  - {field: peer_average_pe, unit: x, page: 110, value: "12.18"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "2700000"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 61, value: "7205000"}
+  - {field: post_offer_shares, unit: count, page: 61, value: "9905000"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: incorporation_date, unit: date, page: 2, value: "2005-09-30"}
+  - {field: cin, unit: text, page: 1, value: "U17299WB2005PLC105711"}
+  - {field: company_secretary, unit: text, page: 1, value: "Naina Saha"}
+  - {field: promoters, unit: text, page: 1, value: "Binod Kumar Kedia, Anita Kedia And Mrityunjay Commosales Private Limited"}
+  - {field: registrar, unit: text, page: 1, value: "KFIN TECHNOLOGIES LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "GYR CAPITAL ADVISORS PRIVATE LIMITED"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-07-21"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-07-22"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-24"}
+  - {field: designated_stock_exchange, unit: text, page: 1, value: "BSE Limited"}
+  - {field: listing_exchanges, unit: text, page: 1, value: "SME platform of BSE Limited"}
+  # Peer names and P/E, added on 24 December 2026 after the first run (they are not in its score).
+  - {field: peer_01_name, unit: text, page: 111, value: "N R Vandana Tex Industries Limited"}
+  - {field: peer_01_pe, unit: x, page: 111, value: "15.03"}
+  - {field: peer_02_name, unit: text, page: 111, value: "Saraswati Saree Depot Ltd"}
+  - {field: peer_02_pe, unit: x, page: 111, value: "9.32"}

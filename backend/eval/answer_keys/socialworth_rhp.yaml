@@ -1,0 +1,69 @@
+# Answer key: Social Worth Technologies Limited, Red Herring Prospectus (dated December 4, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: socialworth.pdf
+doc_type: rhp
+sha256: 5948bb3a8bcc99a980f40fb7165b1d4cedc40886659e5e31c76679a49b5046fb
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2026: consolidated
+  Sep-2025: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 86,
+     values: {Sep-2026: "11015.39", Sep-2025: "6985.79", FY26: "15845.48", FY25: "12089.40", FY24: "7718.63"}}
+  - {field: other_income, unit: INR million, page: 86,
+     values: {Sep-2026: "147.97", Sep-2025: "68.29", FY26: "169.21", FY25: "159.24", FY24: "82.26"}}
+  - {field: total_income, unit: INR million, page: 86,
+     values: {Sep-2026: "11163.36", Sep-2025: "7054.08", FY26: "16014.69", FY25: "12248.64", FY24: "7800.89"}}
+  - {field: finance_costs, unit: INR million, page: 86,
+     values: {Sep-2026: "2167.75", Sep-2025: "1213.55", FY26: "2882.76", FY25: "1937.13", FY24: "1244.25"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 86,
+     values: {Sep-2026: "39.31", Sep-2025: "30.68", FY26: "65.10", FY25: "68.21", FY24: "58.49"}}
+  - {field: total_expenses, unit: INR million, page: 86,
+     values: {Sep-2026: "8156.92", Sep-2025: "5404.06", FY26: "12151.20", FY25: "10683.13", FY24: "6444.71"}}
+  - {field: profit_before_tax, unit: INR million, page: 86,
+     values: {Sep-2026: "3006.44", Sep-2025: "1650.02", FY26: "3529.89", FY25: "1565.51", FY24: "1356.18"}}
+  - {field: pat, unit: INR million, page: 86,
+     values: {Sep-2026: "2245.89", Sep-2025: "1258.34", FY26: "2574.65", FY25: "1137.32", FY24: "1012.48"}}
+  - {field: eps_basic, unit: INR, page: 86,
+     values: {Sep-2026: "6.88", Sep-2025: "4.19", FY26: "8.60", FY25: "3.87", FY24: "3.86"}}
+  - {field: eps_diluted, unit: INR, page: 86,
+     values: {Sep-2026: "6.85", Sep-2025: "3.98", FY26: "8.05", FY25: "3.67", FY24: "3.65"}}
+  - {field: equity_share_capital, unit: INR million, page: 85,
+     values: {Sep-2026: "155.66", Sep-2025: "0.31", FY26: "0.38", FY25: "0.31", FY24: "0.30"}}
+  - {field: other_equity, unit: INR million, page: 85,
+     values: {Sep-2026: "17444.69", Sep-2025: "12853.92", FY26: "14220.04", FY25: "11565.12", FY24: "10356.76"}}
+  - {field: total_equity, unit: INR million, page: 85,
+     values: {Sep-2026: "25239.85", Sep-2025: "18348.37", FY26: "21858.11", FY25: "17059.57", FY24: "10383.64"}}
+  - {field: total_assets, unit: INR million, page: 85,
+     values: {Sep-2026: "71895.37", Sep-2025: "46647.86", FY26: "60807.42", FY25: "37693.62", FY24: "26257.70"}}
+  - {field: long_term_borrowings, unit: INR million, page: 85,
+     values: {Sep-2026: "17888.11", Sep-2025: "12268.83", FY26: "16704.05", FY25: "6792.63", FY24: "4344.89"}}
+  - {field: short_term_borrowings, unit: INR million, page: 85,
+     values: {Sep-2026: "24693.07", Sep-2025: "13918.80", FY26: "18829.65", FY25: "11934.84", FY24: "9999.57"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 173, value: "6.23"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 173, value: "5.86"}
+  - {field: peer_pe_highest, unit: x, page: 173, value: "73.16"}
+  - {field: peer_pe_lowest, unit: x, page: 173, value: "15.34"}
+  - {field: peer_average_pe, unit: x, page: 173, value: "36.61"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "37340400"}
+  - {field: issued_capital_shares, unit: count, page: 83, value: "338011908"}
+  - {field: post_offer_shares, unit: count, page: 83, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "5"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U72200PN2015PLC157014"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Kotak Mahindra Capital Company Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-09"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-10"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-14"}

@@ -52,7 +52,7 @@ def test_parse_date(token, iso):
     assert parse_date(token) == iso
 
 
-@pytest.mark.parametrize("token", ["October 2026", "14/10/2026", "Octember 14, 2026", "February 30, 2026", ""])
+@pytest.mark.parametrize("token", ["October 2026", "10/14/2026", "Octember 14, 2026", "February 30, 2026", ""])
 def test_unparseable_dates_raise(token):
     with pytest.raises(DateParseError):
         parse_date(token)
@@ -88,10 +88,10 @@ def test_letter_rows_read_across_pages_with_repeated_headers():
                 assert res.confidence is Confidence.GREEN, (cell, res.checks_failed)
         assert "identity: amount = shares x allocation price" in row["shares"].checks_passed
         assert "identity: share of the anchor book = shares / total shares x 100" in row["pct"].checks_passed
-    # Names printed twice (main table and a sub-table) are GREEN; printed once they wait for a person.
-    assert {r[f"anchor_investor_{s:03d}_name"].confidence for s in (1, 2, 3)} == {Confidence.GREEN}
-    assert {r[f"anchor_investor_{s:03d}_name"].confidence for s in (4, 5)} == {Confidence.AMBER}
-    assert r["anchor_investor_004_name"].checks_failed == ["agreement: single location only"]
+    # Names printed twice are GREEN; a name printed once is GREEN because every row's figures
+    # check and the whole table adds up to its TOTAL.
+    assert {r[f"anchor_investor_{s:03d}_name"].confidence for s in (1, 2, 3, 4, 5)} == {Confidence.GREEN}
+    assert "in a table that adds up to its TOTAL" in r["anchor_investor_004_name"].checks_passed[-1]
     # The letter's own figures: date, price, total, and the sub-table totals.
     date, price = r["anchor_allocation_date"], r["anchor_allocation_price"]
     assert date.value == "2026-10-14" and date.confidence is Confidence.GREEN
@@ -116,8 +116,23 @@ def test_categories_come_only_from_the_sub_tables():
     assert cats[1].confidence is Confidence.GREEN and cats[1].sources[0].page == 2
     assert "Mutual Fund scheme" in cats[1].checks_passed[0]
     # "GAMMA GLOBAL FUNDS" is not inferred foreign, "DELTA INVESTMENTS" not inferred anything: nothing is guessed.
-    assert cats[4].confidence is Confidence.AMBER and cats[4].status is ValidationStatus.NEEDS_REVIEW
-    assert "nothing is inferred from the name" in cats[4].checks_failed[0]
+    # Every table adds up, so the letter leaving the investor out is itself a verified fact.
+    assert cats[4].confidence is Confidence.GREEN and cats[4].value == "unclassified"
+    assert "nothing is inferred from the name" in cats[4].checks_passed[0]
+
+
+def test_a_table_that_does_not_add_up_settles_no_name_and_no_category():
+    from capcheck.extract.anchor import apply_row_checks, category_results
+    analysis, r = analyse_letter()
+    main_t = next(t for t in analysis.anchor_tables if t.kind == "anchor")
+    sub = next(t for t in analysis.anchor_tables if t.kind == "mutual_fund")
+    short = replace(main_t, rows=main_t.rows[:-1])  # the last row was not read
+    name = r["anchor_investor_004_name"]
+    name.confidence, name.checks_failed = Confidence.AMBER, ["agreement: single location only"]
+    apply_row_checks([name], [short])
+    assert name.confidence is Confidence.AMBER
+    cat = next(c for c in category_results([short, sub]) if c.field == "anchor_investor_004_category")
+    assert cat.confidence is Confidence.AMBER and cat.status is ValidationStatus.NEEDS_REVIEW
 
 
 def test_a_name_wrapped_inside_a_token_still_matches_its_sub_table_row():
@@ -380,7 +395,8 @@ def test_note_anchor_section_cites_every_number():
     fields = [*tonbo_like(), *letter_fields()]
     note = note_with_anchor(fields)
     section = next(s for s in note.sections if s.id == "anchor")
-    assert [s.id for s in note.sections].index("anchor") == [s.id for s in note.sections].index("offer") + 1
+    order = [s.id for s in note.sections]
+    assert order[order.index("offer"):][:3] == ["offer", "assessment", "anchor"]
     paras = [b for b in section.blocks if isinstance(b, Para)]
     text = " ".join(text_of(note, p) for p in paras)
     assert ("The anchor allocation letter dated 14 October 2026 records allocations to 5 investors: "

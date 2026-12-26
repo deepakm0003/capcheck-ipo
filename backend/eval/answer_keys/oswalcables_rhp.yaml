@@ -1,0 +1,74 @@
+# Answer key: Oswal Cables Limited, Red Herring Prospectus (dated December 21, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: oswalcables.pdf
+doc_type: rhp
+sha256: 67aa605de576ac5e2d9c8d05dbb3316da96743fa77170bcf1e31bb80bb588fba
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2026: consolidated
+  FY26: consolidated
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 81,
+     values: {Sep-2026: "6468.44", FY26: "6147.69", FY25: "6304.24", FY24: "4877.51"}}
+  - {field: other_income, unit: INR million, page: 81,
+     values: {Sep-2026: "102.61", FY26: "116.96", FY25: "84.72", FY24: "167.05"}}
+  - {field: total_income, unit: INR million, page: 81,
+     values: {Sep-2026: "6571.05", FY26: "6264.65", FY25: "6388.96", FY24: "5044.56"}}
+  - {field: finance_costs, unit: INR million, page: 81,
+     values: {Sep-2026: "154.69", FY26: "236.12", FY25: "187.37", FY24: "162.75"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 81,
+     values: {Sep-2026: "28.27", FY26: "48.04", FY25: "35.25", FY24: "24.02"}}
+  - {field: total_expenses, unit: INR million, page: 81,
+     values: {Sep-2026: "5977.24", FY26: "5862.19", FY25: "5990.59", FY24: "4721.50"}}
+  - {field: profit_before_tax, unit: INR million, page: 81,
+     values: {Sep-2026: "593.81", FY26: "402.46", FY25: "398.37", FY24: "323.06"}}
+  - {field: pat, unit: INR million, page: 81,
+     values: {Sep-2026: "442.30", FY26: "289.29", FY25: "297.72", FY24: "267.40"}}
+  - {field: eps_basic, unit: INR, page: 81,
+     values: {Sep-2026: "2.34", FY26: "1.53", FY25: "1.58", FY24: "1.41"}}
+  - {field: eps_diluted, unit: INR, page: 81,
+     values: {Sep-2026: "2.34", FY26: "1.53", FY25: "1.58", FY24: "1.41"}}
+  - {field: equity_share_capital, unit: INR million, page: 80,
+     values: {Sep-2026: "945.00", FY26: "945.00", FY25: "180.00", FY24: "180.00"}}
+  - {field: other_equity, unit: INR million, page: 80,
+     values: {Sep-2026: "872.73", FY26: "429.49", FY25: "905.80", FY24: "609.52"}}
+  - {field: total_equity, unit: INR million, page: 80,
+     values: {Sep-2026: "1817.73", FY26: "1374.49", FY25: "1085.80", FY24: "789.52"}}
+  - {field: total_assets, unit: INR million, page: 80,
+     values: {Sep-2026: "8068.00", FY26: "5716.64", FY25: "3424.98", FY24: "3047.28"}}
+  - {field: long_term_borrowings, unit: INR million, page: 80,
+     values: {Sep-2026: "1449.12", FY26: "683.42", FY25: "397.87", FY24: "228.11"}}
+  - {field: short_term_borrowings, unit: INR million, page: 80,
+     values: {Sep-2026: "1692.22", FY26: "1649.76", FY25: "786.40", FY24: "815.29"}}
+  - {field: ronw_reported, unit: percent, page: 147,
+     values: {Sep-2026: "24.33", FY26: "21.05", FY25: "27.42", FY24: "33.87"}}
+  - {field: nav_per_share, unit: INR, page: 147,
+     values: {Sep-2026: "9.62", FY26: "7.27", FY25: "5.74", FY24: "4.18"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 146, value: "1.53"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 146, value: "1.53"}
+  - {field: weighted_average_ronw, unit: percent, page: 147, value: "25.31"}
+  - {field: peer_pe_highest, unit: x, page: 147, value: "63.80"}
+  - {field: peer_pe_lowest, unit: x, page: 147, value: "19.37"}
+  - {field: peer_average_pe, unit: x, page: 147, value: "36.15"}
+  - {field: fresh_issue_shares, unit: count, page: 77, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "12736000"}
+  - {field: issued_capital_shares, unit: count, page: 77, value: "189000000"}
+  - {field: post_offer_shares, unit: count, page: 77, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "5"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U31300RJ1971PLC001375"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Pantomath Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-24"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-28"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-30"}

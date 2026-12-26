@@ -1,0 +1,67 @@
+# Answer key: Propshop Events and Exhibitions Limited, Red Herring Prospectus (dated July 21, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_propshop.pdf
+doc_type: rhp
+sha256: 687d672c98b9a4535a010d6daf6f69b8241c6099c02c5234bc2f090a5931361e
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Feb-2026: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 77,
+     values: {Feb-2026: "5980.78", FY25: "5151.82", FY24: "3051.48", FY23: "2591.09"}}
+  - {field: other_income, unit: INR lakh, page: 77,
+     values: {Feb-2026: "13.61", FY25: "6.91", FY24: "5.19", FY23: "2.13"}}
+  - {field: total_income, unit: INR lakh, page: 77,
+     values: {Feb-2026: "5994.39", FY25: "5158.72", FY24: "3056.67", FY23: "2593.22"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 77,
+     values: {Feb-2026: "13.12", FY25: "11.43", FY24: "3.05", FY23: "1.78"}}
+  - {field: total_expenses, unit: INR lakh, page: 77,
+     values: {Feb-2026: "5108.08", FY25: "4316.31", FY24: "2762.05", FY23: "2465.02"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 77,
+     values: {Feb-2026: "886.31", FY25: "842.41", FY24: "294.62", FY23: "128.20"}}
+  - {field: pat, unit: INR lakh, page: 77,
+     values: {Feb-2026: "646.37", FY25: "632.30", FY24: "219.46", FY23: "96.84"}}
+  - {field: eps_basic, unit: INR, page: 77,
+     values: {Feb-2026: "5.72", FY25: "6.09", FY24: "2.30", FY23: "1.01"}}
+  - {field: eps_diluted, unit: INR, page: 77,
+     values: {Feb-2026: "5.72", FY25: "6.09", FY24: "2.30", FY23: "1.01"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 76,
+     values: {Feb-2026: "1129.08", FY25: "276.00", FY24: "192.88", FY23: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 76,
+     values: {Feb-2026: "649.22", FY25: "855.93", FY24: "223.63", FY23: "104.17"}}
+  - {field: total_assets, unit: INR lakh, page: 76,
+     values: {Feb-2026: "2570.70", FY25: "1846.15", FY24: "1110.08", FY23: "814.50"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 76,
+     values: {Feb-2026: "0", FY25: "62.52", FY24: "43.13", FY23: "0"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 76,
+     values: {Feb-2026: "154.75", FY25: "21.60", FY24: "75.83", FY23: "8.92"}}
+  - {field: ronw_reported, unit: percent, page: 122,
+     values: {Feb-2026: "36.35", FY25: "55.86", FY24: "52.69", FY23: "92.08"}}
+  - {field: nav_per_share, unit: INR, page: 122,
+     values: {Feb-2026: "15.75", FY25: "10.90", FY24: "4.36"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 121, value: "3.98"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 121, value: "3.98"}
+  - {field: weighted_average_ronw, unit: percent, page: 122, value: "60.84"}
+  - {field: peer_pe_highest, unit: x, page: 122, value: "27.31"}
+  - {field: peer_pe_lowest, unit: x, page: 122, value: "27.31"}
+  - {field: peer_average_pe, unit: x, page: 122, value: "27.31"}
+  - {field: issued_capital_shares, unit: count, page: 73, value: "11290804"}
+  - {field: post_offer_shares, unit: count, page: 73, value: "14630804"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "30.12"}
+  - {field: cin, unit: text, page: 1, value: "U92490MH2019PLC329470"}
+  - {field: registrar, unit: text, page: 1, value: "MUFG INTIME INDIA PRIVATE LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "UNISTONE CAPITAL PRIVATE LIMITED"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-07-27"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-29"}

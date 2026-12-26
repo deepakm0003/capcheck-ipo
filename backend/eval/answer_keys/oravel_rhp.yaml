@@ -1,0 +1,74 @@
+# Answer key: Oravel Stays Limited, Red Herring Prospectus (dated December 5, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: oravel.pdf
+doc_type: rhp
+sha256: 1fd93de600c97b3e1431175939cd7f3e43b66bd7d87fc69c43002a640bda0131
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2026: consolidated
+  Jun-2025: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 139,
+     values: {Jun-2026: "28138.88", Jun-2025: "20784.63", FY26: "93579.84", FY25: "62528.31", FY24: "53887.89"}}
+  - {field: other_income, unit: INR million, page: 139,
+     values: {Jun-2026: "704.53", Jun-2025: "174.28", FY26: "3399.43", FY25: "730.58", FY24: "1527.96"}}
+  - {field: total_income, unit: INR million, page: 139,
+     values: {Jun-2026: "28843.41", Jun-2025: "20958.91", FY26: "96979.27", FY25: "63258.89", FY24: "55415.85"}}
+  - {field: finance_costs, unit: INR million, page: 139,
+     values: {Jun-2026: "3652.85", Jun-2025: "3307.70", FY26: "14142.47", FY25: "9591.55", FY24: "8438.18"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 139,
+     values: {Jun-2026: "2825.75", Jun-2025: "2319.30", FY26: "10718.90", FY25: "4835.87", FY24: "2003.46"}}
+  - {field: total_expenses, unit: INR million, page: 139,
+     values: {Jun-2026: "27721.92", Jun-2025: "20438.96", FY26: "93344.95", FY25: "66595.42", FY24: "57257.82"}}
+  - {field: profit_before_tax, unit: INR million, page: 139,
+     values: {Jun-2026: "1125.94", Jun-2025: "482.39", FY26: "3989.33", FY25: "-4893.16", FY24: "2358.20"}}
+  - {field: pat, unit: INR million, page: 139,
+     values: {Jun-2026: "3530.18", Jun-2025: "3011.09", FY26: "9941.84", FY25: "2448.22", FY24: "2295.79"}}
+  - {field: equity_share_capital, unit: INR million, page: 137,
+     values: {Jun-2026: "10371.19", Jun-2025: "6782.73", FY26: "9053.33", FY25: "6787.35", FY24: "1349.87"}}
+  - {field: other_equity, unit: INR million, page: 137,
+     values: {Jun-2026: "62065.89", Jun-2025: "47679.73", FY26: "59716.56", FY25: "40894.30", FY24: "17258.26"}}
+  - {field: total_equity, unit: INR million, page: 137,
+     values: {Jun-2026: "61562.10", Jun-2025: "44646.71", FY26: "57911.66", FY25: "37866.22", FY24: "9007.31"}}
+  - {field: total_assets, unit: INR million, page: 137,
+     values: {Jun-2026: "207440.20", Jun-2025: "177174.78", FY26: "200199.00", FY25: "166953.23", FY24: "64434.73"}}
+  - {field: long_term_borrowings, unit: INR million, page: 137,
+     values: {Jun-2026: "76293.12", Jun-2025: "70339.31", FY26: "76410.48", FY25: "69887.84", FY24: "35567.90"}}
+  - {field: short_term_borrowings, unit: INR million, page: 137,
+     values: {Jun-2026: "1714.14", Jun-2025: "1051.65", FY26: "1685.08", FY25: "1552.67", FY24: "461.82"}}
+  - {field: eps_basic, unit: INR, page: 330,
+     values: {Jun-2026: "0.24", Jun-2025: "0.21", FY26: "0.68", FY25: "0.18", FY24: "0.17"}}
+  - {field: eps_diluted, unit: INR, page: 330,
+     values: {Jun-2026: "0.22", Jun-2025: "0.19", FY26: "0.63", FY25: "0.17", FY24: "0.16"}}
+  - {field: ronw_reported, unit: percent, page: 331,
+     values: {Jun-2026: "5.07", Jun-2025: "5.86", FY26: "15.17", FY25: "5.18", FY24: "11.82"}}
+  - {field: nav_per_share, unit: INR, page: 331,
+     values: {Jun-2026: "4.65", FY26: "4.51"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 330, value: "0.43"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 330, value: "0.40"}
+  - {field: weighted_average_ronw, unit: percent, page: 331, value: "11.28"}
+  - {field: peer_pe_highest, unit: x, page: 331, value: "65.97"}
+  - {field: peer_pe_lowest, unit: x, page: 331, value: "43.22"}
+  - {field: peer_average_pe, unit: x, page: 331, value: "55.44"}
+  - {field: fresh_issue_shares, unit: count, page: 134, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 134, value: "15082275063"}
+  - {field: post_offer_shares, unit: count, page: 134, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "75"}
+  - {field: cin, unit: text, page: 1, value: "U63090GJ2012PLC107088"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Axis Capital Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-10"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-11"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-15"}

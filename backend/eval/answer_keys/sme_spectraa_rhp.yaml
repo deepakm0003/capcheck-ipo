@@ -1,0 +1,64 @@
+# Answer key: Spectraa Technology Solutions Limited, Red Herring Prospectus (dated September 10, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_spectraa.pdf
+doc_type: rhp
+sha256: ea6b240a76eae8564a8323f71cb1c39c68c6ebac866f5f6830c2c1242f045b36
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 81,
+     values: {FY26: "10116.21", FY25: "7516.62", FY24: "8896.17"}}
+  - {field: other_income, unit: INR lakh, page: 81,
+     values: {FY26: "188.29", FY25: "36.44", FY24: "71.73"}}
+  - {field: total_income, unit: INR lakh, page: 81,
+     values: {FY26: "10304.50", FY25: "7553.06", FY24: "8967.90"}}
+  - {field: finance_costs, unit: INR lakh, page: 81,
+     values: {FY26: "396.15", FY25: "216.25", FY24: "176.87"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 81,
+     values: {FY26: "170.90", FY25: "83.87", FY24: "59.72"}}
+  - {field: total_expenses, unit: INR lakh, page: 81,
+     values: {FY26: "8756.84", FY25: "6803.42", FY24: "8685.17"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 81,
+     values: {FY26: "1547.66", FY25: "749.64", FY24: "282.73"}}
+  - {field: pat, unit: INR lakh, page: 81,
+     values: {FY26: "1155.71", FY25: "491.43", FY24: "200.45"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 80,
+     values: {FY26: "1009.16", FY25: "112.13", FY24: "112.13"}}
+  - {field: other_equity, unit: INR lakh, page: 80,
+     values: {FY26: "1471.60", FY25: "1199.57", FY24: "706.28"}}
+  - {field: total_assets, unit: INR lakh, page: 80,
+     values: {FY26: "10628.84", FY25: "9999.74", FY24: "6664.47"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 80,
+     values: {FY26: "1310.27", FY25: "375.57", FY24: "368.36"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 80,
+     values: {FY26: "1386.09", FY25: "1345.32", FY24: "1050.91"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 80,
+     values: {FY26: "543.89", FY25: "52.14", FY24: "354.43"}}
+  - {field: ronw_reported, unit: percent, page: 136,
+     values: {FY26: "46.59", FY25: "37.46", FY24: "24.49"}}
+  - {field: nav_per_share, unit: INR, page: 136,
+     values: {FY26: "24.58"}}
+  - {field: weighted_average_ronw, unit: percent, page: 136, value: "39.86"}
+  - {field: fresh_issue_shares, unit: count, page: 77, value: "3255600"}
+  - {field: offer_for_sale_shares, unit: count, page: 77, value: "348000"}
+  - {field: issued_capital_shares, unit: count, page: 77, value: "10091646"}
+  - {field: post_offer_shares, unit: count, page: 77, value: "[●]"}
+  - {field: face_value, unit: INR, page: 77, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74999KA2009PLC048905"}
+  - {field: registrar, unit: text, page: 4, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 4, value: "Indcap Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-09-16"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-17"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-21"}

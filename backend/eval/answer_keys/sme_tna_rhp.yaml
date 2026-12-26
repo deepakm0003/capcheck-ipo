@@ -1,0 +1,60 @@
+# Answer key: TNA Solutions Limited, Red Herring Prospectus (dated September 24, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_tna.pdf
+doc_type: rhp
+sha256: 61e8e8a0cedba0c3f5d44afc3492fa8fb34d761711c006bb9c6769996ccd0976
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 64,
+     values: {FY26: "10458.72", FY25: "8148.60", FY24: "3585.08"}}
+  - {field: other_income, unit: INR lakh, page: 64,
+     values: {FY26: "585.85", FY25: "264.08", FY24: "46.42"}}
+  - {field: total_income, unit: INR lakh, page: 64,
+     values: {FY26: "11044.57", FY25: "8412.68", FY24: "3631.50"}}
+  - {field: finance_costs, unit: INR lakh, page: 64,
+     values: {FY26: "495.12", FY25: "316.28", FY24: "124.24"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 64,
+     values: {FY26: "70.04", FY25: "36.51", FY24: "21.34"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 64,
+     values: {FY26: "1288.65", FY25: "937.68", FY24: "413.89"}}
+  - {field: pat, unit: INR lakh, page: 64,
+     values: {FY26: "958.35", FY25: "665.80", FY24: "268.74"}}
+  - {field: eps_basic, unit: INR, page: 64,
+     values: {FY26: "6.41", FY25: "4.73"}}
+  - {field: eps_diluted, unit: INR, page: 64,
+     values: {FY26: "6.41", FY25: "4.73"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 63,
+     values: {FY26: "300.00", FY25: "285.00"}}
+  - {field: other_equity, unit: INR lakh, page: 63,
+     values: {FY26: "3293.98", FY25: "2000.64", FY24: "307.35"}}
+  - {field: total_assets, unit: INR lakh, page: 63,
+     values: {FY26: "9421.16", FY25: "5747.36", FY24: "2433.23"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 63,
+     values: {FY26: "540.19", FY25: "136.96", FY24: "99.41"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 63,
+     values: {FY26: "4089.18", FY25: "2436.01", FY24: "1039.06"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 63,
+     values: {FY26: "9.21", FY25: "327.29", FY24: "9.20"}}
+  - {field: ronw_reported, unit: percent, page: 114,
+     values: {FY26: "32.60", FY25: "47.83", FY24: "84.38"}}
+  - {field: nav_per_share, unit: INR, page: 114,
+     values: {FY26: "119.80", FY25: "80.20"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 113, value: "4.78"}
+  - {field: weighted_average_ronw, unit: percent, page: 114, value: "46.31"}
+  - {field: peer_pe_highest, unit: x, page: 114, value: "41.84"}
+  - {field: peer_pe_lowest, unit: x, page: 114, value: "37.35"}
+  - {field: peer_average_pe, unit: x, page: 114, value: "39.60"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U46410MP2024PLC071835"}
+  - {field: registrar, unit: text, page: 3, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Credora Partners Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-09-29"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-10-06"}

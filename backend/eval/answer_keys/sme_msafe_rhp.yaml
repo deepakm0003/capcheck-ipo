@@ -1,0 +1,68 @@
+# Answer key: Msafe Equipments Limited, Red Herring Prospectus (dated January 21, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_msafe.pdf
+doc_type: rhp
+sha256: b6f1124a0c2f1012810927ea7c11af3611a5bfb5b7c46e65690d63b5299d0759
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 64,
+     values: {Sep-2025: "4901.08", FY25: "7134.07", FY24: "4813.09", FY23: "2969.77"}}
+  - {field: other_income, unit: INR lakh, page: 64,
+     values: {Sep-2025: "6.20", FY25: "28.11", FY24: "20.65", FY23: "1.45"}}
+  - {field: total_income, unit: INR lakh, page: 64,
+     values: {Sep-2025: "4907.28", FY25: "7162.18", FY24: "4833.75", FY23: "2971.22"}}
+  - {field: finance_costs, unit: INR lakh, page: 64,
+     values: {Sep-2025: "156.95", FY25: "268.75", FY24: "204.05", FY23: "127.88"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 64,
+     values: {Sep-2025: "361.64", FY25: "624.20", FY24: "452.45", FY23: "304.23"}}
+  - {field: total_expenses, unit: INR lakh, page: 64,
+     values: {Sep-2025: "3498.41", FY25: "5419.26", FY24: "3958.09", FY23: "2483.00"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 64,
+     values: {Sep-2025: "1408.87", FY25: "1742.92", FY24: "875.65", FY23: "488.22"}}
+  - {field: pat, unit: INR lakh, page: 64,
+     values: {Sep-2025: "1050.03", FY25: "1301.21", FY24: "655.18", FY23: "364.74"}}
+  - {field: eps_basic, unit: INR, page: 64,
+     values: {Sep-2025: "6.56", FY25: "8.13", FY24: "4.09", FY23: "2.28"}}
+  - {field: eps_diluted, unit: INR, page: 64,
+     values: {Sep-2025: "6.56", FY25: "8.13", FY24: "4.09", FY23: "2.28"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 63,
+     values: {Sep-2025: "1600.00", FY25: "100.00", FY24: "100.00", FY23: "100.00"}}
+  - {field: other_equity, unit: INR lakh, page: 63,
+     values: {Sep-2025: "2014.94", FY25: "2464.92", FY24: "1163.71", FY23: "508.53"}}
+  - {field: total_assets, unit: INR lakh, page: 63,
+     values: {Sep-2025: "8767.27", FY25: "7359.19", FY24: "4819.47", FY23: "3354.34"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 63,
+     values: {Sep-2025: "1073.21", FY25: "456.43", FY24: "370.71", FY23: "390.62"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 63,
+     values: {Sep-2025: "2693.57", FY25: "2799.42", FY24: "2216.23", FY23: "1646.80"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 63,
+     values: {Sep-2025: "55.83", FY25: "54.06", FY24: "31.92", FY23: "22.59"}}
+  - {field: ronw_reported, unit: percent, page: 116,
+     values: {Sep-2025: "29.05", FY25: "50.73", FY24: "51.85", FY23: "59.94"}}
+  - {field: nav_per_share, unit: INR, page: 116,
+     values: {Sep-2025: "22.59", FY25: "16.03", FY24: "7.90", FY23: "3.80"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 115, value: "5.81"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 115, value: "5.81"}
+  - {field: weighted_average_ronw, unit: percent, page: 116, value: "52.64"}
+  - {field: peer_pe_highest, unit: x, page: 116, value: "19.90"}
+  - {field: peer_pe_lowest, unit: x, page: 116, value: "19.90"}
+  - {field: peer_average_pe, unit: x, page: 116, value: "19.90"}
+  - {field: fresh_issue_shares, unit: count, page: 60, value: "4400000"}
+  - {field: offer_for_sale_shares, unit: count, page: 60, value: "1000000"}
+  - {field: issued_capital_shares, unit: count, page: 61, value: "16000000"}
+  - {field: post_offer_shares, unit: count, page: 61, value: "20400000"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U29309DL2019PLC353936"}
+  - {field: registrar, unit: text, page: 1, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Seren Capital Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-01-27"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-01-28"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-01-30"}

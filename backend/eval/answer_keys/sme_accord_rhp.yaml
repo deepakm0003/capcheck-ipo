@@ -1,0 +1,71 @@
+# Answer key: Accord Transformer & Switchgear Limited, Red Herring Prospectus (dated February 16, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_accord.pdf
+doc_type: rhp
+sha256: a19024a426b1be45433b22e8e08208ee95400f734c5555ce466f634ea9fc419e
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Dec-2025: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR thousand, page: 51,
+     values: {Dec-2025: "452162.75", FY25: "790225.33", FY24: "485369.15", FY23: "407816.87"}}
+  - {field: other_income, unit: INR thousand, page: 51,
+     values: {Dec-2025: "783.55", FY25: "1778.69", FY24: "609.49", FY23: "299.05"}}
+  - {field: total_income, unit: INR thousand, page: 51,
+     values: {Dec-2025: "452946.30", FY25: "792004.02", FY24: "485978.64", FY23: "408115.92"}}
+  - {field: finance_costs, unit: INR thousand, page: 51,
+     values: {Dec-2025: "3596.74", FY25: "6737.65", FY24: "4806.03", FY23: "3199.78"}}
+  - {field: depreciation_amortisation, unit: INR thousand, page: 51,
+     values: {Dec-2025: "4571.09", FY25: "4049.54", FY24: "1628.35", FY23: "1344.79"}}
+  - {field: total_expenses, unit: INR thousand, page: 51,
+     values: {Dec-2025: "413957.96", FY25: "710259.73", FY24: "464579.93", FY23: "395930.69"}}
+  - {field: profit_before_tax, unit: INR thousand, page: 51,
+     values: {Dec-2025: "38988.34", FY25: "81744.29", FY24: "21398.71", FY23: "12185.23"}}
+  - {field: pat, unit: INR thousand, page: 51,
+     values: {Dec-2025: "29133.72", FY25: "60536.03", FY24: "16066.76", FY23: "8781.06"}}
+  - {field: eps_basic, unit: INR, page: 51,
+     values: {Dec-2025: "1.94", FY25: "4.35", FY24: "1.26", FY23: "0.69"}}
+  - {field: eps_diluted, unit: INR, page: 51,
+     values: {Dec-2025: "1.94", FY25: "4.35", FY24: "1.26", FY23: "0.69"}}
+  - {field: equity_share_capital, unit: INR thousand, page: 50,
+     values: {Dec-2025: "150112.89", FY25: "2943.39", FY24: "2500.00", FY23: "2500.00"}}
+  - {field: other_equity, unit: INR thousand, page: 50,
+     values: {Dec-2025: "94431.92", FY25: "212467.71", FY24: "57890.62", FY23: "41823.86"}}
+  - {field: long_term_borrowings, unit: INR thousand, page: 50,
+     values: {Dec-2025: "5551.54", FY25: "7932.08", FY24: "2698.78", FY23: "0"}}
+  - {field: short_term_borrowings, unit: INR thousand, page: 50,
+     values: {Dec-2025: "38159.99", FY25: "110140.70", FY24: "88646.58", FY23: "22987.64"}}
+  - {field: cash_and_bank_balances, unit: INR thousand, page: 50,
+     values: {Dec-2025: "15219.93", FY25: "12666.85", FY24: "6596.84", FY23: "11608.39"}}
+  - {field: ronw_reported, unit: percent, page: 85,
+     values: {Dec-2025: "11.91", FY25: "28.10", FY24: "26.60", FY23: "19.81"}}
+  - {field: nav_per_share, unit: INR, page: 85,
+     values: {Dec-2025: "16.29", FY25: "14.35", FY24: "4.74", FY23: "3.48"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 84, value: "2.71"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 84, value: "2.71"}
+  - {field: weighted_average_ronw, unit: percent, page: 85, value: "26.22"}
+  - {field: peer_pe_highest, unit: x, page: 85, value: "34.43"}
+  - {field: peer_pe_lowest, unit: x, page: 85, value: "18.09"}
+  - {field: peer_average_pe, unit: x, page: 85, value: "25.76"}
+  - {field: fresh_issue_shares, unit: count, page: 47, value: "5562000"}
+  - {field: issued_capital_shares, unit: count, page: 47, value: "15011289"}
+  - {field: post_offer_shares, unit: count, page: 47, value: "20573289"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U31500HR2014PLC052544"}
+  - {field: registrar, unit: text, page: 1, value: "KFIN Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "GYR Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-02-20"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-02-23"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-02-25"}

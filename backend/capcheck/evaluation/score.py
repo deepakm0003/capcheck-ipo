@@ -29,6 +29,7 @@ import yaml
 
 from capcheck.domain.numbers import Unit, convert
 from capcheck.domain.records import Confidence, ExtractedField, ValidationStatus
+from capcheck.extract.verify import _name_key
 
 PLACEHOLDER = "[●]"
 _DOC_SPEC = re.compile(r"^(?P<pdf>(?:[A-Za-z]:)?[^:]+):(?P<doc_type>[a-z_]+):(?P<key>(?:[A-Za-z]:)?[^:]+)$")
@@ -95,7 +96,8 @@ def load_key(path: str | Path) -> AnswerKey:
 
 def _same(key: KeyValue, got: ExtractedField) -> bool:
     if isinstance(key.value, str) or isinstance(got.value, str):
-        return str(key.value) == str(got.value)
+        # A name is the same in capitals and by an exchange's short name ("BSE" for "BSE Limited").
+        return _name_key(str(key.value)) == _name_key(str(got.value))
     value = Decimal(got.value)
     if key.unit in _MONEY and got.unit in _MONEY:
         return convert(key.value, Unit(key.unit), Unit.RUPEE) == convert(value, Unit(got.unit), Unit.RUPEE)

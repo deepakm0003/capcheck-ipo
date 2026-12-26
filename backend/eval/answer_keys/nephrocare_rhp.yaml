@@ -1,0 +1,74 @@
+# Answer key: Nephrocare Health Services Limited, Red Herring Prospectus (dated December 2, 2025).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: nephrocare.pdf
+doc_type: rhp
+sha256: 0571829a6b642b5081f8d19940417a2fc900fa1ae7e66ddbc5a7ac901e58c991
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2025: consolidated
+  FY25: consolidated
+  FY24: consolidated
+  FY23: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 125,
+     values: {Sep-2025: "4735.01", FY25: "7558.12", FY24: "5661.55", FY23: "4372.95"}}
+  - {field: other_income, unit: INR million, page: 125,
+     values: {Sep-2025: "104.65", FY25: "141.03", FY24: "85.67", FY23: "59.64"}}
+  - {field: total_income, unit: INR million, page: 125,
+     values: {Sep-2025: "4839.66", FY25: "7699.15", FY24: "5747.22", FY23: "4432.59"}}
+  - {field: finance_costs, unit: INR million, page: 125,
+     values: {Sep-2025: "511.02", FY25: "208.34", FY24: "201.79", FY23: "162.71"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 125,
+     values: {Sep-2025: "429.62", FY25: "724.69", FY24: "561.13", FY23: "468.79"}}
+  - {field: total_expenses, unit: INR million, page: 125,
+     values: {Sep-2025: "4560.73", FY25: "6824.78", FY24: "5415.61", FY23: "4518.50"}}
+  - {field: profit_before_tax, unit: INR million, page: 125,
+     values: {Sep-2025: "278.93", FY25: "874.37", FY24: "331.61", FY23: "-85.91"}}
+  - {field: pat, unit: INR million, page: 125,
+     values: {Sep-2025: "142.28", FY25: "670.96", FY24: "351.33", FY23: "-117.89"}}
+  - {field: eps_basic, unit: INR, page: 125,
+     values: {Sep-2025: "1.69", FY25: "8.28", FY24: "4.55", FY23: "-1.53"}}
+  - {field: eps_diluted, unit: INR, page: 125,
+     values: {Sep-2025: "1.57", FY25: "8.01", FY24: "4.40", FY23: "-1.53"}}
+  - {field: equity_share_capital, unit: INR million, page: 123,
+     values: {Sep-2025: "36.18", FY25: "17.65", FY24: "17.49", FY23: "17.40"}}
+  - {field: other_equity, unit: INR million, page: 123,
+     values: {Sep-2025: "7041.36", FY25: "5786.83", FY24: "4085.65", FY23: "3834.96"}}
+  - {field: total_assets, unit: INR million, page: 123,
+     values: {Sep-2025: "11936.75", FY25: "9964.60", FY24: "8060.17", FY23: "6662.30"}}
+  - {field: long_term_borrowings, unit: INR million, page: 123,
+     values: {Sep-2025: "448.41", FY25: "959.98", FY24: "1232.44", FY23: "814.82"}}
+  - {field: short_term_borrowings, unit: INR million, page: 124,
+     values: {Sep-2025: "1621.98", FY25: "1298.04", FY24: "1201.21", FY23: "1147.26"}}
+  - {field: cash_and_bank_balances, unit: INR million, page: 123,
+     values: {Sep-2025: "829.65", FY25: "1258.17", FY24: "611.51", FY23: "140.60"}}
+  - {field: ronw_reported, unit: percent, page: 209,
+     values: {Sep-2025: "2.17", FY25: "13.19", FY24: "8.69", FY23: "-3.02"}}
+  - {field: nav_per_share, unit: INR, page: 209,
+     values: {Sep-2025: "71.62", FY25: "59.56"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 208, value: "5.40"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 208, value: "5.22"}
+  - {field: weighted_average_ronw, unit: percent, page: 209, value: "8.99"}
+  - {field: peer_pe_highest, unit: x, page: 208, value: "179.42"}
+  - {field: peer_pe_lowest, unit: x, page: 208, value: "45.21"}
+  - {field: peer_average_pe, unit: x, page: 208, value: "75.38"}
+  - {field: fresh_issue_shares, unit: count, page: 120, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 120, value: "11253102"}
+  - {field: issued_capital_shares, unit: count, page: 120, value: "92650799"}
+  - {field: post_offer_shares, unit: count, page: 120, value: "[●]"}
+  - {field: face_value, unit: INR, page: 120, value: "2"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U85100TG2009PLC066359"}
+  - {field: registrar, unit: text, page: 3, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "ICICI Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 4, value: "2025-12-09"}
+  - {field: offer_open_date, unit: date, page: 4, value: "2025-12-10"}
+  - {field: offer_close_date, unit: date, page: 4, value: "2025-12-12"}

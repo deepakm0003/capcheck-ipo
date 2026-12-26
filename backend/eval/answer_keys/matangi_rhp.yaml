@@ -1,0 +1,69 @@
+# Answer key: Matangi Rubber Limited, Red Herring Prospectus (dated November 20, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: matangi.pdf
+doc_type: rhp
+sha256: 78440b4c014047e2a150f040d26655be30bffe47a94688aedd1275028641f23f
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 74,
+     values: {Jun-2026: "4773.88", FY26: "12975.96", FY25: "10131.56", FY24: "9011.25"}}
+  - {field: other_income, unit: INR lakh, page: 74,
+     values: {Jun-2026: "19.18", FY26: "246.41", FY25: "498.70", FY24: "114.88"}}
+  - {field: total_income, unit: INR lakh, page: 74,
+     values: {Jun-2026: "4793.06", FY26: "13222.37", FY25: "10630.26", FY24: "9126.13"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 74,
+     values: {Jun-2026: "22.89", FY26: "45.29", FY25: "308.76", FY24: "165.99"}}
+  - {field: total_expenses, unit: INR lakh, page: 74,
+     values: {Jun-2026: "3970.34", FY26: "10107.33", FY25: "7810.42", FY24: "8497.53"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 74,
+     values: {Jun-2026: "822.72", FY26: "3115.04", FY25: "2819.84", FY24: "628.60"}}
+  - {field: pat, unit: INR lakh, page: 74,
+     values: {Jun-2026: "641.66", FY26: "2232.98", FY25: "2002.76", FY24: "481.21"}}
+  - {field: eps_basic, unit: INR, page: 74,
+     values: {Jun-2026: "2.75", FY26: "10.36", FY25: "10.79", FY24: "2.99"}}
+  - {field: eps_diluted, unit: INR, page: 74,
+     values: {Jun-2026: "2.75", FY26: "10.36", FY25: "10.79", FY24: "2.99"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 72,
+     values: {Jun-2026: "2285.55", FY26: "1142.77", FY25: "342.96", FY24: "272.03"}}
+  - {field: other_equity, unit: INR lakh, page: 72,
+     values: {Jun-2026: "11126.69", FY26: "11631.78", FY25: "8173.46", FY24: "3748.18"}}
+  - {field: total_assets, unit: INR lakh, page: 72,
+     values: {Jun-2026: "28923.34", FY26: "27688.62", FY25: "20611.30", FY24: "12012.45"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 72,
+     values: {Jun-2026: "5499.13", FY26: "5123.21", FY25: "5750.29", FY24: "3513.79"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 72,
+     values: {Jun-2026: "5198.91", FY26: "5767.80", FY25: "3618.11", FY24: "2671.90"}}
+  - {field: ronw_reported, unit: percent, page: 134,
+     values: {Jun-2026: "4.90", FY26: "20.98", FY25: "31.95", FY24: "14.33"}}
+  - {field: nav_per_share, unit: INR, page: 134,
+     values: {Jun-2026: "58.68", FY26: "60.65"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 134, value: "9.27"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 134, value: "9.27"}
+  - {field: weighted_average_ronw, unit: percent, page: 134, value: "23.53"}
+  - {field: peer_pe_highest, unit: x, page: 134, value: "42.72"}
+  - {field: peer_pe_lowest, unit: x, page: 134, value: "9.33"}
+  - {field: fresh_issue_shares, unit: count, page: 70, value: "5761831"}
+  - {field: offer_for_sale_shares, unit: count, page: 70, value: "1515150"}
+  - {field: issued_capital_shares, unit: count, page: 70, value: "22855450"}
+  - {field: post_offer_shares, unit: count, page: 70, value: "28617281"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74999DL2004PLC127108"}
+  - {field: registrar, unit: text, page: 2, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Sarthi Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-11-30"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-01"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-03"}

@@ -1,0 +1,67 @@
+# Answer key: Happy Steels Limited, Red Herring Prospectus (dated July 2, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_happysteels.pdf
+doc_type: rhp
+sha256: f0a83aa912f76f207eaf59d08dca064d67f389e4e375e570a1333dab8d9ec733
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 61,
+     values: {FY26: "9464.26", FY25: "8214.03", FY24: "8090.85"}}
+  - {field: other_income, unit: INR lakh, page: 61,
+     values: {FY26: "193.04", FY25: "38.40", FY24: "132.99"}}
+  - {field: total_income, unit: INR lakh, page: 61,
+     values: {FY26: "9657.31", FY25: "8252.43", FY24: "8223.85"}}
+  - {field: finance_costs, unit: INR lakh, page: 61,
+     values: {FY26: "262.49", FY25: "286.09", FY24: "254.42"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 61,
+     values: {FY26: "312.88", FY25: "242.93", FY24: "217.33"}}
+  - {field: total_expenses, unit: INR lakh, page: 61,
+     values: {FY26: "8705.19", FY25: "7932.29", FY24: "7587.69"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 61,
+     values: {FY26: "952.12", FY25: "320.15", FY24: "636.15"}}
+  - {field: pat, unit: INR lakh, page: 61,
+     values: {FY26: "710.23", FY25: "234.19", FY24: "468.93"}}
+  - {field: eps_basic, unit: INR, page: 61,
+     values: {FY26: "6.77", FY25: "2.23", FY24: "4.47"}}
+  - {field: eps_diluted, unit: INR, page: 61,
+     values: {FY26: "6.77", FY25: "2.23", FY24: "4.47"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 59,
+     values: {FY26: "1049.82", FY25: "149.97", FY24: "149.97"}}
+  - {field: other_equity, unit: INR lakh, page: 59,
+     values: {FY26: "2948.45", FY25: "3138.07", FY24: "2903.87"}}
+  - {field: total_assets, unit: INR lakh, page: 59,
+     values: {FY26: "9966.28", FY25: "7862.24", FY24: "7837.38"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 59,
+     values: {FY26: "1660.47", FY25: "1126.59", FY24: "1178.94"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 59,
+     values: {FY26: "3057.55", FY25: "2294.90", FY24: "2390.43"}}
+  - {field: ronw_reported, unit: percent, page: 113,
+     values: {FY26: "17.76", FY25: "7.12", FY24: "15.36"}}
+  - {field: nav_per_share, unit: INR, page: 113,
+     values: {FY26: "38.09", FY25: "31.32", FY24: "29.09"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 112, value: "4.87"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 112, value: "4.87"}
+  - {field: weighted_average_ronw, unit: percent, page: 113, value: "13.81"}
+  - {field: fresh_issue_shares, unit: count, page: 56, value: "3788000"}
+  - {field: issued_capital_shares, unit: count, page: 56, value: "10498180"}
+  - {field: post_offer_shares, unit: count, page: 82, value: "14286180"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U35923PB1996PLC018348"}
+  - {field: registrar, unit: text, page: 1, value: "BIGSHARE SERVICES PRIVATE LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "SHARE INDIA CAPITAL SERVICES PRIVATE LIMITED"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-07-08"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-07-09"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-13"}

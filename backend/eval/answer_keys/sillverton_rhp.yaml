@@ -1,0 +1,66 @@
+# Answer key: Sillverton Industries Limited, Red Herring Prospectus (dated December 10, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sillverton.pdf
+doc_type: rhp
+sha256: 7d06ee79ca84f7ff2d4c1ba3d195fa7febffcf995c6d163b21eade5eca6217da
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 81,
+     values: {Sep-2026: "6395.30", FY26: "10362.10", FY25: "9983.99", FY24: "8795.85"}}
+  - {field: other_income, unit: INR million, page: 81,
+     values: {Sep-2026: "68.34", FY26: "121.87", FY25: "98.73", FY24: "105.03"}}
+  - {field: total_income, unit: INR million, page: 81,
+     values: {Sep-2026: "6463.64", FY26: "10483.97", FY25: "10082.72", FY24: "8900.88"}}
+  - {field: finance_costs, unit: INR million, page: 81,
+     values: {Sep-2026: "131.79", FY26: "121.44", FY25: "86.19", FY24: "79.41"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 81,
+     values: {Sep-2026: "164.38", FY26: "246.92", FY25: "201.11", FY24: "173.71"}}
+  - {field: total_expenses, unit: INR million, page: 81,
+     values: {Sep-2026: "5385.63", FY26: "9058.94", FY25: "8689.03", FY24: "7848.48"}}
+  - {field: profit_before_tax, unit: INR million, page: 81,
+     values: {Sep-2026: "1078.01", FY26: "1425.03", FY25: "1393.69", FY24: "1052.40"}}
+  - {field: pat, unit: INR million, page: 81,
+     values: {Sep-2026: "755.41", FY26: "1015.67", FY25: "1038.07", FY24: "886.20"}}
+  - {field: eps_basic, unit: INR, page: 81,
+     values: {Sep-2026: "3.08", FY26: "4.14", FY25: "4.23", FY24: "3.61"}}
+  - {field: eps_diluted, unit: INR, page: 81,
+     values: {Sep-2026: "3.08", FY26: "4.14", FY25: "4.23", FY24: "3.61"}}
+  - {field: equity_share_capital, unit: INR million, page: 79,
+     values: {Sep-2026: "1227.27", FY26: "1227.27", FY25: "76.70", FY24: "76.70"}}
+  - {field: other_equity, unit: INR million, page: 79,
+     values: {Sep-2026: "4898.77", FY26: "4141.81", FY25: "4273.78", FY24: "3236.95"}}
+  - {field: total_assets, unit: INR million, page: 79,
+     values: {Sep-2026: "12709.04", FY26: "12270.04", FY25: "7860.83", FY24: "6424.16"}}
+  - {field: long_term_borrowings, unit: INR million, page: 79,
+     values: {Sep-2026: "2799.31", FY26: "3170.94", FY25: "1857.07", FY24: "1391.54"}}
+  - {field: short_term_borrowings, unit: INR million, page: 79,
+     values: {Sep-2026: "1576.16", FY26: "1836.05", FY25: "191.12", FY24: "470.57"}}
+  - {field: ronw_reported, unit: percent, page: 166,
+     values: {Sep-2026: "12.33", FY26: "18.92", FY25: "23.86", FY24: "26.74"}}
+  - {field: nav_per_share, unit: INR, page: 167,
+     values: {Sep-2026: "24.96", FY26: "21.87", FY25: "17.72", FY24: "13.50"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 166, value: "4.08"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 166, value: "4.08"}
+  - {field: weighted_average_ronw, unit: percent, page: 166, value: "21.87"}
+  - {field: peer_pe_highest, unit: x, page: 166, value: "27.67"}
+  - {field: peer_pe_lowest, unit: x, page: 166, value: "13.14"}
+  - {field: peer_average_pe, unit: x, page: 166, value: "20.77"}
+  - {field: fresh_issue_shares, unit: count, page: 75, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 75, value: "23500000"}
+  - {field: issued_capital_shares, unit: count, page: 75, value: "245454368"}
+  - {field: post_offer_shares, unit: count, page: 75, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "5"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U21093UP1995PLC018048"}
+  - {field: registrar, unit: text, page: 2, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Pantomath Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-15"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-16"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-18"}

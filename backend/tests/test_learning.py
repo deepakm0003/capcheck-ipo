@@ -27,14 +27,14 @@ from tests.helpers import new_ipo, sign_in
 from tests.learning_pdf import statement_pdf
 from tests.test_working import IPO, fld
 
-LABEL = "revenue from contracts with customers"
+LABEL = "income from contracts with clients"
 
 
 def example():
     from uuid import uuid4
 
     return Example(ipo_id=IPO, document_id=uuid4(), file_name="RHP.pdf", page=1, period="FY26",
-                   printed="3,626.48", quote="Revenue from contracts with customers 3,626.48")
+                   printed="3,626.48", quote="Income from contracts with clients 3,626.48")
 
 
 def revenue_spec(rules=None):

@@ -19,13 +19,19 @@ PLACEHOLDER = "[●]"  # value not yet fixed when the RHP was filed (e.g. price 
 _PLACEHOLDER_TOKENS = {"[●]", "[•]", "[ ● ]", "●", "•"}
 _DASHES = {"-", "–", "—", "Nil", "nil", "NIL"}
 _YEAR = re.compile(r"^(?:FY|FISCAL)?(?:19|20)\d{2}[#*,.]*$", re.I)  # "2026", "FY2026"
+_DAY_YEAR = re.compile(r"^\d{1,2},((?:19|20)\d{2})[#*^,]*$")  # "March 31,2026", set without the space
 _FY_SHORT = re.compile(r"^FY(\d{2})[#*,.]*$", re.I)  # "FY26"
+# "31-03-2026", "31.03.2026": a year end written as a date (many SME prospectuses).
+_DATE = re.compile(r"^\d{1,2}[-./](\d{1,2})[-./]((?:19|20)\d{2})[#*^,]*$")
 # "Fiscal 2026", "FY 2026", "Financial Year 2026": a year to March 31 with no month printed.
 _FISCAL_WORDS = {"fiscal", "fiscals", "fy", "f.y.", "f.y"}
 _MONTHS = {m: i for i, m in enumerate(
     ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST",
      "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"], start=1)}
 _ROW_TOLERANCE = 3.0  # points: words whose vertical centres are this close share a row
+# "May-2026", "31-March-2026"
+_MONTH_YEAR = re.compile(r"^(?:\d{1,2}[-/])?([A-Za-z]{3,9})[-'’]((?:19|20)\d{2})[#*^,]*$")
+_DAY_MONTH = re.compile(r"^\d{1,2}-([A-Za-z]{3,9})-$")  # "31-March-" set over "2026"
 _COLUMN_TOLERANCE = 12.0  # points: right edges this close belong to one column
 
 
@@ -48,6 +54,8 @@ class Row:
     # The heading the row sits under: "non-current" / "current" (liabilities), or "eps" for the
     # bare "Basic (₹)" / "Diluted (₹)" rows under "Earnings per equity share".
     context: str | None = None
+    # Columns in which this side of the statement adds up to its printed total (_mark_footing).
+    foots: frozenset[int] = frozenset()
 
     @property
     def text(self) -> str:
@@ -79,6 +87,8 @@ def _numeric(text: str) -> object:
     statement means a nil amount, so it reads as 0 (the citation still shows the dash)."""
     if text.endswith(".") and not text.endswith(".."):
         raise NumberParseError("sentence text, not a table value")
+    if _DAY_YEAR.match(text):
+        raise NumberParseError("the end of a date, not a table value")
     t = text.strip().rstrip("#*^")
     if t in _PLACEHOLDER_TOKENS or t.replace(" ", "") in _PLACEHOLDER_TOKENS:
         return PLACEHOLDER
@@ -118,23 +128,73 @@ def _split_row(words: list[Word], label_limit: float) -> tuple[list[Word], list[
     return label_words, values
 
 
-def _cluster(edges: list[float]) -> list[float]:
-    clusters: list[list[float]] = []
-    for x in sorted(edges):
-        if clusters and x - clusters[-1][-1] <= _COLUMN_TOLERANCE:
-            clusters[-1].append(x)
+def _cluster(words: list[Word]) -> list[float]:
+    """Right edges shared by figures of at least two lines. Two figures of one line that end close
+    together (a stamp or a signature beside the table) are not a column."""
+    clusters: list[list[Word]] = []
+    for w in sorted(words, key=lambda w: w.bbox[2]):
+        if clusters and w.bbox[2] - clusters[-1][-1].bbox[2] <= _COLUMN_TOLERANCE:
+            clusters[-1].append(w)
         else:
-            clusters.append([x])
-    return [sum(c) / len(c) for c in clusters if len(c) >= 2]
+            clusters.append([w])
+    return [sum(w.bbox[2] for w in c) / len(c) for c in clusters
+            if max(w.bbox[1] for w in c) - min(w.bbox[1] for w in c) > _ROW_TOLERANCE]
+
+
+_NOTE_NUMBER = re.compile(r"^\d{1,2}(?:\.\d{1,2})?(?:\([a-z]\)|[a-z])?$")
+
+
+def _unnamed_notes(data: list[tuple[list[Word], list[Word], list[tuple[Word, object]]]], rights: list[float]) -> bool:
+    """The first column holds note numbers though its heading was not recognised: small numbers that
+    only go up, beside columns of amounts with paise."""
+    if len(rights) < 3:
+        return False
+    notes: list[int] = []
+    amounts = 0
+    for _, _, vals in data:
+        for w, _ in vals:
+            if abs(w.bbox[2] - rights[0]) <= _COLUMN_TOLERANCE:
+                if not _NOTE_NUMBER.match(w.text):
+                    return False
+                notes.append(int(re.match(r"\d+", w.text).group()))
+            else:
+                amounts += bool(re.search(r"\.\d{2}\)?$", w.text))
+    rising = sum(b > a for a, b in zip(notes, notes[1:], strict=False))
+    return len(notes) >= 5 and rising >= 0.8 * (len(notes) - 1) and amounts >= 2 * len(notes)
+
+
+def _column_edges(words: list[Word]) -> list[float]:
+    """The right edges of the columns, from the figures. A dash can stand at the left or the middle of
+    its column, where it would look like a column of its own; it makes one only when no figures
+    are printed near it."""
+    figures = _cluster([w for w in words if w.text not in _DASHES])
+    if len(figures) < 2:
+        return _cluster(words)
+    reach = 0.6 * min(b - a for a, b in zip(figures, figures[1:], strict=False))
+    dashes = _cluster([w for w in words if w.text in _DASHES])
+    return sorted([*figures, *(d for d in dashes if all(abs(d - f) > reach for f in figures))])
 
 
 def _month(word: Word) -> int | None:
+    if (d := _DATE.match(word.text)) and 1 <= int(d.group(1)) <= 12:
+        return int(d.group(1))
+    if m := _MONTH_YEAR.match(word.text):
+        name = m.group(1).upper()
+        return next((i for k, i in _MONTHS.items() if name in {k, k[:3]}), None)
+    if m := _DAY_MONTH.match(word.text):
+        return _MONTHS.get(m.group(1).upper())
     return _MONTHS.get(word.text.strip(",.#*").upper())
 
 
 def _year_of(word: Word) -> int | None:
     """The four-digit year a header word states: "2026", "FY2026" or "FY26"."""
     text = word.text.strip("#*,.")
+    if m := _DATE.match(word.text):
+        return int(m.group(2))
+    if (m := _MONTH_YEAR.match(word.text)) and _month(word):
+        return int(m.group(2))
+    if m := _DAY_YEAR.match(word.text):
+        return int(m.group(1))
     if m := _FY_SHORT.match(text):
         return 2000 + int(m.group(1))
     if _YEAR.match(text):
@@ -156,7 +216,9 @@ def _phrases(header: list[Word]) -> list[tuple[list[Word], BBox]]:
     for line in group_rows(header):
         current = [line[0]]
         for w in line[1:]:
-            if w.bbox[0] - current[-1].bbox[2] > _COLUMN_TOLERANCE:
+            # In narrow columns "January 31, March 31, March 31," runs together: each month starts a
+            # new heading, or every column would take the last month.
+            if w.bbox[0] - current[-1].bbox[2] > _COLUMN_TOLERANCE or (_month(w) and any(_month(c) for c in current)):
                 out.append(current)
                 current = [w]
             else:
@@ -166,10 +228,15 @@ def _phrases(header: list[Word]) -> list[tuple[list[Word], BBox]]:
                  max(w.bbox[2] for w in p), max(w.bbox[3] for w in p))) for p in out]
 
 
-def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]]) -> tuple[str | None, bool]:
+def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]],
+                not_month: int | None = None) -> tuple[str | None, bool]:
+    """not_month: the month a neighbouring column with the same year already has; the next nearest
+    month above is taken instead."""
     year = _year_of(year_word)
     if year is None:
         return None, False
+    if _DATE.match(year_word.text) or _MONTH_YEAR.match(year_word.text):  # the date names its own month
+        return _named_period(year, _month(year_word))
     yc = (year_word.bbox[0] + year_word.bbox[2]) / 2
     month = None
     fiscal = year_word.text.strip("#*,.").upper().startswith("F")  # "FY2026", "FY26"
@@ -190,13 +257,17 @@ def _period_for(year_word: Word, phrases: list[tuple[list[Word], BBox]]) -> tupl
             m = next((_month(w) for w in reversed(words) if _month(w)), None)
             if m is None and _fiscal_words(words):
                 m = 3
-            if m and -1 <= gap_y < 40:
+            if m and m != not_month and -1 <= gap_y < 40:
                 gap_x = max(box[0] - yc, yc - box[2], 0)
                 if gap_x <= 80:
                     above.append((gap_x, gap_y, m))
         month = min(above)[2] if above else None
     if month is None and fiscal:
         month = 3
+    return _named_period(year, month)
+
+
+def _named_period(year: int, month: int | None) -> tuple[str | None, bool]:
     if month is None:
         return None, False
     if month == 3:
@@ -231,15 +302,84 @@ def _header_block(header: list[Word]) -> list[Word]:
     return [w for line in block for w in line]
 
 
+_CUT_DATE = re.compile(r"^\d{1,2}[-./](?:\d{1,2}|[A-Za-z]{3,9})[-./]\d{0,3}$")
+
+
+def _join_broken_dates(header: list[Word]) -> list[Word]:
+    """A narrow column can break a date: "31/03/202" over "5", "31-March-" over "2024". The pieces are
+    read as one only when together they are a whole date."""
+    out = list(header)
+    lines = group_rows(header)
+    for line in lines:
+        for i, top in enumerate(line):
+            if not _CUT_DATE.match(top.text):
+                continue
+            left = top.bbox[0]  # the words of the same heading before it: "As at 31-March-"
+            for w in reversed(line[:i]):
+                if left - w.bbox[2] > _COLUMN_TOLERANCE / 2:
+                    break
+                left = w.bbox[0]
+            for low in header:
+                gap = low.bbox[1] - top.bbox[1]
+                whole = top.text + low.text
+                if 0 < gap <= _HEADER_LINE_GAP and low.text[:1].isdigit() and low.bbox[0] < top.bbox[2] \
+                        and low.bbox[2] > left and (_DATE.match(whole) or _MONTH_YEAR.match(whole)):
+                    out[out.index(top)] = replace(top, text=whole)
+                    if low in out:
+                        out.remove(low)
+                    break
+    return out
+
+
+# "2,464.9" over "2", "1,163." over "71": a narrow column broke the figure before its second decimal.
+_CUT_FIGURE = re.compile(r"^\(?-?\d{1,3}(?:,\d{2,3})+\.\d?$")
+
+
+def _join_broken_figures(words: list[Word]) -> list[Word]:
+    """The two pieces are read as one figure only when together they have exactly two decimals and
+    the second stands directly under the first."""
+    out = list(words)
+    for top in words:
+        if not _CUT_FIGURE.match(top.text):
+            continue
+        missing = 2 - len(top.text.rsplit(".", 1)[1])
+        tail = re.compile(rf"^\d{{{missing}}}\)?$")
+        under = [w for w in out if tail.match(w.text) and 0 < w.bbox[1] - top.bbox[1] <= _HEADER_LINE_GAP
+                 and w.bbox[0] >= top.bbox[0] - 2 and w.bbox[2] <= top.bbox[2] + 6]
+        if len(under) != 1:
+            continue
+        low = under[0]
+        box = (min(top.bbox[0], low.bbox[0]), top.bbox[1], max(top.bbox[2], low.bbox[2]), low.bbox[3])
+        out[out.index(top)] = replace(top, text=top.text + low.text, bbox=box)
+        out.remove(low)
+    return out
+
+
+def _outer_columns(data: list[tuple[list[Word], list[Word], list[tuple[Word, object]]]],
+                   rights: list[float]) -> list[int] | None:
+    """Statements set with two columns under each date, the parts of an amount in the inner one and
+    the amount itself in the outer one: the outer columns, when they carry most of the rows."""
+    if len(rights) < 4 or len(rights) % 2:
+        return None
+    filled = [0] * len(rights)
+    for _, _, vals in data:
+        for i in {min(range(len(rights)), key=lambda k: abs(rights[k] - w.bbox[2])) for w, _ in vals}:
+            filled[i] += 1
+    inner, outer = filled[0::2], filled[1::2]
+    if min(outer) >= 5 and all(i * 2 <= o for i, o in zip(inner, outer, strict=True)):
+        return list(range(1, len(rights), 2))
+    return None
+
+
 def _join_broken_months(header: list[Word]) -> list[Word]:
     """A narrow column can break a month inside the word: "Septemb" over "er 30,". The two pieces
     are read as one word, only when together they spell a month and neither does alone."""
-    out = list(header)
-    for top in header:
+    out = _join_broken_dates(header)
+    for top in list(out):
         piece = top.text.upper()
         if len(piece) < 3 or not piece.isalpha() or piece in _MONTHS:
             continue
-        for low in header:
+        for low in list(out):
             gap = low.bbox[1] - top.bbox[1]
             if 0 < gap <= _HEADER_LINE_GAP and low.bbox[0] < top.bbox[2] and low.bbox[2] > top.bbox[0] \
                     and (month := piece + low.text.strip(",.").upper()) in _MONTHS:
@@ -254,19 +394,56 @@ def _periods(header: list[Word], rights: list[float]) -> list[Column]:
     header = _join_broken_months(header)
     years = [w for w in _header_block(header) if _year_of(w) is not None]
     phrases = _phrases(header) if header else []
-    cols = []
-    for right in rights:
+    in_order = _years_in_order(years, rights)
+    cols: list[Column] = []
+    words: list[Word | None] = []
+    for i, right in enumerate(rights):
         near = [w for w in years if abs(w.bbox[2] - right) <= 60]
-        if not near:
+        if in_order is None and not near:
             cols.append(Column(right, None, False))
+            words.append(None)
             continue
-        year_word = min(near, key=lambda w: abs(w.bbox[2] - right))
+        year_word = in_order[i] if in_order else min(near, key=lambda w: abs(w.bbox[2] - right))
         period, stub = _period_for(year_word, phrases)
         cols.append(Column(right, period, stub))
+        words.append(year_word)
+    if in_order:
+        cols = _same_year_twice(cols, words, phrases)
     seen = [c.period for c in cols if c.period]
     dupes = {p for p in seen if seen.count(p) > 1}
     # Two columns with one period means the header was misread: leave both unlabelled.
     return [Column(c.right, None, False) if c.period in dupes else c for c in cols]
+
+
+def _years_in_order(years: list[Word], rights: list[float]) -> list[Word] | None:
+    """The years of one heading line, one for each column, left to right. Headings centred over
+    right-aligned figures can stand nearer to the next column than to their own (a wide
+    figure starts well left of its heading's centre), so where the line has exactly one year
+    for every column the order decides, not the distance."""
+    if len(rights) < 2:
+        return None
+    for line in reversed(sorted(group_rows(years), key=lambda ln: ln[0].bbox[1])):
+        if len(line) == len(rights) and all(abs(w.bbox[2] - r) <= 80 for w, r in zip(line, rights, strict=True)):
+            return line
+    return None
+
+
+def _same_year_twice(cols: list[Column], words: list[Word | None],
+                     phrases: list[tuple[list[Word], BBox]]) -> list[Column]:
+    """"As at May 31," over the first 2026 and "As at March 31," over the other years: the second
+    2026 stands nearer to the first heading. The column directly under its heading keeps it and the
+    other one takes the next heading."""
+    out = list(cols)
+    for a, b in zip(range(len(cols)), range(1, len(cols)), strict=False):
+        first, second = out[a], out[b]
+        if first.period is None or first.period != second.period or words[b] is None:
+            continue
+        month = 3 if not first.is_stub else next(i for k, i in _MONTHS.items()
+                                                 if k[:3].title() == first.period[:3])
+        period, stub = _period_for(words[b], phrases, not_month=month)
+        if period and period != first.period:
+            out[b] = Column(second.right, period, stub)
+    return out
 
 
 def _row_unit(label: str) -> Unit | None:
@@ -281,17 +458,24 @@ def _row_unit(label: str) -> Unit | None:
 
 # "Non-Current Liabilities", "(B) Current liabilities": a heading that qualifies the rows below it,
 # so a plain "Borrowings" row can be told apart from the other "Borrowings" row.
-_GROUP = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*|\d{1,2}\s+)?(non[- ]?current|current)\s+(liabilities|assets)$", re.I)
+_GROUP = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*|\d{1,2}\s+)?(non\s*-?\s*current|current)\s+(liabilities|assets)$",
+                    re.I)
+# "1. Shareholders' Funds" (the older statement format): the "Total" row below it is total equity.
+_FUNDS_HEADING = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)]\s*|\d{1,2}\s+)?(?:equity )?shareholders?['’]?s?['’]? ?funds?:?$",
+                            re.I)
 _HEADER_LINE_GAP = 18.0  # points between the tops of two lines of one column heading
 # "Earnings per equity share", also numbered ("XV. Restated earnings per equity") and wrapped
 # before "share".
-_EPS_HEADING = re.compile(r"^(?:[IVX]{1,5}\.\s+|\d{1,2}\.?\s+)?(?:restated )?(?:basic (?:and|&) diluted )?"
-                          r"earnings per (?:equity(?: share\b|$)|share\b)", re.I)
+_EPS_HEADING = re.compile(r"^(?:[IVX]{1,5}\.?\s+|\d{1,2}\.?\s+|[A-H]\s+)?(?:restated )?(?:basic (?:and|&) diluted )?"
+                          r"earnings? per (?:equity(?: shares?\b|$)|shares?\b)", re.I)
+# "Number of shares used in computing earnings per share": the "Basic" and "Diluted" rows below it are
+# share counts, not earnings per share.
+_SHARE_COUNT_HEADING = re.compile(r"\b(?:number|nos?\.?) of (?:equity )?shares\b", re.I)
 _NOTES_HEADING = re.compile(r"^(?:notes?|note\s*no\.?|ref\.?)$", re.I)
 
 # A row name ending in one of these words is unfinished: it continues on the next line.
 _SERIAL = re.compile(r"^\d{1,2}\.?\s+[A-Za-z]")
-_FOOTNOTE = re.compile(r"\(\s*\d{1,2}\s*\)?$|\(\s*\d{1,2}\s*\)")
+_FOOTNOTE = re.compile(r"\(\s*\d{1,2}\s*\)?$|\(\s*\d{1,2}\s*\)|\(\s*\d{1,2}(?:\s*[-+=–]\s*\d{1,2})+\s*\)")
 _CONTINUES = re.compile(r"(?:\b(?:for|the|of|and|in|on|to|from|by|with|before|after|at|than)|[/,(-])$", re.I)
 
 
@@ -323,7 +507,11 @@ def read_table(page: Page, *, min_value_columns: int = 2) -> Table | None:
 
 
 def _read_table(page: Page, min_value_columns: int) -> Table | None:
-    rows = group_rows(page.words)
+    # Broken dates are joined first: "31/03/202" over "6" would leave "6 5 4", a line that looks like data.
+    words = _join_broken_dates(page.words) if any(_CUT_DATE.match(w.text) for w in page.words) else page.words
+    if any(_CUT_FIGURE.match(w.text) for w in words):
+        words = _join_broken_figures(words)
+    rows = group_rows(words)
     label_limit = page.width * 0.25  # values never start in the left quarter of the page
     parsed = [(r, *_split_row(r, label_limit)) for r in rows]
 
@@ -334,13 +522,15 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
     if len(data) < 2:
         return None
 
-    rights = _cluster([w.bbox[2] for _, _, vals in data for w, _ in vals])
+    rights = _column_edges([w for _, _, vals in data for w, _ in vals])
     first_y = min(r[0].bbox[1] for r, _, _ in data)
     last_y = max(r[0].bbox[3] for r, _, _ in data)
     header = [w for r in rows if r[0].bbox[1] < first_y and r[0].bbox[1] > first_y - 120 for w in r]
     # A column headed "Notes" holds note numbers (18, 20(a), 22.1), not amounts.
     notes = [w for w in header if _NOTES_HEADING.match(w.text)]
     note_right = next((r for r in rights[:1] for w in notes if w.bbox[0] - 15 <= r <= w.bbox[2] + 15), None)
+    if note_right is None and _unnamed_notes(data, rights):
+        note_right = rights[0]
     if note_right is not None:
         rights = rights[1:]
         parsed = [(r, lw, [(w, v) for w, v in vals if abs(w.bbox[2] - note_right) > _COLUMN_TOLERANCE])
@@ -351,6 +541,12 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
     # caption above names that period, not the columns.
     company_columns = sum(bool(_COMPANY_WORD.match(w.text)) for w in header) >= 2
     columns = [Column(r, None, False) for r in rights] if company_columns else _periods(header, rights)
+    if not company_columns and any(c.period is None for c in columns) and (outer := _outer_columns(data, rights)):
+        dated = _periods(header, [rights[i] for i in outer])
+        if all(c.period for c in dated):
+            columns = [Column(r, None, False) for r in rights]
+            for i, c in zip(outer, dated, strict=True):
+                columns[i] = c
 
     caption_text = " ".join(w.text for w in header) or page.text[:600]
     unit = detect_unit(caption_text)
@@ -364,10 +560,18 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
         if vals and (is_header(vals) or words[0].bbox[1] < first_y or words[0].bbox[1] > last_y):
             vals = []  # header years, page numbers and footnotes are not table values
         if not vals:
+            if table_rows and label and not table_rows[-1].label and label_words[0].text[:1] not in "0123456789" \
+                    and 0 < (words[0].bbox[1] + words[0].bbox[3]) / 2 - table_rows[-1].y < _HALF_LINE:
+                # The figures are set half a line above their own name, not on it.
+                table_rows[-1].label = label
+                table_rows[-1].unit = table_rows[-1].unit or _row_unit(label)
+                pending_label = ""
+                continue
             if table_rows and label and _CONTINUES.search(table_rows[-1].label) and len(label) < 60 \
                     and not any(ch.isdigit() for ch in label) and words[0].bbox[1] <= last_y + 20:
                 # The previous row's name runs onto this line: "... after tax for" / "the year/period".
                 table_rows[-1].label = f"{table_rows[-1].label} {label}"
+                table_rows[-1].unit = table_rows[-1].unit or _row_unit(table_rows[-1].label)  # "(₹ in" / "lakhs)"
                 pending_label = ""
                 continue
             if label and _SERIAL.match(label):
@@ -378,15 +582,24 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
                 # Numbered rows ("13 EBITDA % NON-GAAP ..."): a line with no figures and no number of
                 # its own is the rest of the numbered row's name ("margin(13)"); the next row has a number.
                 table_rows[-1].label = f"{table_rows[-1].label} {label}"
+                table_rows[-1].unit = table_rows[-1].unit or _row_unit(table_rows[-1].label)  # "(₹ in" / "lakhs)"
                 pending_label = ""
                 continue
             if group := _GROUP.match(label):
                 kind = "non-current" if group.group(1).lower().startswith("non") else "current"
                 context = kind if group.group(2).lower() == "liabilities" else None
-            elif _EPS_HEADING.match(label):
-                context = "eps"
+            elif _FUNDS_HEADING.match(label):
+                context = "equity"
+            elif _EPS_HEADING.match(label) or (pending_label and _EPS_HEADING.match(f"{pending_label} {label}")):
+                context = "eps"  # on one line, or "X. Restated Earnings" over "per share"
+            elif context == "eps" and _SHARE_COUNT_HEADING.search(label):
+                context = None
             # A label that wraps onto the next line, or a heading; carried into the next row.
             pending_label = label if label and not label[0].isdigit() and len(label) < 120 else ""
+            continue
+        if len(vals) == 1 and len(rights) >= 3 and _EPS_HEADING.match(label):
+            context = "eps"  # the heading's one figure is the face value, "(Face value of Rs.2 each)"
+            pending_label = ""
             continue
         cells = []
         for w, v in vals:
@@ -411,7 +624,114 @@ def _read_table(page: Page, min_value_columns: int) -> Table | None:
     else:
         table_rows = _join_split_rows(table_rows)
         _name_centred_rows(table_rows, parsed, header, last_y)
+    _name_totals(table_rows)
+    _mark_footing(table_rows, len(columns))
     return Table(page.number, unit, caption_text[:300] if unit else None, columns, table_rows, company_columns)
+
+
+_BARE_TOTAL_ROW = re.compile(r"^(?:grand )?(?:total|t o t a l):?$", re.I)
+
+
+def _figures_of(row: Row) -> dict[int, Decimal]:
+    return {c.column: c.value for c in row.cells if isinstance(c.value, Decimal)}
+
+
+def _name_totals(rows: list[Row]) -> None:
+    """Totals the statement prints without a name of their own, named only where the figures prove
+    what they are. The older balance sheet prints a bare "Total" twice, under the liabilities and
+    under the assets; when both agree in every column (they differ by rounding at most) the second
+    is total assets. The figure under share capital and reserves with no name is total equity when
+    it is their sum in every column."""
+    totals = [r for r in rows if _BARE_TOTAL_ROW.match(r.label)]
+    if len(totals) == 2:
+        first, second = _figures_of(totals[0]), _figures_of(totals[1])
+        if len(first) >= 2 and first.keys() == second.keys() \
+                and all(first[k] and abs(first[k] - second[k]) <= Decimal("0.05") for k in first):
+            totals[1].context = "assets"
+    _name_income_totals(rows)
+    for i, row in enumerate(rows):
+        if row.label or row.context != "equity" or i < 2:
+            continue
+        parts = [r for r in rows[:i] if r.context == "equity"]
+        figures = _figures_of(row)
+        if len(parts) >= 2 and len(figures) >= 2 and all(
+                abs(sum((_figures_of(p).get(k, Decimal(0)) for p in parts), Decimal(0)) - v) <= Decimal("0.05")
+                for k, v in figures.items()):
+            row.label = "Total"
+
+
+_REVENUE_ROW = re.compile(r"\brevenue from operations?\b|^(?:net )?sales\b", re.I)
+_OTHER_INCOME_ROW = re.compile(r"\bother incomes?\b", re.I)
+_INCOME_TOTAL_ROW = re.compile(r"^total (?:income|revenue)\b", re.I)
+_PROFIT_BEFORE_ROW = re.compile(r"\bprofit\b.*\bbefore\b", re.I)
+
+
+def _name_income_totals(rows: list[Row]) -> None:
+    """The older profit and loss statement prints a bare "Total" under the income and another under the
+    expenses. The first is total income when it is revenue plus other income in every column; the
+    second is total expenses when it is total income less the profit printed on the next line."""
+    totals = [i for i, r in enumerate(rows) if _BARE_TOTAL_ROW.match(r.label) and r.context is None]
+    if not totals:
+        return
+    named = next((r for r in rows[:totals[0]] if _INCOME_TOTAL_ROW.match(r.label)), None)
+    if named is not None:  # total income has its name, only the expenses are a bare "Total"
+        _name_expenses_total(rows, totals[0], _figures_of(named))
+        return
+    revenue = next((r for r in rows[:totals[0]] if _REVENUE_ROW.search(r.label)), None)
+    other = next((r for r in rows[:totals[0]] if _OTHER_INCOME_ROW.search(r.label)), None)
+    if revenue is None or other is None:
+        return
+    a, b, income = _figures_of(revenue), _figures_of(other), _figures_of(rows[totals[0]])
+    near = Decimal("0.05")
+    if len(income) < 2 or any(k not in a or abs(a[k] + b.get(k, Decimal(0)) - v) > near for k, v in income.items()):
+        return
+    rows[totals[0]].label = "Total income"
+    if len(totals) >= 2:
+        _name_expenses_total(rows, totals[1], income)
+
+
+def _name_expenses_total(rows: list[Row], at: int, income: dict[int, Decimal]) -> None:
+    if at + 1 >= len(rows) or not _PROFIT_BEFORE_ROW.search(rows[at + 1].label):
+        return
+    spent, profit = _figures_of(rows[at]), _figures_of(rows[at + 1])
+    if len(spent) >= 2 and all(k in income and k in profit and abs(income[k] - v - profit[k]) <= Decimal("0.05")
+                               for k, v in spent.items()):
+        rows[at].label = "Total expenses"
+
+
+_SIDE_TOTAL = re.compile(r"^(?:grand )?(?:total|t o t a l):?$|^total (?:equity (?:and|&) liabilities|assets)\b", re.I)
+_MIN_LINES = 5  # lines with an amount that must add up before a total proves anything
+
+
+def _mark_footing(rows: list[Row], n_columns: int) -> None:
+    """Mark the figures of a balance sheet side whose lines add up to its printed total. A digit
+    misread anywhere on that side, or a line left out, would break the sum, so it confirms every
+    line in it. Subtotals (a figure equal to the sum of the lines just above) are not added twice."""
+    tolerance = Decimal("0.05")
+    for column in range(n_columns):
+        side: list[Row] = []
+        amounts: list[Decimal] = []
+        for row in rows:
+            value = _figures_of(row).get(column)
+            if value is None:
+                continue
+            if _SIDE_TOTAL.match(row.label):
+                if len(amounts) >= _MIN_LINES and abs(sum(amounts) - value) <= tolerance:
+                    for r in [*side, row]:
+                        r.foots = r.foots | {column}
+                side, amounts = [], []
+                continue
+            side.append(row)
+            if value == 0:
+                continue
+            running, is_subtotal = Decimal(0), False
+            for k, amount in enumerate(reversed(amounts), start=1):
+                running += amount
+                if k >= 2 and abs(running - value) <= tolerance:
+                    is_subtotal = True
+                    break
+            if not is_subtotal:
+                amounts.append(value)
 
 
 def _join_split_rows(rows: list[Row]) -> list[Row]:
@@ -421,7 +741,13 @@ def _join_split_rows(rows: list[Row]) -> list[Row]:
     out: list[Row] = []
     for row in rows:
         prev = out[-1] if out else None
-        if prev is not None and bool(prev.label) != bool(row.label) and abs(row.y - prev.y) <= _HALF_LINE \
+        if prev is not None and prev.label and _ONLY_UNIT.match(row.label) and row.y - prev.y <= _LINE \
+                and not {c.column for c in prev.cells} & {c.column for c in row.cells}:
+            # "Revenue from Operations  7,886.25  22,303.06" over "(Rs. in Lakhs)  19,345.83  21,003.21"
+            out[-1] = replace(prev, label=f"{prev.label} {row.label}", unit=prev.unit or row.unit,
+                              cells=sorted([*prev.cells, *row.cells], key=lambda c: c.column),
+                              words=[*prev.words, *row.words])
+        elif prev is not None and bool(prev.label) != bool(row.label) and abs(row.y - prev.y) <= _HALF_LINE \
                 and not {c.column for c in prev.cells} & {c.column for c in row.cells}:
             named, bare = (prev, row) if prev.label else (row, prev)
             out[-1] = replace(named, cells=sorted([*named.cells, *bare.cells], key=lambda c: c.column),
@@ -466,6 +792,8 @@ def _name_centred_rows(rows: list[Row], parsed: list[tuple[list[Word], list[Word
         row.unit = _row_unit(f"{row.label} {unit_text}")
 
 
+_LINE = 14.0  # points: one line of text to the next
+_ONLY_UNIT = re.compile(r"^\(\s*(?:(?:₹|rs\.?|inr)\s*)?in (?:rs\.? )?(?:lakhs?|lacs?|crores?|millions?)\s*\)$", re.I)
 _HALF_LINE = 8.0  # points: closer than two lines of text, so the lines belong to one centred row
 _SERIAL_WORD = re.compile(r"^\d{1,2}\.?$")
 _UNIT_HEADING = re.compile(r"^units?$", re.I)
@@ -486,10 +814,16 @@ def _centred_numbered_rows(parsed: list[tuple[list[Word], list[Word], list[tuple
     unit_head = next((w for w in header if _UNIT_HEADING.match(w.text)), None)
     unit_x0 = unit_head.bbox[0] - 12 if unit_head is not None else None
     lines = []
+    eps_from: float | None = None  # where the "Earnings per equity share" heading stands
     for words, label_words, vals in parsed:
         y = (words[0].bbox[1] + words[0].bbox[3]) / 2
-        if y < first_y - 25 or y > last_y + 25:
-            continue
+        if y < first_y - 25 or y > last_y + 25 or sum(_year_of(w) is not None for w in words) >= 2:
+            continue  # outside the table, or its line of period headings
+        text = " ".join(w.text for w in label_words)
+        if not vals and _EPS_HEADING.match(text):
+            eps_from = y
+        elif not vals and eps_from is not None and _SHARE_COUNT_HEADING.search(text):
+            eps_from = None
         name = [w for w in label_words if unit_x0 is None or w.bbox[0] < unit_x0]
         units = [w for w in label_words if unit_x0 is not None and w.bbox[0] >= unit_x0]
         serial = name[0] if name and _SERIAL_WORD.match(name[0].text) and name[0].bbox[0] < label_limit \
@@ -517,6 +851,7 @@ def _centred_numbered_rows(parsed: list[tuple[list[Word], list[Word], list[tuple
     if not items:
         return None
     anchors = [it for it in items if it["serial"] is not None]
+    last_figures = max(it["y"] for it in items if it["vals"]) if any(it["vals"] for it in items) else last_y
     for y, sr, nm, un, vals, words in lines:
         if sr is not None or (nm and vals):
             continue
@@ -525,7 +860,8 @@ def _centred_numbered_rows(parsed: list[tuple[list[Word], list[Word], list[tuple
             target["vals"].extend(vals)
         elif nm:
             target = min(items, key=lambda it: abs(it["y"] - y))
-            if abs(target["y"] - y) > 14:
+            named = any(t == target["y"] for t, _ in target["names"])
+            if abs(target["y"] - y) > 14 or (y > last_figures and named):
                 continue  # a note or caption below the table, not part of a row's name
             target["names"].append((y, nm))
         else:
@@ -534,6 +870,7 @@ def _centred_numbered_rows(parsed: list[tuple[list[Word], list[Word], list[tuple
         target["words"].extend(words)
 
     rows: list[Row] = []
+    eps_from = eps_from if eps_from is not None else float("inf")
     for it in sorted(items, key=lambda it: it["y"]):
         if not it["vals"]:
             continue
@@ -554,5 +891,5 @@ def _centred_numbered_rows(parsed: list[tuple[list[Word], list[Word], list[tuple
                     max(w.bbox[2] for w in name_words), max(w.bbox[3] for w in name_words))
         unit_text = " ".join(w.text for w in it["units"])
         rows.append(Row(label, bbox, cells, it["y"], sorted(it["words"], key=lambda w: (w.bbox[1], w.bbox[0])),
-                        _row_unit(f"{label} {unit_text}".strip())))
+                        _row_unit(f"{label} {unit_text}".strip()), "eps" if it["y"] > eps_from else None))
     return rows

@@ -431,7 +431,8 @@ def test_tonbo_basis_for_offer_price():
     assert r[("ronw_reported", "Jun-2026")].value == Decimal("-3.25")
     assert r[("other_equity", "FY26")].confidence is Confidence.GREEN
     assert r[("ebitda_margin_reported", "FY26")].confidence is Confidence.GREEN
-    assert r[("roce_reported", "FY26")].confidence is Confidence.AMBER  # printed once in the KPI table
+    roce = r[("roce_reported", "FY26")]  # printed again in another chapter
+    assert roce.confidence is Confidence.GREEN and any("another page" in c for c in roce.checks_passed)
     na = [f for (f, p), x in r.items() if f.startswith("peer_") and x.status is ValidationStatus.MISSING]
     assert sorted(na) == ["peer_01_ronw", "peer_03_ronw", "peer_04_ronw", "peer_05_ronw"]
 

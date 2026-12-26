@@ -1,0 +1,57 @@
+# Answer key: Technocrats Plasma Systems Limited, Red Herring Prospectus (dated August 10, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_technocrats.pdf
+doc_type: rhp
+sha256: 04bd1447314c16153fc15cf214a3891a173460ad2897efa0cd9d9951f5687ce9
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR thousand, page: 78,
+     values: {FY26: "1313090", FY25: "493568", FY24: "60623"}}
+  - {field: other_income, unit: INR thousand, page: 78,
+     values: {FY26: "976", FY25: "849", FY24: "2904"}}
+  - {field: total_income, unit: INR thousand, page: 78,
+     values: {FY26: "1314065", FY25: "494417", FY24: "63527"}}
+  - {field: finance_costs, unit: INR thousand, page: 78,
+     values: {FY26: "12435", FY25: "7976", FY24: "6621"}}
+  - {field: depreciation_amortisation, unit: INR thousand, page: 78,
+     values: {FY26: "1989", FY25: "1210", FY24: "1208"}}
+  - {field: total_expenses, unit: INR thousand, page: 78,
+     values: {FY26: "1064662", FY25: "416829", FY24: "55468"}}
+  - {field: profit_before_tax, unit: INR thousand, page: 78,
+     values: {FY26: "249404", FY25: "77588", FY24: "8060"}}
+  - {field: pat, unit: INR thousand, page: 78,
+     values: {FY26: "149360", FY25: "81096", FY24: "22051"}}
+  - {field: eps_basic, unit: INR, page: 78,
+     values: {FY26: "11.63", FY25: "7.46", FY24: "2.05"}}
+  - {field: eps_diluted, unit: INR, page: 78,
+     values: {FY26: "11.63", FY25: "7.46", FY24: "2.05"}}
+  - {field: equity_share_capital, unit: INR thousand, page: 76,
+     values: {FY26: "128800", FY25: "16377", FY24: "15377"}}
+  - {field: other_equity, unit: INR thousand, page: 76,
+     values: {FY26: "261260", FY25: "126071", FY24: "21975"}}
+  - {field: total_assets, unit: INR thousand, page: 77,
+     values: {FY26: "720553", FY25: "367152", FY24: "135544"}}
+  - {field: long_term_borrowings, unit: INR thousand, page: 76,
+     values: {FY26: "79714", FY25: "80055", FY24: "27705"}}
+  - {field: short_term_borrowings, unit: INR thousand, page: 76,
+     values: {FY26: "67586", FY25: "22331", FY24: "38904"}}
+  - {field: cash_and_bank_balances, unit: INR thousand, page: 77,
+     values: {FY26: "4373", FY25: "2370", FY24: "2814"}}
+  - {field: fresh_issue_shares, unit: count, page: 74, value: "4620000"}
+  - {field: issued_capital_shares, unit: count, page: 74, value: "12880000"}
+  - {field: post_offer_shares, unit: count, page: 74, value: "[●]"}
+  - {field: face_value, unit: INR, page: 74, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U28299MH1994PLC082603"}
+  - {field: registrar, unit: text, page: 3, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Rarever Financial Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-08-13"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-08-14"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-08-18"}

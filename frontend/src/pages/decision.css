@@ -233,6 +233,9 @@ input[aria-invalid="true"] { border-color: var(--cap); }
 .ab-check { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; font-size: 13.5px; }
 .ab-check.bad .ab-check-name { color: var(--cap); font-weight: 600; }
 .ab-check.na { color: var(--ink2); }
+.ab-record { display: grid; gap: 8px; }
+.ab-record h4, .ab-record p { margin: 0; }
+.ab-table tr.ab-all td { font-weight: 650; border-top: 1px solid var(--ink2); }
 .ab-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
 .ab-table th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ink2); text-transform: uppercase;
   letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 1px solid var(--rule); white-space: nowrap; }

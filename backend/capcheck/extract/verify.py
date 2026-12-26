@@ -18,9 +18,10 @@ RED    conflict between sources, failed anchor, unknown unit, or not disclosed: 
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
@@ -40,6 +41,16 @@ from capcheck.pdf.model import Page
 
 _MONEY = {Unit.RUPEE, Unit.THOUSAND, Unit.LAKH, Unit.MILLION, Unit.CRORE, Unit.BILLION}
 _ROUNDING = Decimal("0.01")  # published figures are rounded to two decimals
+
+
+def _rounding(figures: Sequence[tuple[Decimal, Unit | None]]) -> Decimal:
+    """How far a sum of printed figures may miss its printed total. A statement in whole thousands
+    or millions rounds every line to the last digit it prints, so the total may be one of those out."""
+    step = max(Decimal(1).scaleb(min(v.as_tuple().exponent, 0)) for v, _ in figures)
+    least = min(Decimal(1).scaleb(min(v.as_tuple().exponent, 0)) for v, _ in figures)
+    if step == least and step > _ROUNDING and all(u in _MONEY and u is not Unit.RUPEE for _, u in figures):
+        return step
+    return _ROUNDING * (len(figures) - 1)
 
 
 def _overlap(a: tuple, b: tuple) -> float:
@@ -63,7 +74,15 @@ def anchor_ok(c: Candidate, pages: dict[int, Page]) -> bool:
         # lines, so the printed words must appear in it as one run, not fill it.
         joined = f" {' '.join(bare(w.text) for w in inside)} "
         return f" {' '.join(bare(p) for p in pieces)} " in joined
-    return any(w.text == c.printed and _overlap(w.bbox, c.bbox) > 0.8 for w in page.words)
+    inside = [w for w in page.words if _overlap(w.bbox, c.bbox) > 0.8]
+    if any(w.text == c.printed for w in inside):
+        return True
+    # A narrow column can break one figure over two lines ("2,464.9" over "2"): the cited box then holds
+    # exactly those two pieces, one under the other.
+    if len(inside) == 2:
+        top, low = sorted(inside, key=lambda w: w.bbox[1])
+        return low.bbox[1] - top.bbox[1] > 4 and top.text + low.text == c.printed
+    return False
 
 
 def round_trip_ok(c: Candidate) -> bool:
@@ -239,6 +258,7 @@ class Check:
     alternatives: tuple[tuple[str, tuple[str, ...], Callable[[dict[str, Decimal]], Decimal]], ...] = ()
     # A ratio the company defines itself: a mismatch sends the ratio to review, not its inputs.
     company_defined: bool = False
+    match_only: bool = False  # a mismatch says nothing (another document layout), only a match confirms
 
 
 CHECKS = [
@@ -254,6 +274,9 @@ CHECKS = [
                          lambda v: v["ebitda_reported"] / v["total_income"] * 100),)),
     Check("pre-offer shares = post-offer shares (offer for sale only, no fresh issue)",
           ("issued_capital_shares",), lambda v: v["issued_capital_shares"], "post_offer_shares", places=0,
+          applies_to_periods=False, match_only=True),
+    Check("post-offer shares = pre-offer shares + fresh issue", ("issued_capital_shares", "fresh_issue_shares"),
+          lambda v: v["issued_capital_shares"] + v["fresh_issue_shares"], "post_offer_shares", places=0,
           applies_to_periods=False),
     Check("paid-up capital before the offer = issued shares x face value", ("issued_capital_shares", "face_value"),
           lambda v: v["issued_capital_shares"] * v["face_value"], "paid_up_capital_pre_offer", places=2,
@@ -287,6 +310,21 @@ CHECKS += [
 ]
 
 
+_EXCHANGE = ((re.compile(r"\bNational Stock Exchange of India(?: Limited)?|\bNSE Limited", re.I), "NSE"),
+             (re.compile(r"\bBSE Limited", re.I), "BSE"))
+
+
+# "Pvt Ltd.", "(P) Limited" and "Private Limited" are the same legal ending.
+_LEGAL = ((re.compile(r"\bPvt\b\.?|\(P\)", re.I), "Private"), (re.compile(r"\bLtd\b\.?", re.I), "Limited"))
+
+
+def _name_key(text: str) -> str:
+    """A printed name for comparison; an exchange is the same by its full or its short name."""
+    for pattern, short in (*_EXCHANGE, *_LEGAL):
+        text = pattern.sub(short, text)
+    return compact_key(text)
+
+
 def _agree(cands: list[Candidate]) -> tuple[bool, str]:
     """All printings give the same amount. Where one source prints fewer decimals (78.8 next to
     78.83), they agree if the precise figure rounds to the coarse one; units must then match."""
@@ -297,7 +335,7 @@ def _agree(cands: list[Candidate]) -> tuple[bool, str]:
     if any(isinstance(v, str) for v in values):  # a name printed in capitals on the cover, in title case inside
         # Spacing is ignored: a wrapped column can split one token, so a printing may carry a
         # space the other does not.
-        return len({compact_key(str(v)) for v in values}) == 1, ""
+        return len({_name_key(str(v)) for v in values}) == 1, ""
     exponents = {v.as_tuple().exponent for v in values}
     if len(exponents) > 1 and len(units) == 1:
         coarse = Decimal(1).scaleb(max(exponents))
@@ -307,10 +345,62 @@ def _agree(cands: list[Candidate]) -> tuple[bool, str]:
     return len({comparable(v, c.unit) for v, c in zip(values, cands, strict=True)}) == 1, ""
 
 
+# No Indian company earns or is worth this much a share at an IPO: a larger figure is a share count.
+_PER_SHARE_LIMIT = Decimal(100_000)
+_QUOTE_LIMIT = 2000  # characters a record can cite
+
+
+def _clip(quote: str, printed: str) -> str:
+    """The quote within the limit a record can hold, always with the value itself in it."""
+    if len(quote) <= _QUOTE_LIMIT:
+        return quote
+    at = max(quote.find(printed), 0)
+    start = max(0, min(at - 200, len(quote) - _QUOTE_LIMIT))
+    return quote[start:start + _QUOTE_LIMIT]
+
+
+_SAME_ROWS = 3  # figures a page must share with a page that states its unit
+
+
+def _borrow_unit(candidates: dict[str, list[Candidate]]) -> dict[str, list[Candidate]]:
+    """The full statement at the back of a prospectus can leave out its unit where the summary in front
+    states it. When the page prints at least three of the same figures, in the same rows and
+    years, and none that differ, it is the same statement in the same unit."""
+    units: dict[int, set[Unit]] = {}
+    shared: dict[int, int] = {}
+    differs: set[int] = set()
+    for cands in candidates.values():
+        for c in cands:
+            if c.unit is not None or not isinstance(c.value, Decimal) or c.value == 0:
+                continue
+            others = [o for o in cands if o.period == c.period and o.unit in _MONEY and isinstance(o.value, Decimal)]
+            if not others:
+                continue
+            same = [o for o in others if o.value == c.value]
+            if not same:
+                differs.add(c.page)
+            elif len(c.value.as_tuple().digits) >= 4:
+                shared[c.page] = shared.get(c.page, 0) + 1
+                units.setdefault(c.page, set()).update(o.unit for o in same)
+    known = {page: next(iter(u)) for page, u in units.items()
+             if len(u) == 1 and shared[page] >= _SAME_ROWS and page not in differs}
+    if not known:
+        return candidates
+    return {name: [replace(c, unit=known[c.page]) if c.unit is None and c.page in known else c for c in cands]
+            for name, cands in candidates.items()}
+
+
 def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
                pages: dict[int, Page]) -> FieldResult:
     passed, failed = [], []
     good = []
+    # A continued table that does not repeat its unit, printing the same digits as a table that
+    # states one, is a second printing of that figure, in that unit.
+    stated = {c.printed: c.unit for c in cands if spec.unit == "money" and c.unit in _MONEY
+              and isinstance(c.value, Decimal) and len(c.value.as_tuple().digits) >= 5}
+    if len(set(stated.values())) == 1:
+        cands = [replace(c, unit=stated[c.printed]) if c.unit not in _MONEY and c.printed in stated else c
+                 for c in cands]
     for c in cands:
         problems = []
         if not anchor_ok(c, pages):
@@ -319,14 +409,33 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
             problems.append(f"round_trip: '{c.printed}' does not re-parse to {c.value}")
         if spec.unit == "money" and c.unit not in _MONEY:
             problems.append(f"unit: no money unit stated for the table on page {c.page}")
+        if spec.unit == "rupee" and period and isinstance(c.value, Decimal) and abs(c.value) >= _PER_SHARE_LIMIT:
+            problems.append(f"range: '{c.printed}' on page {c.page} is too large for an amount per share")
         if problems:
             failed += problems
         else:
             good.append(c)
 
+    if spec.id == "company_secretary":
+        # A line break can cut a printed name short ("Asha Ramesh" of "Asha Ramesh Kulkarni"): the
+        # short reading is part of the longer one, not another person.
+        full = [str(c.value).split() for c in good if isinstance(c.value, str)]
+        good = [c for c in good if not (isinstance(c.value, str) and len(w := c.value.split()) >= 2
+                                        and any(len(f) > len(w) and f[:len(w)] == w for f in full))]
+
     if not good:
         return FieldResult(spec.id, period, None, None, Confidence.RED, ValidationStatus.NEEDS_REVIEW, cands,
                            passed, failed or ["no candidate found"])
+
+    if spec.id == "post_offer_shares":
+        # "Up to 1,75,00,000 Equity Shares" is a ceiling: beside a count still printed as [●] it is not
+        # read at all, and on its own a person decides.
+        ceiling = [c for c in good if re.search(rf"\bup\s*to\s+{re.escape(c.printed)}", c.quote, re.I)
+                   and not c.placeholder]
+        if any(c.placeholder for c in good):
+            good = [c for c in good if c not in ceiling]
+        elif ceiling and len(ceiling) == len(good):
+            failed.append("ceiling: printed as \"up to\", so it may not be the final count")
 
     if all(c.placeholder for c in good):
         note = "printed as [●]: not disclosed in this document"
@@ -361,6 +470,9 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
         where = ", ".join(map(str, pages_seen))
         passed.append(f"agreement: {locations} locations (pages {where}){precision_note}")
         confidence, status = Confidence.GREEN, ValidationStatus.VERIFIED
+    elif best.foots:
+        passed.append("identity: every line on this side of the balance sheet adds up to the printed total")
+        confidence, status = Confidence.GREEN, ValidationStatus.VERIFIED
     else:
         confidence, status = Confidence.AMBER, ValidationStatus.NEEDS_REVIEW
         failed.append("agreement: single location only")
@@ -384,7 +496,8 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
             return None
         total = sum((sign * comparable(t[0], t[1]) for sign, t in read), Decimal(0))
         gap = abs(comparable(target[0], target[1]) - total)
-        return [f for _, f in used], gap <= comparable(_ROUNDING * len(read), target[1]), gap, target[1]
+        within = comparable(_rounding([target, *(t for _, t in read if t)]), target[1])
+        return [f for _, f in used], gap <= within, gap, target[1]
 
     periods = {p for _, p in results}
     for ident in IDENTITIES:
@@ -437,6 +550,8 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
                 if abs(alt.quantize(q) - target[0].quantize(q)) <= q:
                     ok, name, fields, computed = True, alt_name, alt_fields, alt
                     break
+            if not ok and check.match_only:
+                continue
             _record(results, [check.target] if check.company_defined and not ok else [check.target, *fields],
                     period, name, ok, f"computed {computed.quantize(q)} vs stated {target[0]}")
 
@@ -494,7 +609,7 @@ def _apply_basis(results: dict, specs: Sequence[FieldSpec], statement: BasisStat
     for (f, period), r in results.items():
         if f not in table_fields or period is None:
             continue
-        if statement is None:
+        if statement is None or not statement.covers(period):
             r.checks_failed.append("basis: consolidated/standalone basis not stated in the document")
             # Without the basis, growth could silently mix standalone and consolidated years.
             if r.confidence is Confidence.GREEN:
@@ -512,6 +627,7 @@ def verify(specs: Sequence[FieldSpec], candidates: dict[str, list[Candidate]],
            pages: Sequence[Page], basis: BasisStatement | None = None) -> list[FieldResult]:
     by_page = {p.number: p for p in pages}
     results: dict[tuple[str, str | None], FieldResult] = {}
+    candidates = _borrow_unit(candidates)
     for spec in specs:
         groups: dict[str | None, list[Candidate]] = defaultdict(list)
         for c in candidates.get(spec.id, []):
@@ -546,7 +662,7 @@ def to_records(results: Sequence[FieldResult], specs: Sequence[FieldSpec], ipo_i
             value=None if r.confidence is Confidence.RED else r.value,
             unit=r.unit.value if r.unit else None,
             source=SourceRef(document_id=document_id, file_name=file_name, page=src.page, bbox=src.bbox,
-                             quote=src.quote) if src else None,
+                             quote=_clip(src.quote, src.printed)) if src else None,
             extractors=("rules", "ocr") if r.ocr else ("rules",), confidence=r.confidence, status=r.status,
             criticality=Criticality(crit.get(r.field, "critical")), checks_passed=tuple(r.checks_passed),
             checks_failed=tuple(r.checks_failed), note=r.note,

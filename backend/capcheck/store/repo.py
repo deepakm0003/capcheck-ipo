@@ -228,6 +228,9 @@ class InMemoryRepository:
             return []
         with self._lock:
             versioned = chain_versions(fields, self._latest(fields[0].ipo_id), reason)
+            ids = [f.id for f in versioned]
+            if len(set(ids)) != len(ids) or {f.id for f in self.fields} & set(ids):
+                raise ValueError("a stored field version already has this id")  # as the database does
             self.fields.extend(versioned)
         return versioned
 

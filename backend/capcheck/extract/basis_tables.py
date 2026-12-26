@@ -26,6 +26,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from capcheck.domain.numbers import NumberParseError, Unit, detect_unit
 from capcheck.domain.records import Confidence, ValidationStatus
 from capcheck.extract.candidates import Candidate, FieldSpec, _candidate_id
+from capcheck.extract.ratio_rows import read_ratio_rows
 from capcheck.extract.verify import FieldResult, _record, comparable
 from capcheck.pdf.model import BBox, Page, Word
 from capcheck.pdf.sections import SectionMap
@@ -37,7 +38,7 @@ PEER_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("revenue", r"revenue|turnover|total income|sales", "money"),
     ("face_value", r"face", "rupee"),
     # P/E before price: "Price / earnings ratio" names the multiple, not the share price.
-    ("pe", r"p\s*/\s*e\b|price\s*/\s*earnings?|price to earnings?", "multiple"),
+    ("pe", r"p\s*/\s*e\b|\bpe\b|price\s*/\s*earnings?|price to earnings?", "multiple"),
     ("price", r"closing|price|cmp", "rupee"),
     ("eps_basic", r"basic", "rupee"),
     ("eps_diluted", r"diluted", "rupee"),
@@ -58,17 +59,18 @@ DATE_COLUMNS: tuple[tuple[str, str, Unit], ...] = (
 WEIGHTED = {"eps_basic": "weighted_average_eps_basic", "eps_diluted": "weighted_average_eps_diluted",
             "ronw_reported": "weighted_average_ronw"}
 
-_HEADER_KEYS = ("revenue", "sales", "face", "closing", "cmp", "p/e", "eps", "ronw", "nav")
+_HEADER_KEYS = ("revenue", "sales", "face", "closing", "cmp", "p/e", "pe ratio", "eps", "ronw", "nav")
 _NA = {"na", "n.a.", "n.a", "nil", "-", "–", "—", "n/a"}
 _UNIT_HEADING = re.compile(r"^\(?\s*(?:in\s+)?(?:₹|rs\.?|inr|%)\s*\)?\s*[#*^$]*$", re.I)  # only a unit
 _GAP = 8.0  # points between header words that belong to different columns
 _REACH = 6.0  # a token may sit this far outside its column's header span
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
            "november", "december"]
-_DATE_ROW = re.compile(r"^(?:as (?:on|at) )?"
-                       r"(?:(?:for )?(?:the )?(?:(?:three|six|nine|3|6|9)[- ]months?(?: period)?|period|quarter)"
-                       r" ended,? )?"
-                       r"(?P<month>[A-Za-z]+) (?P<day>\d{1,2}),? (?P<year>\d{4})\b", re.I)
+_DATE_ROW = re.compile(r"^(?:\(?[a-h]\) )?"
+                       r"(?:net asset value(?: \(nav\))? per (?:equity )?share )?(?:nav )?(?:stub )?(?:as (?:on|at) )?"
+                       r"(?:(?:for )?(?:the )?(?:(?:two|three|six|nine|ten|\d{1,2})[- ]months?(?: period)?|period"
+                       r"|quarter|(?:financial |fiscal )?year) end(?:ed|ing)(?: on)?,? )?"
+                       r"(?P<month>[A-Za-z]+) (?P<day>\d{1,2})(?:, ?| )(?P<year>\d{4})\b", re.I)
 # "Fiscal 2026", "Financial Year 2026", "FY 2026": a year ending 31 March.
 _FISCAL_ROW = re.compile(r"^(?:as (?:on|at) |for )?(?:fiscal(?: year)?|financial year|fy)\s*(?:ended\s+)?"
                          r"(?:march 31,?\s*)?(?P<year>\d{4})\b", re.I)
@@ -76,7 +78,7 @@ _WEIGHTED_ROW = re.compile(r"^weighted average\b", re.I)
 # A bare year ("2024 27.98 1") is a row only under a column headed "Fiscal" / "Financial Year".
 _BARE_YEAR_ROW = re.compile(r"^(?P<year>(?:19|20)\d{2})\b(?!\s*[-–]\s*\d)")
 _FISCAL_HEADING = re.compile(r"^(?:fiscal|financial year|fy)\b(?!\s*\d)", re.I)
-_END_OF_TABLE = re.compile(r"^(?:source|notes?\b|\(\w{1,4}\)|\d{1,2}\.|[#*%^])", re.I)
+_END_OF_TABLE = re.compile(r"^(?:source|notes?\b|\((?:\d{1,2}|[a-z]|[ivx]{1,4})\)|\d{1,2}\.(?!\d)|[#*%^])", re.I)
 _ISSUER = re.compile(r"\bour company\b|\bthe company\b|\bissuer\b", re.I)
 _LISTED_PEERS = re.compile(r"^\s*(?:listed\s+)?(?:industry\s+)?peers?\b", re.I)
 _ISSUER_YEAR = re.compile(r"source for our company.{0,160}?(?:financial year|fiscal(?: year)?)\s+(?:ended\s+)?"
@@ -181,8 +183,14 @@ def _key(text: str) -> str:
 # --- the peer comparison table ------------------------------------------------------------
 
 
+_SERIAL_HEADING = re.compile(r"^(?:s|sr|sl|serial)\b\.?\s*(?:n(?:o|umber)?\b\.?)?$|^no\.?$|^#$", re.I)
+
+
+_SERIAL = re.compile(r"^(?:\d{1,3}|[A-Za-z]{1,2})[.)]{0,2}$")
+
+
 def _is_peer_header(text: str) -> bool:
-    return bool(re.search(r"name|compan(?:y|ies)", text)) and sum(k in text for k in _HEADER_KEYS) >= 4
+    return bool(re.search(r"name|compan(?:y|ies)|^particulars\b", text)) and sum(k in text for k in _HEADER_KEYS) >= 4
 
 
 def _peer_header_line(lines: Sequence[list[Word]]) -> int | None:
@@ -262,6 +270,15 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
         return None
     start, span = found
     groups = _cluster([w for line in lines[start:start + span] for w in line])
+    if len(groups) > 4 and _SERIAL_HEADING.match(groups[0].text) and re.search(r"name|compan", groups[1].text, re.I):
+        # "S. No. | Name of the Company | ...": the serial numbers are not names, so the column is
+        # left out and the table starts at the names.
+        edge = groups[1].x0 - 2
+        top = lines[start][0].bbox[1] - 1
+        lines = group_rows([w for w in page.words if w.bbox[1] < top or w.bbox[2] > edge 
+                            or not _SERIAL.match(w.text)])
+        groups = groups[1:]
+        start = next(i for i, ln in enumerate(lines) if ln[0].bbox[1] >= top)
     if len(groups) < 4:
         return None
     name_group = groups[0]
@@ -292,8 +309,20 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
     # left of the heading, the name column runs from the rows' left edge to the next column.
     below = lines[start + span:start + span + 12]
     if len(groups) > 1:
-        rows_left = [ln for ln in below if sum(bool(_cell(w.text)[0]) for w in ln) >= 3
+        def has_figures(ln: list[Word]) -> bool:
+            return sum(bool(_cell(w.text)[0]) for w in ln) >= 3
+
+        def beside_figures(ln: list[Word]) -> bool:  # a name line just above or below its row's figures
+            return all(w.bbox[2] < groups[1].x0 for w in ln) and any(
+                has_figures(o) and abs(o[0].bbox[1] - ln[0].bbox[1]) <= 8 for o in below)
+
+        rows_left = [ln for ln in below if (has_figures(ln) or beside_figures(ln))
                      and ln[0].bbox[2] < groups[1].x0 and ln[0].bbox[0] < name_group.x0 - _REACH]
+        # A long name runs on to the right of the short heading over it.
+        rows_right = [w for ln in below if has_figures(ln) and name_group.holds(ln[0]) for w in ln
+                      if name_group.x1 + _REACH < w.bbox[2] < groups[1].x0 and not _cell(w.text)[0]]
+        if rows_right:
+            name_group.x1 = groups[1].x0 - _REACH
         if rows_left:
             name_group.x0 = min(name_group.x0, min(ln[0].bbox[0] for ln in rows_left))
             name_group.x1 = max(name_group.x1, groups[1].x0 - _GAP)
@@ -332,6 +361,8 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
             kind = kinds.get(groups.index(g))
             if kind in (None, "name", "basis") or kind in cells:
                 continue
+            if w.text.endswith("%") and kind != "ronw":
+                continue  # a percentage beside a blank P/E is the RoNW of the next column
             is_value, value = _cell(w.text)
             if is_value:
                 cells[kind] = (w, value)
@@ -383,7 +414,7 @@ def read_peer_table(page: Page, first_page: bool = True) -> PeerTable | None:
     while i < len(lines):
         line = lines[i]
         text = " ".join(w.text for w in line)
-        if line[0].bbox[0] < name_group.x0 - 6 or _END_OF_TABLE.match(text):
+        if (line[0].bbox[0] < name_group.x0 - 6 and not _LISTED_PEERS.match(text)) or _END_OF_TABLE.match(text):
             break
         if i in to_next:
             carried += line
@@ -462,13 +493,17 @@ def _period(month: str, year: str) -> str | None:
     return f"FY{int(year) % 100:02d}" if idx == 3 else f"{_MONTHS[idx - 1][:3].title()}-{year}"
 
 
+_DAY_FIRST = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)? ([A-Z][a-z]{2,8}),? (\d{4})\b")  # "31st March, 2026"
+
+
 def _date_rows(page: Page) -> list[tuple[int, str | None, bool, list[Word]]]:
     """(line index, period or None for a weighted-average row, is_weighted, value words)."""
     out = []
     fiscal_column = False  # the table above is headed "Fiscal": its rows are bare years
     for i, line in enumerate(group_rows(page.words)):
-        text = " ".join(w.text for w in line)
-        if _FISCAL_HEADING.match(text):
+        # The three words keep their places, so the figures after them are still found by position.
+        text = _DAY_FIRST.sub(r"\2 \1, \3", " ".join(w.text for w in line))
+        if _FISCAL_HEADING.match(text) and not _DATE_ROW.match(text):
             fiscal_column = True
             continue
         bare = _BARE_YEAR_ROW.match(text) if fiscal_column else None
@@ -487,7 +522,12 @@ def _date_rows(page: Page) -> list[tuple[int, str | None, bool, list[Word]]]:
             n_label = len(m.group(0).split())
             out.append((i, period, False, line[n_label:]))
         elif _WEIGHTED_ROW.match(text):
-            out.append((i, None, True, line[2:]))
+            words = line[2:]
+            # "Weighted Average (of the above three years) 6.92": the figures follow the bracket
+            if words and words[0].text.startswith("(") and not _cell(words[0].text)[0]:
+                end = next((k for k, w in enumerate(words) if w.text.endswith(")")), None)
+                words = words[end + 1:] if end is not None else words
+            out.append((i, None, True, words))
     return out
 
 
@@ -526,6 +566,14 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
             text = " ".join(w.text for w in lines[j]).lower()
             if any(re.search(p, text) for _, p, _ in DATE_COLUMNS) or "weight" in text:
                 header = _cluster(lines[j])
+                if j > 0 and re.search(r"\beps\b", text) and not re.search(r"basic|diluted", text) \
+                        and j - 1 not in row_lines and len(lines[j - 1]) <= 8:
+                    # The heading wraps: "Basic & Diluted" above "EPS (in ₹)"; the line above belongs
+                    # to the column it stands over.
+                    for w in lines[j - 1]:
+                        over = next((g for g in header if w.bbox[0] < g.x1 and w.bbox[2] > g.x0), None)
+                        if over is not None and 0 < lines[j][0].bbox[1] - w.bbox[1] <= 18:
+                            over.take(w)
                 break
         if header is None and previous is not None and first <= previous[0] + 2:
             header = previous[1]  # rows after a mid-table weighted-average row keep the table's heading
@@ -546,7 +594,7 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
             return g
 
         with_values = {header.index(g) for _, _, _, words in table for w in words
-                       if _cell(w.text)[0] and (g := column(w, words)) is not None}
+                       if _cell(w.text)[0] and (g := column(w, words)) is not None} - {weight_group}
         for gi, g in enumerate(header):
             text = g.text.lower()
             if gi == weight_group:
@@ -565,13 +613,23 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
                         break
         if not kinds:
             continue
+        # One value column beside the weights: a row with a single figure (the weighted average, a
+        # stub period) can only hold that column's figure, however far from its heading it is set.
+        only = next(iter(kinds)) if weight_group is not None and len(header) == 3 and len(kinds) == 1 else None
         for li, period, weighted, words in table:
+            figures = [w for w in words if _cell(w.text)[0] and _cell(w.text)[1] is not None]
             quote = " ".join(w.text for w in lines[li])[:500]
+            blank = any(_cell(w.text) == (True, None) for w in words)  # "NA 1": the figure is not stated
             for w in words:
                 is_value, value = _cell(w.text)
-                if not is_value or value is None:
-                    continue
+                if not is_value or value is None or re.fullmatch(r"20\d\d[*#^]*", w.text):
+                    continue  # no figure, or the year of a date that wraps ("June 30," over "2026")
                 g = _nearest(header, w) if weight_group is not None else column(w, words)
+                if only is not None and len(figures) == 1 and not blank:
+                    g = header[only]
+                elif only is not None and len(figures) == 2:  # both columns filled: left to right
+                    left, right = sorted((only, weight_group))
+                    g = header[left] if w is figures[0] else header[right]
                 if g is None and weight_group == len(header) - 1 and w.bbox[0] > header[-1].x1 \
                         and re.fullmatch(r"\d", w.text.strip()):
                     g = header[-1]  # a single-digit weight printed at the far right, past its "Weight" heading
@@ -601,6 +659,17 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
 def _issuer_year(page: Page) -> str | None:
     m = _ISSUER_YEAR.search(" ".join(page.lines))
     return f"FY{int(m.group('year')) % 100:02d}" if m else None
+
+
+def _elsewhere(pages: Sequence[Page]) -> list[Page]:
+    """Where the chapter really stands when the contents page gives a wrong page number: the page with
+    its first table (weighted average EPS) and the two after it."""
+    for i, p in enumerate(pages):
+        text = " ".join(p.lines)
+        if re.search(r"weighted average", text, re.I) and re.search(r"\bweights?\b", text, re.I) \
+                and re.search(r"1\.? (?:restated )?basic.{0,40}(?:earnings?.{0,25}per|eps)", text, re.I):
+            return list(pages[i:i + 3])
+    return []
 
 
 def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTables:
@@ -659,6 +728,15 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
                 if not text:
                     continue
                 out.text_results.append(_text_result(f"peer_{r.index:02d}_{suffix}", text, r, chapter))
+    # A second reader, line by line, for the dates and figures the column reader left out.
+    rows = read_ratio_rows(chapter, SECTION)
+    have = {(name, c.period) for name, found in out.candidates.items() for c in found}
+    if not any(name in ("eps_basic", "ronw_reported", "nav_per_share") for name, _ in have) and not rows.candidates:
+        rows = read_ratio_rows(_elsewhere(pages), SECTION)
+    for c in rows.candidates:
+        if (c.field, c.period) not in have:
+            out.add(c)
+    out.weights = {**rows.weights, **out.weights}
     n = max((r.index for r in out.peers), default=0)
     out.specs = peer_specs(n)
     out.text_specs = [FieldSpec(id=f"peer_{i:02d}_{s}", kind="basis", unit="rupee", criticality="non_critical",
@@ -669,6 +747,10 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
 _NOTE_MARKS = re.compile(r"[\s*#^@$]+$")  # footnote marks after a name: "Ahluwalia Contracts India Ltd**"
 # A name that starts in the middle, or runs on past its legal ending into the next one.
 _BROKEN_NAME = re.compile(r"^(?:&|and\b|Ltd\b|Limited\b|Sons\b)|\b(?:Limited|Ltd)\b[.*#^@\s]*\s(?!\()\w", re.I)
+
+
+# A serial number or a basis on its own ("2", "(Consolidated)") is a cell read from the wrong column.
+_NOT_A_NAME = re.compile(r"^[^A-Za-z]*(?:[A-Za-z]{1,2}[^A-Za-z]*)?$|^\W*(?:consolidated|standalone)\W*$", re.I)
 
 
 def _text_result(fld: str, text: str, row: PeerRow, chapter: Sequence[Page]) -> FieldResult:
@@ -682,6 +764,9 @@ def _text_result(fld: str, text: str, row: PeerRow, chapter: Sequence[Page]) -> 
     if fld.endswith("_name") and _BROKEN_NAME.search(text):
         return FieldResult(fld, None, text, Unit.TEXT, Confidence.AMBER, ValidationStatus.NEEDS_REVIEW, [src],  # type: ignore[arg-type]
                            ["anchor"], ["name: reads like parts of two names; a person checks it"])
+    if fld.endswith("_name") and _NOT_A_NAME.match(text):
+        return FieldResult(fld, None, text, Unit.TEXT, Confidence.AMBER, ValidationStatus.NEEDS_REVIEW, [src],  # type: ignore[arg-type]
+                           ["anchor"], ["name: not a company name; a person checks it"])
     if elsewhere:
         return FieldResult(fld, None, text, Unit.TEXT, Confidence.GREEN, ValidationStatus.VERIFIED, [src],  # type: ignore[arg-type]
                            ["anchor", f"agreement: also printed on page{'s' if len(elsewhere) > 1 else ''} "
@@ -736,6 +821,10 @@ def finish_basis(results: list[FieldResult], tables: BasisTables) -> None:
         computed = (pr[0] / ep[0]).quantize(q)
         _record(by, [pe, price, eps], None, f"peer P/E = closing price / diluted EPS ({p.name})",
                 abs(computed - stated[0]) <= q, f"computed {computed} vs stated {stated[0]}")
+    # A peer whose P/E the RHP prints as NA (a loss) is not in its average, highest or lowest.
+    stated_na = {f for f in pe_fields if (r := by.get((f, None))) is not None and r.value is None
+                 and r.status is ValidationStatus.MISSING and (r.note or "").startswith("printed as")}
+    pe_fields = [f for f in pe_fields if f not in stated_na]
     pes = [_value(by, f) for f in pe_fields]
     if pes and all(v is not None for v in pes):
         values = [v[0] for v in pes if v is not None]
@@ -748,7 +837,11 @@ def finish_basis(results: list[FieldResult], tables: BasisTables) -> None:
                 continue
             q = Decimal(1).scaleb(-_places(stated[0]))
             computed = Decimal(fn(values)).quantize(q)
-            _record(by, [fld, *pe_fields], None, name, abs(computed - stated[0]) <= q,
+            ok = abs(computed - stated[0]) <= q
+            # Each P/E proved on its own (price / EPS) is read rightly: then the RHP's stated average
+            # does not follow from its own table, and only that figure needs a person.
+            proved = all(by[(f, None)].confidence is Confidence.GREEN for f in pe_fields)
+            _record(by, [fld] if proved and not ok else [fld, *pe_fields], None, name, ok,
                     f"computed {computed} vs stated {stated[0]}")
     for key, target in WEIGHTED.items():  # weighted average = sum(value x weight) / sum(weights)
         stated = _value(by, target)

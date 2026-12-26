@@ -28,16 +28,22 @@ from capcheck.extract.anchor import (
 )
 from capcheck.extract.basis import BasisStatement, find_basis_statement
 from capcheck.extract.basis_tables import finish_basis, read_basis_tables
-from capcheck.extract.candidates import FieldSpec, extract_candidates, text_key
+from capcheck.extract.candidates import FieldSpec, extract_candidates, page_tables, text_key
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
+from capcheck.extract.objects import read_objects
 from capcheck.extract.passages import read_passages
+from capcheck.extract.risks import read_risks
+from capcheck.extract.second_printing import confirm_anchor_date, confirm_elsewhere, confirm_timetable
+from capcheck.extract.second_reader import confirm_with_second_reader, ruled_tables
 from capcheck.extract.verify import OCR_ONLY, FieldResult, comparable, mark_ocr, to_records, verify
 from capcheck.llm.background import to_fields, topics_with_material, write_background
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
 from capcheck.llm.label_check import ask, downgrade_latest, items_from_map, label_map_for
+from capcheck.pdf.model import Page
 from capcheck.pdf.ocr import OCREngine, TesseractEngine, tesseract_version
 from capcheck.pdf.pymupdf_backend import PyMuPDFBackend
 from capcheck.pdf.sections import SectionMap, locate_sections
+from capcheck.pipeline.settle import settle
 from capcheck.review import reviewed_by_person
 
 log = logging.getLogger(__name__)
@@ -57,6 +63,7 @@ class Analysis:
     anchor_tables: list[AnchorTable] = field(default_factory=list)
     pages_read_by_ocr: list[int] = field(default_factory=list)
     ocr_engine: str | None = None
+    candidates: dict = field(default_factory=dict, repr=False)  # every reading considered, for error analysis
 
     def summary(self) -> dict:
         tiers = Counter(r.confidence.value for r in self.results)
@@ -97,19 +104,35 @@ def default_ocr() -> OCREngine | None:
                            tessdata_dir=s.tessdata_dir)
 
 
+def read_pages(data: bytes, ocr: OCREngine | None | _FromSettings = FROM_SETTINGS) -> list[Page]:
+    engine = default_ocr() if isinstance(ocr, _FromSettings) else ocr
+    with PyMuPDFBackend(data, ocr=engine) as backend:
+        return [backend.read_page(i) for i in range(backend.page_count())]
+
+
 def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None,
                 ocr: OCREngine | None | _FromSettings = FROM_SETTINGS) -> Analysis:
     started = time.perf_counter()
-    engine = default_ocr() if isinstance(ocr, _FromSettings) else ocr
-    with PyMuPDFBackend(data, ocr=engine) as backend:
-        pages = [backend.read_page(i) for i in range(backend.page_count())]
+    analysis = analyse_pages(read_pages(data, ocr), doc_type, rules, data)
+    analysis.seconds = time.perf_counter() - started
+    return analysis
+
+
+def analyse_pages(pages: list[Page], doc_type: str = "rhp", rules: RuleSet | None = None,
+                  data: bytes | None = None) -> Analysis:
+    """data: the PDF itself, for the independent second reader; without it that reader does not run."""
+    started = time.perf_counter()
     version, specs = specs_for(doc_type, rules)
     if doc_type in {"rhp", "drhp"}:
         sections = locate_sections(pages)
         basis = find_basis_statement(pages, sections)
     else:  # short documents (price band advertisement): no contents page, search every page
         sections, basis = SectionMap([], 0, 0), None
-    candidates = extract_candidates(pages, sections, specs, tables_anywhere=doc_type == "abridged_prospectus")
+    tables_on = page_tables(pages)
+    candidates = extract_candidates(pages, sections, specs, tables_anywhere=doc_type == "abridged_prospectus",
+                                    tables_on=tables_on)
+    if basis is not None and basis.other_set:  # the statements printed a second time, standalone
+        candidates = {name: [c for c in found if c.page not in basis.other_set] for name, found in candidates.items()}
     tables: list[AnchorTable] = []
     if doc_type == "anchor_letter":  # one field per cell of the allocation table, read from its geometry
         tables = read_anchor_tables(pages)
@@ -132,10 +155,24 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
         results += basis_tables.text_results
         specs = [*specs, *basis_tables.text_specs]
         finish_basis(results, basis_tables)
+    if doc_type in {"rhp", "drhp"}:
+        confirm_elsewhere(results, specs, pages, tables_on)
+        confirm_timetable(results)
+        confirm_anchor_date(results, pages)
+        if data is not None:
+            confirm_with_second_reader(results, specs, basis_tables, ruled_tables(data))
     if doc_type in {"rhp", "drhp"}:  # verbatim prose and people for the IC note
         prose = read_passages(pages, sections)
         results += prose.results
         specs = [*specs, *prose.specs]
+        # A director's number printed again beside the same name, where the table wraps the name.
+        numbers = [r for r in prose.results if r.field.startswith("director_") and r.field.endswith("_din")]
+        names = [r for r in prose.results if r.field.startswith("director_") and r.field.endswith("_name")
+                 and r.confidence is Confidence.GREEN]
+        confirm_elsewhere([*names, *numbers], prose.specs, pages, tables_on)
+        for listed in (read_risks(pages, sections), read_objects(pages, sections)):  # numbered lists, as printed
+            results += listed.results
+            specs = [*specs, *listed.specs]
     mark_ocr(results, pages)  # after every check: a value read by OCR is held at AMBER
     scanned = [p.number for p in pages if p.ocr]
     return Analysis(
@@ -145,6 +182,7 @@ def analyse_pdf(data: bytes, doc_type: str = "rhp", rules: RuleSet | None = None
         hidden_text_pages=[p.number for p in pages if p.hidden],
         specs=list(specs), anchor_tables=tables,
         pages_read_by_ocr=scanned, ocr_engine=next((p.ocr_engine for p in pages if p.ocr), None),
+        candidates=candidates,
     )
 
 
@@ -351,6 +389,7 @@ def run_job(job_id: UUID, *, repo, store, audit,
             records = [r for r in records if r.status is not ValidationStatus.MISSING]
         records = keep_stated_values(repo, doc.ipo_id, records)
         records = respect_reviews(repo, doc.ipo_id, cross_check_documents(repo, doc.ipo_id, records))
+        records = settle(repo, doc.ipo_id, records)
         repo.add_fields(records, reason=f"extraction job {job_id}")
         label_map = label_map_for(analysis.results, specs)
         if not ai_check_enabled():

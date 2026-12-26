@@ -1,0 +1,71 @@
+# Answer key: Aegeus Technologies Limited, Red Herring Prospectus (dated July 27, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_aegeus.pdf
+doc_type: rhp
+sha256: dd32b40b217f61817d8191e6d3f0e6d64766b3e1fc5febcda5c1882888ff0947
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 66,
+     values: {FY26: "4093.69", FY25: "2189.01", FY24: "1527.39"}}
+  - {field: other_income, unit: INR lakh, page: 66,
+     values: {FY26: "27.81", FY25: "0.97", FY24: "0.99"}}
+  - {field: total_income, unit: INR lakh, page: 66,
+     values: {FY26: "4121.50", FY25: "2189.98", FY24: "1528.38"}}
+  - {field: finance_costs, unit: INR lakh, page: 66,
+     values: {FY26: "134.68", FY25: "99.94", FY24: "47.13"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 66,
+     values: {FY26: "35.86", FY25: "35.24", FY24: "31.45"}}
+  - {field: total_expenses, unit: INR lakh, page: 66,
+     values: {FY26: "3579.97", FY25: "2000.34", FY24: "1436.43"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 66,
+     values: {FY26: "541.53", FY25: "189.64", FY24: "91.95"}}
+  - {field: pat, unit: INR lakh, page: 66,
+     values: {FY26: "401.77", FY25: "139.18", FY24: "92.87"}}
+  - {field: eps_basic, unit: INR, page: 66,
+     values: {FY26: "6.57", FY25: "2.40", FY24: "1.68"}}
+  - {field: eps_diluted, unit: INR, page: 66,
+     values: {FY26: "6.57", FY25: "2.40", FY24: "1.68"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 65,
+     values: {FY26: "611.62", FY25: "611.62", FY24: "1.57"}}
+  - {field: other_equity, unit: INR lakh, page: 65,
+     values: {FY26: "928.44", FY25: "530.02", FY24: "581.70"}}
+  - {field: total_equity, unit: INR lakh, page: 65,
+     values: {FY26: "1540.06", FY25: "1141.64", FY24: "583.27"}}
+  - {field: total_assets, unit: INR lakh, page: 65,
+     values: {FY26: "3935.80", FY25: "2208.94", FY24: "1355.73"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 65,
+     values: {FY26: "310.45", FY25: "236.55", FY24: "120.45"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 65,
+     values: {FY26: "882.12", FY25: "173.31", FY24: "295.62"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 65,
+     values: {FY26: "35.45", FY25: "165.85", FY24: "25.47"}}
+  - {field: ronw_reported, unit: percent, page: 121,
+     values: {FY26: "29.93", FY25: "16.14", FY24: "19.20"}}
+  - {field: nav_per_share, unit: INR, page: 121,
+     values: {FY26: "25.18", FY25: "18.67", FY24: "4732.45"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 120, value: "4.36"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 120, value: "4.36"}
+  - {field: weighted_average_ronw, unit: percent, page: 121, value: "23.55"}
+  - {field: fresh_issue_shares, unit: count, page: 62, value: "2258400"}
+  - {field: issued_capital_shares, unit: count, page: 62, value: "6116193"}
+  - {field: post_offer_shares, unit: count, page: 62, value: "8374593"}
+  - {field: face_value, unit: INR, page: 2, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74999KA2017PLC102441"}
+  - {field: registrar, unit: text, page: 1, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Turnaround Corporate Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-08-03"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-08-04"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-08-06"}

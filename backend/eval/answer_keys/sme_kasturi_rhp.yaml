@@ -1,0 +1,70 @@
+# Answer key: Kasturi Metal Composite Limited, Red Herring Prospectus (dated January 19, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_kasturi.pdf
+doc_type: rhp
+sha256: f234a52dadfb5b373c5466e749c64869533c333016daf37d0cb89092722bef13
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2025: consolidated
+  FY25: consolidated
+  FY24: consolidated
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 59,
+     values: {Sep-2025: "3203.98", FY25: "5697.22", FY24: "4974.55", FY23: "3711.94"}}
+  - {field: other_income, unit: INR lakh, page: 59,
+     values: {Sep-2025: "24.69", FY25: "24.29", FY24: "45.77", FY23: "25.36"}}
+  - {field: total_income, unit: INR lakh, page: 59,
+     values: {Sep-2025: "3228.67", FY25: "5721.51", FY24: "5020.32", FY23: "3737.30"}}
+  - {field: finance_costs, unit: INR lakh, page: 59,
+     values: {Sep-2025: "64.42", FY25: "127.92", FY24: "113.53", FY23: "93.99"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 59,
+     values: {Sep-2025: "78.67", FY25: "167.79", FY24: "140.79", FY23: "133.04"}}
+  - {field: total_expenses, unit: INR lakh, page: 59,
+     values: {Sep-2025: "2856.35", FY25: "5417.99", FY24: "4683.74", FY23: "3537.53"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 59,
+     values: {Sep-2025: "372.32", FY25: "303.52", FY24: "336.58", FY23: "199.77"}}
+  - {field: pat, unit: INR lakh, page: 59,
+     values: {Sep-2025: "246.88", FY25: "207.37", FY24: "235.14", FY23: "149.22"}}
+  - {field: eps_basic, unit: INR, page: 59,
+     values: {Sep-2025: "3.18", FY25: "2.86", FY24: "3.40", FY23: "2.18"}}
+  - {field: eps_diluted, unit: INR, page: 59,
+     values: {Sep-2025: "3.18", FY25: "2.86", FY24: "3.40", FY23: "2.18"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 58,
+     values: {Sep-2025: "764.32", FY25: "764.32", FY24: "101.03", FY23: "79.12"}}
+  - {field: other_equity, unit: INR lakh, page: 58,
+     values: {Sep-2025: "1254.72", FY25: "1011.81", FY24: "1127.62", FY23: "623.65"}}
+  - {field: total_assets, unit: INR lakh, page: 58,
+     values: {Sep-2025: "4443.48", FY25: "3556.89", FY24: "3344.56", FY23: "2170.97"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 58,
+     values: {Sep-2025: "288.57", FY25: "184.80", FY24: "290.73", FY23: "378.21"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 58,
+     values: {Sep-2025: "1139.46", FY25: "1130.17", FY24: "892.56", FY23: "599.50"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 58,
+     values: {Sep-2025: "19.08", FY25: "273.82", FY24: "16.54", FY23: "52.21"}}
+  - {field: ronw_reported, unit: percent, page: 102,
+     values: {Sep-2025: "12.03", FY25: "11.54", FY24: "18.98", FY23: "21.23"}}
+  - {field: nav_per_share, unit: INR, page: 102,
+     values: {Sep-2025: "26.42", FY25: "24.79", FY24: "17.91", FY23: "10.25"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 101, value: "2.93"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 101, value: "2.93"}
+  - {field: weighted_average_ronw, unit: percent, page: 102, value: "15.64"}
+  - {field: fresh_issue_shares, unit: count, page: 90, value: "2752000"}
+  - {field: issued_capital_shares, unit: count, page: 56, value: "7643212"}
+  - {field: post_offer_shares, unit: count, page: 56, value: "10395212"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U65465MH2005PLC157553"}
+  - {field: registrar, unit: text, page: 1, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Hem Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-01-23"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-01-27"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-01-29"}

@@ -4,7 +4,7 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "../api";
 import { useUser } from "../auth";
 import type {
-  AnalystInputs, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, Holding, InputsOut, LimitResult, LimitsBook,
+  AnalystInputs, PastOutcome, TrackRecord, AnchorAnalysis, AnchorCheck, BandPrinted, ComplianceTest, Holding, InputsOut, LimitResult, LimitsBook,
   PolicyResult, PriceBand, RuleStatus,
 } from "../types";
 import type { ValMetric, Valuation } from "../types";
@@ -775,6 +775,52 @@ function CheckLine({ c }: { c: AnchorCheck }) {
   );
 }
 
+/** The past record of this issue's anchor houses, always next to the result of the whole sample. */
+function AnchorRecord({ ipoId }: { ipoId: string }) {
+  const q = useQuery({ queryKey: ["anchor-record", ipoId], queryFn: () => api.get<TrackRecord>(`/api/ipos/${ipoId}/anchor/record`) });
+  const r = q.data;
+  if (!r?.available) return null;
+  const pct = (v: string | null) => (v === null ? "—" : `${Number(v) > 0 ? "+" : ""}${fmt(v, 1)}%`);
+  const seen = r.houses.filter((h) => h.outcome);
+  const later = (o: PastOutcome, days: number) => o.later.find((h) => h.days === days && h.ipos > 0);
+  const cells = (o: PastOutcome) => {
+    const h = later(o, 90);
+    return (
+      <>
+        <td className="num">{o.ipos}</td><td className="num">{pct(o.median_gain_pct)}</td>
+        <td className="num">{pct(later(o, 30)?.median_change_pct ?? null)}</td><td className="num">{pct(h?.median_change_pct ?? null)}</td>
+        <td className="num" title={h?.beat_low_pct && h.beat_high_pct
+          ? `With so few IPOs the true share could be ${fmt(h.beat_low_pct, 0)}% to ${fmt(h.beat_high_pct, 0)}%` : undefined}>
+          {h?.compared ? `${h.beat_index} of ${h.compared}` : "—"}</td>
+      </>
+    );
+  };
+  return (
+    <div className="ab-record">
+      <h4>How past IPOs did with these anchors</h4>
+      <p className="small muted">{r.sample.ipos} past IPOs whose anchors are known, listed {r.first_listed?.slice(0, 4)} to{" "}
+        {r.last_listed?.slice(0, 4)}{r.as_of ? ", all before this issue opened" : ""}. The large houses are in most IPOs, so compare
+        each row with the last two.</p>
+      <table className="ab-table">
+        <thead><tr><th>Anchor house</th><th className="num">Share of this book</th><th className="num">Past IPOs</th>
+          <th className="num">Median at opening</th><th className="num">After 30 days</th><th className="num">After 90 days</th>
+          <th className="num">Beat the index in 90 days</th></tr></thead>
+        <tbody>
+          {seen.map((h) => (
+            <tr key={h.house} title={h.named_in.join(", ")}>
+              <td>{h.house}</td><td className="num">{fmt(h.book_pct, 1)}%</td>{cells(h.outcome!)}
+            </tr>
+          ))}
+          <tr className="ab-all"><td>All past IPOs with known anchors</td><td className="num">—</td>{cells(r.sample)}</tr>
+          <tr className="ab-all"><td>Every past IPO on file</td><td className="num">—</td>{cells(r.every_ipo)}</tr>
+        </tbody>
+      </table>
+      <details className="ab-rules"><summary>What this record does not show</summary>
+        <ul>{r.limits.map((l) => <li key={l}>{l}</li>)}</ul></details>
+    </div>
+  );
+}
+
 /** The anchor book from the allocation letter: rows, concentration, the letter's own split
  *  recomputed, and the issue split checked against the RHP. Categories are the letter's. */
 function AnchorBook({ ipoId }: { ipoId: string }) {
@@ -864,6 +910,8 @@ function AnchorBook({ ipoId }: { ipoId: string }) {
           ))}
         </tbody>
       </table>
+
+      <AnchorRecord ipoId={ipoId} />
 
       <details className="ab-rules">
         <summary>How investors are categorised</summary>

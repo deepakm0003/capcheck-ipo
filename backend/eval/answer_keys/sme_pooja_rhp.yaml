@@ -1,0 +1,72 @@
+# Answer key: Pooja Logistics Limited, Red Herring Prospectus (dated September 17, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_pooja.pdf
+doc_type: rhp
+sha256: e53f1eb90eb8850c6ef9f84a03d444052eba13d186fc62d02b2a82a1a866c847
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 68,
+     values: {FY26: "16570.10", FY25: "14877.10", FY24: "12375.26"}}
+  - {field: other_income, unit: INR lakh, page: 68,
+     values: {FY26: "206.58", FY25: "171.48", FY24: "138.92"}}
+  - {field: total_income, unit: INR lakh, page: 68,
+     values: {FY26: "16776.68", FY25: "15048.58", FY24: "12514.18"}}
+  - {field: finance_costs, unit: INR lakh, page: 68,
+     values: {FY26: "290.46", FY25: "215.30", FY24: "261.84"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 68,
+     values: {FY26: "1013.14", FY25: "801.72", FY24: "1034.58"}}
+  - {field: total_expenses, unit: INR lakh, page: 68,
+     values: {FY26: "15143.67", FY25: "13585.04", FY24: "11758.73"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 68,
+     values: {FY26: "1633.01", FY25: "1463.54", FY24: "755.45"}}
+  - {field: pat, unit: INR lakh, page: 68,
+     values: {FY26: "1233.98", FY25: "1102.23", FY24: "573.14"}}
+  - {field: eps_basic, unit: INR, page: 68,
+     values: {FY26: "12.00", FY25: "11.02", FY24: "5.73"}}
+  - {field: eps_diluted, unit: INR, page: 68,
+     values: {FY26: "12.00", FY25: "11.02", FY24: "5.73"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 67,
+     values: {FY26: "1043.80", FY25: "1000.00", FY24: "10.00"}}
+  - {field: other_equity, unit: INR lakh, page: 67,
+     values: {FY26: "3186.71", FY25: "1584.81", FY24: "1472.59"}}
+  - {field: total_assets, unit: INR lakh, page: 67,
+     values: {FY26: "9813.09", FY25: "7005.51", FY24: "5978.24"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 67,
+     values: {FY26: "2628.78", FY25: "1726.65", FY24: "1836.11"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 67,
+     values: {FY26: "1292.58", FY25: "1173.58", FY24: "1267.08"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 67,
+     values: {FY26: "410.94", FY25: "572.69", FY24: "72.54"}}
+  - {field: ronw_reported, unit: percent, page: 109,
+     values: {FY26: "36.21", FY25: "54.20", FY24: "47.92"}}
+  - {field: nav_per_share, unit: INR, page: 110,
+     values: {FY26: "40.53", FY25: "25.85", FY24: "14.83"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 108, value: "10.63"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 108, value: "10.63"}
+  - {field: weighted_average_ronw, unit: percent, page: 109, value: "44.16"}
+  - {field: peer_pe_highest, unit: x, page: 109, value: "11.93"}
+  - {field: peer_pe_lowest, unit: x, page: 109, value: "6.94"}
+  - {field: peer_average_pe, unit: x, page: 109, value: "9.44"}
+  - {field: fresh_issue_shares, unit: count, page: 99, value: "3846000"}
+  - {field: issued_capital_shares, unit: count, page: 65, value: "10438000"}
+  - {field: post_offer_shares, unit: count, page: 66, value: "14284000"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U60300DL2011PLC228491"}
+  - {field: registrar, unit: text, page: 4, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Share India Capital Services Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-09-22"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-23"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-25"}

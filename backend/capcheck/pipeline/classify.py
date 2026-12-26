@@ -46,7 +46,8 @@ _RULES: list[tuple[str, str, int | None, str]] = [
                    r"(basis (for|of) (the )?(issue|offer) price|key ratios)",
      20, "NSE ratios / basis of issue price"),
     ("abridged_prospectus", r"abridged prospectus", 60, "abridged prospectus"),
-    ("drhp", r"draft red herring prospectus", None, "draft red herring prospectus"),
+    # the first of the two names in the document: an RHP can mention its own draft later on
+    ("drhp", r"\A(?:(?!red herring prospectus).)*draft red herring prospectus", None, "draft red herring prospectus"),
     ("rhp", r"red herring prospectus", None, "red herring prospectus"),
     ("market_snapshot", r"chittorgarh|moneycontrol|ipo ?central|investorgain|market data snapshot", None,
      "market data site"),

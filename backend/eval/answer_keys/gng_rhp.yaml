@@ -1,0 +1,70 @@
+# Answer key: GNG Electronics Limited, Red Herring Prospectus (dated July 17, 2025).
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: gng.pdf
+doc_type: rhp
+sha256: 0a09c6d5371b61eadd02304c0dafe3e1e27cef67cee83ce06984d922f8914366
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY25: consolidated
+  FY24: consolidated
+  FY23: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 73,
+     values: {FY25: "14111.10", FY24: "11381.38", FY23: "6595.42"}}
+  - {field: other_income, unit: INR million, page: 73,
+     values: {FY25: "92.56", FY24: "56.59", FY23: "32.44"}}
+  - {field: total_income, unit: INR million, page: 73,
+     values: {FY25: "14203.67", FY24: "11437.97", FY23: "6627.86"}}
+  - {field: finance_costs, unit: INR million, page: 73,
+     values: {FY25: "383.50", FY24: "239.27", FY23: "118.41"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 73,
+     values: {FY25: "94.51", FY24: "36.54", FY23: "27.80"}}
+  - {field: total_expenses, unit: INR million, page: 73,
+     values: {FY25: "13420.23", FY24: "10864.74", FY23: "6273.67"}}
+  - {field: profit_before_tax, unit: INR million, page: 73,
+     values: {FY25: "783.43", FY24: "573.23", FY23: "354.19"}}
+  - {field: pat, unit: INR million, page: 73,
+     values: {FY25: "690.33", FY24: "523.05", FY23: "324.28"}}
+  - {field: eps_basic, unit: INR, page: 73,
+     values: {FY25: "7.09", FY24: "5.37", FY23: "3.33"}}
+  - {field: eps_diluted, unit: INR, page: 73,
+     values: {FY25: "7.09", FY24: "5.37", FY23: "3.33"}}
+  - {field: equity_share_capital, unit: INR million, page: 72,
+     values: {FY25: "194.27", FY24: "0.39", FY23: "0.39"}}
+  - {field: other_equity, unit: INR million, page: 72,
+     values: {FY25: "2070.28", FY24: "1631.02", FY23: "1115.56"}}
+  - {field: total_equity, unit: INR million, page: 72,
+     values: {FY25: "2271.29", FY24: "1635.80", FY23: "1118.26"}}
+  - {field: total_assets, unit: INR million, page: 72,
+     values: {FY25: "7194.61", FY24: "5858.24", FY23: "2855.02"}}
+  - {field: long_term_borrowings, unit: INR million, page: 72,
+     values: {FY25: "727.99", FY24: "81.77", FY23: "131.31"}}
+  - {field: short_term_borrowings, unit: INR million, page: 72,
+     values: {FY25: "3615.58", FY24: "3096.33", FY23: "1006.24"}}
+  - {field: ronw_reported, unit: percent, page: 106,
+     values: {FY25: "30.40", FY24: "31.96", FY23: "28.97"}}
+  - {field: nav_per_share, unit: INR, page: 106,
+     values: {FY25: "23.31"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 105, value: "5.89"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 105, value: "5.89"}
+  - {field: weighted_average_ronw, unit: percent, page: 106, value: "30.68"}
+  - {field: fresh_issue_shares, unit: count, page: 69, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 69, value: "2550000"}
+  - {field: issued_capital_shares, unit: count, page: 69, value: "97133880"}
+  - {field: post_offer_shares, unit: count, page: 69, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "2"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U72900MH2006PLC165194"}
+  - {field: registrar, unit: text, page: 2, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Motilal Oswal Investment Advisors Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2025-07-22"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2025-07-23"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2025-07-25"}

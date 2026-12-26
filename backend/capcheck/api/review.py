@@ -15,6 +15,7 @@ from capcheck.api.deps import AuditDep, CheckerDep, CheckpointsDep, MakerDep, Re
 from capcheck.domain.records import Criticality, ExtractedField
 from capcheck.policy.engine import load_policy
 from capcheck.review import (
+    MAX_BATCH,
     MAX_TEXT,
     ApprovalState,
     ReviewError,
@@ -22,6 +23,7 @@ from capcheck.review import (
     decide,
     make_submission,
     open_critical,
+    review_batch,
     review_field,
 )
 from capcheck.store.repo import AlreadyDecided, DecisionRecord, Repository, SubmissionRecord
@@ -81,6 +83,50 @@ def review(ipo_id: UUID, field_name: str, body: ReviewIn, repo: RepoDep, audit: 
                  after={"field": saved.field, "period": saved.period, "version": saved.version, "value": saved.value,
                         "action": body.action, "status": saved.status.value},
                  reason=saved.reason, version=saved.version)
+    return saved
+
+
+class BatchItem(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    field: str = Field(max_length=120)
+    period: str | None = Field(default=None, max_length=40)
+    expected_version: int = Field(ge=1)
+
+
+class BatchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[BatchItem] = Field(min_length=1, max_length=MAX_BATCH)
+
+
+@router.post("/ipos/{ipo_id}/fields-review", response_model=list[ExtractedField])
+def review_page(ipo_id: UUID, body: BatchIn, repo: RepoDep, audit: AuditDep, user: MakerDep) -> list[ExtractedField]:
+    """Confirm the values printed on one page together, after comparing them with that page; or
+    confirm together that the document does not print the values the reader did not find.
+    Every value gets its own version and its own audit entry, as if confirmed one by one."""
+    repo.get_ipo(ipo_id)
+    now = {(f.field, f.period): f for f in repo.latest_fields(ipo_id)}
+    keys = [(i.field, i.period) for i in body.items]
+    if len(set(keys)) != len(keys):
+        raise HTTPException(status_code=422, detail="the same value is listed twice")
+    if any(k not in now for k in keys):
+        raise HTTPException(status_code=404, detail="no such field for this IPO and period")
+    before = [now[k] for k in keys]
+    try:
+        new = review_batch(before, user=user.name, versions=[i.expected_version for i in body.items])
+    except ReviewError as exc:
+        raise _fail(exc) from exc
+    saved = repo.add_fields(new, reason=new[0].reason or "reviewed")
+    for old, s in zip(before, saved, strict=True):
+        audit.record(actor=user.name, role=user.role.value, action="field_reviewed", entity="ipo",
+                     entity_id=str(ipo_id),
+                     before={"field": old.field, "period": old.period, "version": old.version, "value": old.value,
+                             "confidence": old.confidence.value},
+                     after={"field": s.field, "period": s.period, "version": s.version, "value": s.value,
+                            "action": "accept" if s.value is not None else "not_in_document",
+                            "status": s.status.value, "together": len(saved)},
+                     reason=s.reason, version=s.version)
     return saved
 
 

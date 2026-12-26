@@ -1,0 +1,72 @@
+# Answer key: Seshaasai Technologies Limited, Red Herring Prospectus (dated September 16, 2025).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: seshaasai.pdf
+doc_type: rhp
+sha256: ef1a544310634911a045f3916275a08b3c199f9e0ac91624edf4d36572ed42ad
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY25: consolidated
+  FY24: consolidated
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 76,
+     values: {FY25: "14631.51", FY24: "15582.56", FY23: "11462.99"}}
+  - {field: other_income, unit: INR million, page: 76,
+     values: {FY25: "104.66", FY24: "114.15", FY23: "75.40"}}
+  - {field: total_income, unit: INR million, page: 76,
+     values: {FY25: "14736.17", FY24: "15696.71", FY23: "11538.39"}}
+  - {field: finance_costs, unit: INR million, page: 76,
+     values: {FY25: "342.95", FY24: "341.66", FY23: "319.97"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 76,
+     values: {FY25: "411.59", FY24: "358.47", FY23: "322.93"}}
+  - {field: total_expenses, unit: INR million, page: 76,
+     values: {FY25: "11787.06", FY24: "13366.74", FY23: "10107.02"}}
+  - {field: profit_before_tax, unit: INR million, page: 76,
+     values: {FY25: "2949.11", FY24: "2329.97", FY23: "1431.37"}}
+  - {field: pat, unit: INR million, page: 76,
+     values: {FY25: "2223.20", FY24: "1692.78", FY23: "1080.98"}}
+  - {field: eps_basic, unit: INR, page: 76,
+     values: {FY25: "15.06", FY24: "18.55", FY23: "12.17"}}
+  - {field: eps_diluted, unit: INR, page: 76,
+     values: {FY25: "15.06", FY24: "11.47", FY23: "7.32"}}
+  - {field: equity_share_capital, unit: INR million, page: 75,
+     values: {FY25: "1476.17", FY24: "1476.17", FY23: "888.17"}}
+  - {field: other_equity, unit: INR million, page: 75,
+     values: {FY25: "4905.22", FY24: "2864.29", FY23: "2012.91"}}
+  - {field: total_equity, unit: INR million, page: 75,
+     values: {FY25: "6381.39", FY24: "4340.46", FY23: "2901.08"}}
+  - {field: total_assets, unit: INR million, page: 75,
+     values: {FY25: "11603.86", FY24: "9584.07", FY23: "7825.42"}}
+  - {field: long_term_borrowings, unit: INR million, page: 75,
+     values: {FY25: "1333.65", FY24: "1319.85", FY23: "1064.31"}}
+  - {field: short_term_borrowings, unit: INR million, page: 75,
+     values: {FY25: "2195.24", FY24: "1887.67", FY23: "1761.95"}}
+  - {field: cash_and_bank_balances, unit: INR million, page: 75,
+     values: {FY25: "990.15", FY24: "781.44", FY23: "215.39"}}
+  - {field: ronw_reported, unit: percent, page: 116,
+     values: {FY25: "33.20", FY24: "36.36", FY23: "33.61"}}
+  - {field: nav_per_share, unit: INR, page: 116,
+     values: {FY25: "45.37"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 115, value: "15.74"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 115, value: "12.57"}
+  - {field: weighted_average_ronw, unit: percent, page: 116, value: "34.32"}
+  - {field: fresh_issue_shares, unit: count, page: 72, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 72, value: "7874015"}
+  - {field: issued_capital_shares, unit: count, page: 72, value: "150453300"}
+  - {field: post_offer_shares, unit: count, page: 72, value: "[●]"}
+  - {field: face_value, unit: INR, page: 72, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U21017MH1993PLC074023"}
+  - {field: registrar, unit: text, page: 3, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "IIFL Capital Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2025-09-22"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2025-09-23"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2025-09-25"}

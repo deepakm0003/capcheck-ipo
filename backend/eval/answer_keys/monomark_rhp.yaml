@@ -1,0 +1,73 @@
+# Answer key: Monomark Engineering (India) Limited, Red Herring Prospectus (dated November 21, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: monomark.pdf
+doc_type: rhp
+sha256: 57ff09c65274eec8ff510e4a2703e964b6e6b655371e02329122f774a35b1932
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 88,
+     values: {Jun-2026: "14231.73", FY26: "56188.89", FY25: "47503.19", FY24: "38985.95"}}
+  - {field: other_income, unit: INR lakh, page: 88,
+     values: {Jun-2026: "50.30", FY26: "285.49", FY25: "225.54", FY24: "228.46"}}
+  - {field: total_income, unit: INR lakh, page: 88,
+     values: {Jun-2026: "14282.03", FY26: "56474.38", FY25: "47728.73", FY24: "39214.41"}}
+  - {field: finance_costs, unit: INR lakh, page: 88,
+     values: {Jun-2026: "224.81", FY26: "851.81", FY25: "897.37", FY24: "749.52"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 88,
+     values: {Jun-2026: "198.13", FY26: "777.85", FY25: "682.62", FY24: "605.13"}}
+  - {field: total_expenses, unit: INR lakh, page: 88,
+     values: {Jun-2026: "13885.14", FY26: "52944.32", FY25: "45156.80", FY24: "37152.10"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 88,
+     values: {Jun-2026: "396.89", FY26: "3530.06", FY25: "2571.93", FY24: "2062.31"}}
+  - {field: pat, unit: INR lakh, page: 88,
+     values: {Jun-2026: "302.12", FY26: "2590.33", FY25: "1821.26", FY24: "1482.63"}}
+  - {field: eps_basic, unit: INR, page: 88,
+     values: {Jun-2026: "0.44", FY26: "3.84", FY25: "20.21", FY24: "16.45"}}
+  - {field: eps_diluted, unit: INR, page: 88,
+     values: {Jun-2026: "0.44", FY26: "3.84", FY25: "20.21", FY24: "16.45"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 86,
+     values: {Jun-2026: "6904.12", FY26: "6904.12", FY25: "901.26", FY24: "901.26"}}
+  - {field: other_equity, unit: INR lakh, page: 86,
+     values: {Jun-2026: "5027.96", FY26: "4769.91", FY25: "6424.55", FY24: "5109.54"}}
+  - {field: total_equity, unit: INR lakh, page: 86,
+     values: {Jun-2026: "11932.08", FY26: "11674.03", FY25: "7325.81", FY24: "6010.80"}}
+  - {field: total_assets, unit: INR lakh, page: 86,
+     values: {Jun-2026: "34929.54", FY26: "34219.33", FY25: "29352.42", FY24: "24081.21"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 86,
+     values: {Jun-2026: "1600.44", FY26: "1650.62", FY25: "789.17", FY24: "1415.49"}}
+  - {field: ronw_reported, unit: percent, page: 137,
+     values: {Jun-2026: "2.53", FY26: "22.19", FY25: "24.86", FY24: "24.67"}}
+  - {field: nav_per_share, unit: INR, page: 138,
+     values: {Jun-2026: "17.28"}}
+  - {field: nav_per_share, unit: INR, page: 137,
+     values: {FY26: "16.91"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 136, value: "3.27"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 136, value: "3.27"}
+  - {field: weighted_average_ronw, unit: percent, page: 137, value: "23.49"}
+  - {field: peer_pe_highest, unit: x, page: 137, value: "48.66"}
+  - {field: peer_pe_lowest, unit: x, page: 137, value: "5.99"}
+  - {field: fresh_issue_shares, unit: count, page: 84, value: "27000000"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 84, value: "69041200"}
+  - {field: post_offer_shares, unit: count, page: 84, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U33200RJ2005PLC021373"}
+  - {field: registrar, unit: text, page: 1, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Holani Consultants Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-12-01"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-12-02"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-12-04"}

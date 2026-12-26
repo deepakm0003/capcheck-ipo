@@ -1,7 +1,8 @@
 """Dates as offer documents print them, read deterministically into ISO form.
 
-"October 14, 2026", "Wednesday, October 14, 2026", "15-Oct-2026" and "15 October 2026" all
-become "2026-10-14" / "2026-10-15". Anything else raises, so a date is never guessed.
+"October 14, 2026", "Wednesday, October 14, 2026", "15-Oct-2026", "15 October 2026" and
+"15.10.2026" (Indian documents print the day first) all become "2026-10-14" / "2026-10-15".
+Anything else raises, so a date is never guessed.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ _FORMS = [
     re.compile(r"^(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2}),?\s+(?P<year>\d{4})$"),  # October 14, 2026
     re.compile(r"^(?P<day>\d{1,2})(?:st|nd|rd|th)?[\s-]+(?P<month>[A-Za-z]{3,9})\.?,?[\s-]+(?P<year>\d{4})$"),
 ]
+_FIGURES = re.compile(r"^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$")  # 19.05.2026, 19-05-2026
 
 
 class DateParseError(ValueError):
@@ -28,6 +30,11 @@ def parse_date(token: str) -> str:
     if token is None:
         raise DateParseError("empty token")
     text = _WEEKDAY.sub("", token.strip().strip(",.;:"))
+    if f := _FIGURES.match(text):
+        try:
+            return date(int(f.group(4)), int(f.group(3)), int(f.group(1))).isoformat()
+        except ValueError as exc:
+            raise DateParseError(f"not a calendar date: {token!r}") from exc
     for form in _FORMS:
         m = form.match(text)
         if not m:

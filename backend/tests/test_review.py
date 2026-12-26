@@ -3,8 +3,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from capcheck.domain.records import Confidence, Criticality, ExtractedField, ValidationStatus
-from capcheck.review import ReviewError, approval_state, decide, make_submission, open_items, review_field
+from capcheck.domain.records import Confidence, Criticality, ExtractedField, SourceRef, ValidationStatus
+from capcheck.review import ReviewError, approval_state, decide, make_submission, open_items, review_batch, review_field
 from capcheck.store.repo import AnalystInputsRecord
 from tests.helpers import new_ipo, sign_in
 from tests.test_working import fld, tonbo_like
@@ -67,6 +67,40 @@ def test_corrections_keep_the_field_kind():
                      reason="words are not a figure")
     with pytest.raises(ReviewError, match="needs the value"):
         review_field(number, user="maker.1", action="correct", expected_version=1, value=None, reason="no value given")
+
+
+RHP_ID = UUID(int=7)
+
+
+def on_page(f, page=146, document=RHP_ID):
+    return f.model_copy(update={"source": SourceRef(document_id=document, file_name="rhp.pdf", page=page,
+                                                    bbox=(0, 0, 10, 10), quote="as printed")})
+
+
+def test_values_on_one_page_are_confirmed_together_each_on_its_own_record():
+    a, b = on_page(amber("peer_01_nav", "90.02")), on_page(amber("peer_01_eps_basic", "10.93"))
+    done = review_batch([a, b], user="maker.1", versions=[1, 1])
+    assert [d.value for d in done] == [a.value, b.value] and {d.created_by for d in done} == {"maker.1"}
+    assert all("confirmed by maker.1 against the document on page 146" in d.checks_passed for d in done)
+    assert "the 2 values on this page" in done[0].reason and open_items(done) == []
+    with pytest.raises(ReviewError, match="same page"):
+        review_batch([a, on_page(b, page=147)], user="maker.1", versions=[1, 1])
+    with pytest.raises(ReviewError, match="changed"):
+        review_batch([a, b], user="maker.1", versions=[1, 2])
+    # A value with any other problem, or a blank one, is never swept along with the rest.
+    off = b.model_copy(update={"checks_failed": ("agreement: single location only", "identity: off by 3")})
+    for alone in (off, b.model_copy(update={"value": None}), b.model_copy(update={"confidence": Confidence.RED})):
+        with pytest.raises(ReviewError, match="decision of its own"):
+            review_batch([a, alone], user="maker.1", versions=[1, 1])
+
+
+def test_a_value_the_document_prints_as_na_is_not_a_review_item():
+    na = on_page(amber("peer_01_ronw", "1")).model_copy(update={
+        "value": None, "confidence": Confidence.RED, "status": ValidationStatus.MISSING,
+        "criticality": Criticality.NON_CRITICAL, "note": "printed as NA: not stated for this peer"})
+    assert open_items([na]) == []
+    assert open_items([na.model_copy(update={"criticality": Criticality.CRITICAL})])  # a critical one still is
+    assert open_items([na.model_copy(update={"source": None})])  # and so is one nobody found on a page
 
 
 def test_accepting_twice_adds_nothing():
@@ -293,9 +327,12 @@ def test_text_and_date_corrections_over_the_api(env):
     ipo_id = new_ipo(client)
     base = tonbo_like()[0].model_copy(update={"ipo_id": UUID(ipo_id), "confidence": Confidence.AMBER,
                                               "status": ValidationStatus.NEEDS_REVIEW})
-    repo.add_fields([base.model_copy(update={"field": "registrar", "value": "KFin Technologies", "unit": "text"}),
-                     base.model_copy(update={"field": "offer_close_date", "value": "2026-10-19", "unit": "date"}),
-                     base.model_copy(update={"field": "min_bid_lot", "value": Decimal("21"), "unit": "count"})],
+    repo.add_fields([base.model_copy(update={"id": uuid4(), "field": "registrar",
+                                             "value": "KFin Technologies", "unit": "text"}),
+                     base.model_copy(update={"id": uuid4(), "field": "offer_close_date",
+                                             "value": "2026-10-19", "unit": "date"}),
+                     base.model_copy(update={"id": uuid4(), "field": "min_bid_lot",
+                                             "value": Decimal("21"), "unit": "count"})],
                     reason="test seed")
     url = f"/api/ipos/{ipo_id}/fields"
     body = {"expected_version": 1, "action": "correct", "reason": "the cover page prints the full name"}
@@ -311,3 +348,43 @@ def test_text_and_date_corrections_over_the_api(env):
     assert r.status_code == 422 and "number" in r.text
     history = client.get(f"{url}/registrar/history").json()
     assert [h["value"] for h in history] == ["KFin Technologies", "KFin Technologies Limited"]
+
+
+def test_one_page_confirmed_through_the_api(env):
+    client, repo, audit, ipo_id = seeded(env)
+    page = [on_page(amber(n, v)).model_copy(update={"ipo_id": UUID(ipo_id)})
+            for n, v in (("peer_01_nav", "90.02"), ("peer_02_nav", "310.08"))]
+    repo.add_fields(page, reason="test seed")
+    url = f"/api/ipos/{ipo_id}/fields-review"
+    items = [{"field": f.field, "expected_version": 1} for f in page]
+    assert client.post(url, json={"items": [*items, items[0]]}).status_code == 422
+    assert client.post(url, json={"items": [*items, {"field": "nothing", "expected_version": 1}]}).status_code == 404
+    assert client.post(url, json={"items": [{**items[0], "expected_version": 9}, items[1]]}).status_code == 409
+    assert {f.version for f in repo.latest_fields(UUID(ipo_id)) if f.field.endswith("_nav")} == {1}  # all or nothing
+    r = client.post(url, json={"items": items})
+    assert r.status_code == 200 and [x["version"] for x in r.json()] == [2, 2]
+    events = [e for e in audit.store.all() if e.action == "field_reviewed"]
+    assert [e.after["field"] for e in events[-2:]] == ["peer_01_nav", "peer_02_nav"]
+    sign_in(client, "checker.1")
+    assert client.post(url, json={"items": items}).status_code == 403
+
+
+def test_values_the_document_does_not_print_are_confirmed_as_one_list(env):
+    client, repo, audit, ipo_id = seeded(env)
+
+    def absent(name, crit=Criticality.NON_CRITICAL):
+        return amber(name, "1").model_copy(update={
+            "ipo_id": UUID(ipo_id), "value": None, "source": None, "confidence": Confidence.RED,
+            "criticality": crit, "checks_failed": ("no candidate found",)})
+
+    fields = [absent("employee_trust_shares_pre"), absent("order_book"), absent("cap_price_x", Criticality.CRITICAL)]
+    repo.add_fields(fields, reason="test seed")
+    url = f"/api/ipos/{ipo_id}/fields-review"
+    items = [{"field": f.field, "expected_version": 1} for f in fields]
+    assert client.post(url, json={"items": items}).status_code == 422  # a critical value is never in the list
+    r = client.post(url, json={"items": items[:2]})
+    assert r.status_code == 200 and all(x["value"] is None and x["status"] == "missing" for x in r.json())
+    left = {f.field for f in open_items(repo.latest_fields(UUID(ipo_id)))}
+    assert "cap_price_x" in left and not {"employee_trust_shares_pre", "order_book"} & left
+    events = [e for e in audit.store.all() if e.action == "field_reviewed"]
+    assert [e.after["action"] for e in events[-2:]] == ["not_in_document"] * 2

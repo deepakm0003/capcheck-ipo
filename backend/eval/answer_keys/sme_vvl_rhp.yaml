@@ -1,0 +1,72 @@
+# Answer key: Vaibhav Vyapaar Limited, Red Herring Prospectus (dated October 7, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_vvl.pdf
+doc_type: rhp
+sha256: 4e93af756420c151d4260c56bae9a86c7dacc8aa327b3be982abb2b0ef89f094
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jul-2026: standalone
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 185,
+     values: {Jul-2026: "1800.33", FY26: "3679.94", FY25: "2504.86", FY24: "2525.44"}}
+  - {field: other_income, unit: INR lakh, page: 185,
+     values: {Jul-2026: "14.88", FY26: "83.59", FY25: "29.53", FY24: "20.86"}}
+  - {field: total_income, unit: INR lakh, page: 185,
+     values: {Jul-2026: "1815.21", FY26: "3763.53", FY25: "2534.39", FY24: "2546.30"}}
+  - {field: finance_costs, unit: INR lakh, page: 185,
+     values: {Jul-2026: "266.64", FY26: "664.44", FY25: "508.84", FY24: "402.21"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 185,
+     values: {Jul-2026: "75.42", FY26: "188.54", FY25: "125.38", FY24: "96.14"}}
+  - {field: total_expenses, unit: INR lakh, page: 185,
+     values: {Jul-2026: "1391.23", FY26: "3448.43", FY25: "2431.63", FY24: "2485.52"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 185,
+     values: {Jul-2026: "423.98", FY26: "315.10", FY25: "102.76", FY24: "60.78"}}
+  - {field: pat, unit: INR lakh, page: 185,
+     values: {Jul-2026: "300.73", FY26: "197.10", FY25: "147.97", FY24: "45.48"}}
+  - {field: eps_basic, unit: INR, page: 185,
+     values: {Jul-2026: "1.66", FY26: "1.22", FY25: "0.92", FY24: "0.28"}}
+  - {field: eps_diluted, unit: INR, page: 185,
+     values: {Jul-2026: "1.66", FY26: "1.22", FY25: "0.92", FY24: "0.28"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 184,
+     values: {Jul-2026: "1019.32", FY26: "805.04", FY25: "402.52", FY24: "402.52"}}
+  - {field: other_equity, unit: INR lakh, page: 184,
+     values: {Jul-2026: "3700.23", FY26: "2113.77", FY25: "2319.18", FY24: "2171.20"}}
+  - {field: total_assets, unit: INR lakh, page: 184,
+     values: {Jul-2026: "9615.96", FY26: "8422.52", FY25: "5503.92", FY24: "6117.53"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 184,
+     values: {Jul-2026: "820.00", FY26: "704.26", FY25: "1167.13", FY24: "375.36"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 184,
+     values: {Jul-2026: "2970.11", FY26: "3975.26", FY25: "1098.71", FY24: "2300.74"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 184,
+     values: {Jul-2026: "526.52", FY26: "245.07", FY25: "59.04", FY24: "126.45"}}
+  - {field: ronw_reported, unit: percent, page: 94,
+     values: {Jul-2026: "6.37", FY26: "6.75", FY25: "5.44", FY24: "1.77"}}
+  - {field: nav_per_share, unit: INR, page: 94,
+     values: {Jul-2026: "23.15", FY26: "18.13", FY25: "16.90", FY24: "15.99"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 93, value: "0.96"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 93, value: "0.96"}
+  - {field: weighted_average_ronw, unit: percent, page: 94, value: "5.48"}
+  - {field: peer_pe_highest, unit: x, page: 93, value: "30.53"}
+  - {field: peer_pe_lowest, unit: x, page: 94, value: "22"}
+  - {field: fresh_issue_shares, unit: count, page: 59, value: "7796000"}
+  - {field: issued_capital_shares, unit: count, page: 59, value: "20386423"}
+  - {field: post_offer_shares, unit: count, page: 59, value: "28182423"}
+  - {field: face_value, unit: INR, page: 1, value: "5"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U51909WB2009PLC133054"}
+  - {field: registrar, unit: text, page: 1, value: "Kfin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Getfive Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-10-12"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-10-13"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-10-15"}

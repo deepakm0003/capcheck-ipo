@@ -1,0 +1,63 @@
+# Answer key: Dhanwel Hybrid Seeds Limited, Red Herring Prospectus (dated June 15, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+# The QIB share is left out: the text says 50% of the net issue, the shares offered to QIBs are about 1%.
+
+document: sme_dhanwel.pdf
+doc_type: rhp
+sha256: c750b6e77262ee1b9c6c266c837ec8b7233aacaa6e272e6c71d6b098950914fe
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 57,
+     values: {FY26: "7458.69", FY25: "4412.94", FY24: "3548.96"}}
+  - {field: other_income, unit: INR lakh, page: 57,
+     values: {FY26: "0.07", FY25: "0.50", FY24: "0.04"}}
+  - {field: finance_costs, unit: INR lakh, page: 57,
+     values: {FY26: "55.75", FY25: "21.25", FY24: "9.99"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 57,
+     values: {FY26: "38.44", FY25: "18.51", FY24: "6.68"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 57,
+     values: {FY26: "833.16", FY25: "335.04", FY24: "263.32"}}
+  - {field: pat, unit: INR lakh, page: 57,
+     values: {FY26: "611.54", FY25: "215.74", FY24: "190.87"}}
+  - {field: eps_basic, unit: INR, page: 57,
+     values: {FY26: "9.56", FY25: "5.59", FY24: "5.65"}}
+  - {field: eps_diluted, unit: INR, page: 57,
+     values: {FY26: "9.56", FY25: "5.59", FY24: "5.65"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 56,
+     values: {FY26: "640.33", FY25: "423.86", FY24: "0"}}
+  - {field: total_assets, unit: INR lakh, page: 56,
+     values: {FY26: "3698.69", FY25: "2107.19", FY24: "789.46"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 56,
+     values: {FY26: "144.55", FY25: "85.15", FY24: "0"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 56,
+     values: {FY26: "623.90", FY25: "511.72", FY24: "193.52"}}
+  - {field: ronw_reported, unit: percent, page: 114,
+     values: {FY26: "31.11", FY25: "16.26", FY24: "52.28"}}
+  - {field: nav_per_share, unit: INR, page: 114,
+     values: {FY26: "30.70"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 113, value: "6.56"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 113, value: "6.56"}
+  - {field: weighted_average_ronw, unit: percent, page: 114, value: "29.69"}
+  - {field: peer_pe_highest, unit: x, page: 114, value: "39.09"}
+  - {field: peer_pe_lowest, unit: x, page: 114, value: "14.00"}
+  - {field: peer_average_pe, unit: x, page: 114, value: "26.55"}
+  - {field: fresh_issue_shares, unit: count, page: 53, value: "2700000"}
+  - {field: issued_capital_shares, unit: count, page: 53, value: "6403320"}
+  - {field: post_offer_shares, unit: count, page: 53, value: "9103320"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U46101GJ2024PLC148851"}
+  - {field: registrar, unit: text, page: 1, value: "CAMEO CORPORATE SERVICES LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "WEALTH MINE NETWORKS LIMITED"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-24"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-06-29"}

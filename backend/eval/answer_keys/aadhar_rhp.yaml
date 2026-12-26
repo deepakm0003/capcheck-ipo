@@ -1,0 +1,66 @@
+# Answer key: Aadhar Housing Finance Limited, Red Herring Prospectus (dated April 30, 2024).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: aadhar.pdf
+doc_type: rhp
+sha256: f5677b28f8736ade55836b26c049bf29f55d7e38fb83510772b6c6183cf854f2
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY21: consolidated
+  FY22: consolidated
+  FY23: consolidated
+  Dec-2022: consolidated
+  Dec-2023: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 70,
+     values: {FY21: "15753.3", FY22: "17282.7", FY23: "20432.3", Dec-2022: "14878.0", Dec-2023: "18950.2"}}
+  - {field: other_income, unit: INR million, page: 70,
+     values: {FY21: "2.2", FY22: "2.9", FY23: "2.9", Dec-2022: "4.1", Dec-2023: "1.5"}}
+  - {field: total_income, unit: INR million, page: 70,
+     values: {FY21: "15755.5", FY22: "17285.6", FY23: "20435.2", Dec-2022: "14882.1", Dec-2023: "18951.7"}}
+  - {field: finance_costs, unit: INR million, page: 70,
+     values: {FY21: "8159.7", FY22: "7612.0", FY23: "7991.9", Dec-2022: "5857.3", Dec-2023: "7248.1"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 70,
+     values: {FY21: "111.9", FY22: "132.5", FY23: "164.9", Dec-2022: "120.8", Dec-2023: "152.2"}}
+  - {field: total_expenses, unit: INR million, page: 70,
+     values: {FY21: "11430.4", FY22: "11612.0", FY23: "13227.0", Dec-2022: "9719.5", Dec-2023: "11941.9"}}
+  - {field: profit_before_tax, unit: INR million, page: 70,
+     values: {FY21: "4325.1", FY22: "5673.6", FY23: "6958.2", Dec-2022: "5162.6", Dec-2023: "7009.8"}}
+  - {field: pat, unit: INR million, page: 70,
+     values: {FY21: "3401.3", FY22: "4448.5", FY23: "5447.6", Dec-2022: "4040.6", Dec-2023: "5478.8"}}
+  - {field: eps_basic, unit: INR, page: 70,
+     values: {FY21: "8.6", FY22: "11.3", FY23: "13.8", Dec-2022: "10.2", Dec-2023: "13.9"}}
+  - {field: eps_diluted, unit: INR, page: 70,
+     values: {FY21: "8.4", FY22: "10.9", FY23: "13.4", Dec-2022: "9.9", Dec-2023: "13.5"}}
+  - {field: equity_share_capital, unit: INR million, page: 69,
+     values: {FY21: "3947.6", FY22: "3947.6", FY23: "3947.6", Dec-2022: "3947.6", Dec-2023: "3947.6"}}
+  - {field: other_equity, unit: INR million, page: 69,
+     values: {FY21: "22980.6", FY22: "27519.3", FY23: "33029.0", Dec-2022: "31609.8", Dec-2023: "38544.0"}}
+  - {field: total_assets, unit: INR million, page: 69,
+     values: {FY21: "136303.3", FY22: "143758.1", FY23: "166178.7", Dec-2022: "158916.6", Dec-2023: "180355.7"}}
+  - {field: ronw_reported, unit: percent, page: 105,
+     values: {FY21: "12.6", FY22: "14.1", FY23: "14.7", Dec-2022: "11.4", Dec-2023: "12.9"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 104, value: "12.1"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 104, value: "11.7"}
+  - {field: weighted_average_ronw, unit: percent, page: 105, value: "14.2"}
+  - {field: peer_pe_highest, unit: x, page: 105, value: "34.9"}
+  - {field: peer_pe_lowest, unit: x, page: 105, value: "28.1"}
+  - {field: peer_average_pe, unit: x, page: 105, value: "31.9"}
+  - {field: fresh_issue_shares, unit: count, page: 66, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 66, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 66, value: "394754970"}
+  - {field: post_offer_shares, unit: count, page: 66, value: "[●]"}
+  - {field: qib_portion_pct, unit: percent, page: 4, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U66010KA1990PLC011409"}
+  - {field: registrar, unit: text, page: 2, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "ICICI Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2024-05-07"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2024-05-08"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2024-05-10"}

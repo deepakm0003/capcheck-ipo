@@ -63,6 +63,7 @@ class Para(BaseModel):
     labels: list[Kind]
     tone: Literal["plain", "flag", "ok"] = "plain"
     parts: list[Part]
+    bullet: bool = False  # a list item: the run-in heading, when given, opens the line
 
 
 class Row(BaseModel):

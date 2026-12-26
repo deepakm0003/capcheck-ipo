@@ -36,7 +36,7 @@ Team IIIT Delhi · AUreka 2026 · UC2: AI-Powered IPO Note and Investment Workin
 | [Presentation](docs/CapCheck_Presentation.pdf) | The problem, the product, the design and the results, in 19 slides |
 | [Technical note](docs/CapCheck_Technical_Note.pdf) | Architecture, security controls and deployment |
 | [Evaluation report](docs/CapCheck_Evaluation_Report.pdf) | How accuracy was measured, the full results and the limits |
-| [Sample output](samples) | The Excel working and Word note produced for Tonbo Imaging |
+| [Sample output](samples) | The committee note, Excel working and evidence file produced for Tonbo Imaging |
 
 ## Why
 
@@ -53,13 +53,16 @@ CapCheck prepares the first draft and shows where every figure came from. What i
 
 | Test | Result |
 |---|---|
-| Tonbo Imaging, 510 values in the answer key | 85.7% verified automatically, **100% right or sent to a person** |
-| Ten IPOs, 1,797 values | **No wrong value marked verified** by the current code |
-| Latest unseen prospectus, 165 values, scored once | 63.7% verified automatically, 96.8% right or sent to a person |
-| Excel working for Tonbo | 1,021 live formulas; 48 of 48 compared rows match the calculation engine |
+| 72 IPOs (35 main board, 37 SME), 6,517 answers, current code | 97.0% read correctly, 92.6% verified automatically, **no wrong value marked verified** |
+| Latest 18 unseen prospectuses, 1,306 answers, scored once with the reader frozen | 93.0% of mandatory fields read correctly, 82.3% verified automatically, 2 wrong values marked verified, since fixed |
+| Second unseen test, 12 prospectuses, 951 answers, scored once with the reader frozen | 91.5% of mandatory fields read correctly, 72.7% verified automatically, no wrong value marked verified |
+| First 25 unseen prospectuses, 2,000 answers, scored once with the reader frozen | 78.6% of mandatory fields read correctly, 58.3% verified automatically, 9 wrong values marked verified, since fixed |
+| Review work on Tonbo's five documents | 4 values left for a person, in 4 steps |
+| Committee note for Tonbo | 7 pages, down from 48 |
+| Excel working for Tonbo | live formulas; every compared row matches the calculation engine |
 
-Earlier unseen prospectuses were harder, and one had three company names marked verified wrongly. The full tables,
-including those first runs, are in [docs/ACCURACY.md](docs/ACCURACY.md).
+The first row is a development score: the reader was improved while it was measured on those files. The three rows below it
+show what to expect on a new prospectus. The full tables are in [docs/ACCURACY.md](docs/ACCURACY.md).
 
 ## How it works
 
@@ -69,7 +72,7 @@ including those first runs, are in [docs/ACCURACY.md](docs/ACCURACY.md).
 | 2. Read and check | Each figure is read by rules with its page and quote, then confirmed by a second check or sent to a person | CapCheck |
 | 3. Review | Settle the values CapCheck was not sure about, and any conflict between documents | Analyst |
 | 4. Policy checks | Seven policy rules and the capital market exposure limits, with the room left under each | CapCheck; a checker confirms the rules |
-| 5. Note and working | Download the Excel working with live formulas and the Word note with a source for every number | Analyst |
+| 5. Note and working | Download the short committee note, the Excel working with live formulas, and the evidence file with a source for every number | Analyst |
 | 6. Approve | Approve the exact version submitted, or return it with a reason | Checker, never the person who prepared it |
 
 ## Screens
@@ -80,8 +83,9 @@ including those first runs, are in [docs/ACCURACY.md](docs/ACCURACY.md).
 | ![The committee note](docs/images/note.jpg) **The note.** Click any number to see its page or its formula. | ![A verified value](docs/images/review.jpg) **Review.** Each value opens the page it was read from. |
 
 Tonbo Imaging, from public documents. The bank-side inputs and the sheet that disagrees are synthetic. The finished
-files are in [`samples`](samples): the [Excel working](samples/Tonbo_IPO_Working.xlsx) and the
-[Word note](samples/Tonbo_IC_Note.docx).
+files are in [`samples`](samples): the seven-page committee note ([Word](samples/Tonbo_Committee_Note.docx), [PDF](samples/Tonbo_Committee_Note.pdf)), the
+[Excel working](samples/Tonbo_IPO_Working.xlsx) and the [evidence file](samples/Tonbo_IC_Note.docx) with the source of
+every number.
 
 ## System design
 
@@ -301,6 +305,8 @@ schema owner; the API waits for it and for the virus scanner. Documents are kept
 cd backend
 uv venv .venv && uv pip install --python .venv -e ".[dev]"
 .venv/Scripts/python -m pytest        # Windows (use .venv/bin/python on Linux/macOS)
+sh scripts/test-db.sh                 # PostgreSQL and Redis tests, needs Docker
+sh scripts/evaluate.sh FOLDER_OF_PDFS # accuracy, anchor backtest and reading speed
 ```
 
 Tests that need the RHP files skip themselves, because the PDFs are not in the repository. GitHub runs the lint, the
@@ -368,7 +374,7 @@ backend/
   scripts/      demonstration set-up, database tests
   tests/        unit tests (pytest)
 docs/           presentation, technical note, evaluation report, accuracy and AI model pages, images
-samples/        the Excel working and note CapCheck made for Tonbo
+samples/        the committee note, Excel working and evidence file CapCheck made for Tonbo
 frontend/       React web app
 db/init/        least-privilege database roles
 deploy/         Caddy reverse proxy with security headers; aws/ has the CloudFormation stacks and install scripts
@@ -399,7 +405,7 @@ docker-compose.yml
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (ten IPOs, 1,797 values; six RHPs first scored once as held out) | done, tested |
+| Accuracy scoring against hand-built answer keys (72 IPOs, 37 of them SME, 6,517 answers; first runs on unseen files reported) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |
@@ -413,15 +419,22 @@ docker-compose.yml
 | Abridged prospectus read as a second source after the RHP (Tonbo: 36 values, all correct; Steamhouse India: verified values 63 to 72) | done, tested |
 | Quick check: drop the files or paste SEBI/BSE links, one button, results; company name read from the cover | done, tested |
 | Open-weight model through Ollama (Qwen3 8B, Apache 2.0) for local-only mode | done, measured on eight RHPs |
-| IC note, review UI, decision page, approval flow | done |
+| Committee note: short, no approvals, times or source references; the evidence file keeps them all | done, tested |
+| Qualitative view: strengths and red flags with the reason for each, key risks quoted from the RHP; never a recommendation | done, tested |
+| Anchor record: how past IPOs with the same anchors moved at opening and after 30, 90 and 180 days (325 IPOs, 123 with named anchors, 2023 to 2026), using only what was known before the issue | done, tested |
+| Second, independent table reader (pdfplumber) as a proof for figures that are not critical | done, tested |
+| Several prospectuses read at the same time (`CAPCHECK_PARSE_WORKERS`), each IPO's documents still in order | done, tested |
+| Fewer reviews: values proved by arithmetic are settled, and values on one page are confirmed together | done, tested |
+| Evidence note, review UI, decision page, approval flow | done |
 
 </details>
 
 ## Known limits
 
-- Accuracy on a new prospectus layout varies; see the first runs in [docs/ACCURACY.md](docs/ACCURACY.md).
-- The answer keys were built by the team and have not yet been checked by a second person.
+- Accuracy on a new prospectus layout varies, and is lowest on SME prospectuses; see the first runs in [docs/ACCURACY.md](docs/ACCURACY.md).
+- The answer keys were prepared with an AI assistant's help and have not yet been checked by a second person.
 - Values read from scanned pages always go to a person.
+- The anchor record uses opening prices, has no 7-day result, and knows the anchors of 123 of its 325 IPOs. It is history, not a forecast.
 - The time saved has not been measured yet.
 - The bank-side limits and exposures on the live demonstration are synthetic.
 - It has not been tested with many people at once, and signed checkpoints are not yet kept in S3 Object Lock.

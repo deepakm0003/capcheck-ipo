@@ -105,8 +105,10 @@ services:
     <<: *hardening
 
   # Parses untrusted PDFs: internal network only, so a compromised parser cannot reach the internet.
+  # Each worker reads one document at a time; raise CAPCHECK_PARSE_WORKERS to read more IPOs together.
   worker-parse:
     build: ./backend
+    deploy: { replicas: "${CAPCHECK_PARSE_WORKERS:-1}" }
     command: ["rq", "worker", "--url", "redis://redis:6379/0", "parse"]
     env_file: .env
     environment:

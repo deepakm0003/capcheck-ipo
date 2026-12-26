@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -71,6 +72,7 @@ from capcheck.engine.allotment import (
 )
 from capcheck.engine.anchor import AnchorAnalysis, analyse_anchor
 from capcheck.engine.band import PriceBand, build_band
+from capcheck.engine.track_record import TrackRecord, opening_day, track_record
 from capcheck.engine.valuation import Valuation, analyse_valuation
 from capcheck.engine.working import Working, build_working
 from capcheck.exports.excel import build_ipo_working_xlsx
@@ -78,6 +80,8 @@ from capcheck.extract.candidates import SPEC_FILES
 from capcheck.ingest.storage import document_keys
 from capcheck.ingest.validate import UploadRejected, check_pdf
 from capcheck.note.builder import build_note
+from capcheck.note.committee import build_committee_note
+from capcheck.note.committee_docx import build_committee_docx
 from capcheck.note.docx_export import build_note_docx
 from capcheck.note.model import ICNote
 from capcheck.note.names import METRICS
@@ -772,6 +776,14 @@ def get_anchor(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> AnchorAnalysis:
     return analyse_anchor(ipo_id, repo.latest_fields(ipo_id))
 
 
+@app.get("/api/ipos/{ipo_id}/anchor/record", response_model=TrackRecord)
+def get_anchor_record(ipo_id: UUID, repo: RepoDep, _user: UserDep) -> TrackRecord:
+    """How past IPOs did after listing when the houses in this anchor book were in them. Descriptive only."""
+    repo.get_ipo(ipo_id)
+    fields = repo.latest_fields(ipo_id)
+    return track_record(analyse_anchor(ipo_id, fields), as_of=opening_day(fields))
+
+
 class BandPolicyLine(BaseModel):
     rule_id: str
     description: str
@@ -1101,12 +1113,14 @@ def export_working(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
-def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
+def _note(repo: Repository, ipo_id: UUID, user_name: str,
+          build: Callable[..., ICNote] | None = None) -> ICNote:
+    """The evidence file by default; build_committee_note makes the short note from the same data."""
     ipo = repo.get_ipo(ipo_id)
     ev = _policy(repo, ipo_id, None, "cap")
     w, facts, policy, result = ev.working, ev.facts, ev.policy, ev.result
     rec = repo.latest_inputs(ipo_id)
-    return build_note(
+    return (build or build_note)(
         ipo_id=ipo_id, issuer=ipo.issuer_name, fields=repo.latest_fields(ipo_id), working=w, policy_result=result,
         policy=policy, capacity=capacity(ipo_id, facts, policy),
         inputs=rec.values if rec else {}, inputs_by=rec.created_by if rec else None,
@@ -1117,31 +1131,51 @@ def _note(repo: Repository, ipo_id: UUID, user_name: str) -> ICNote:
         valuation=_valuation(repo, ipo_id))
 
 
+def _keep_note(store: StoreDep, audit: AuditDep, user: UserDep, note: ICNote, data: bytes, kind: str,
+               action: str) -> Response:
+    """Stored, and its SHA-256 in the audit log, like the Excel working."""
+    digest = hashlib.sha256(data).hexdigest()
+    now = note.generated_at
+    key = f"exports/{note.ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-{kind.lower().replace('_', '-')}.docx"
+    store.put(key, data)
+    audit.record(actor=user.name, role=user.role.value, action=action, entity="ipo", entity_id=str(note.ipo_id),
+                 after={"sha256": digest, "key": key, "approval": note.approval_state,
+                        "snapshot_sha256": note.snapshot_sha256, "facts": note.stats.facts,
+                        "calcs": note.stats.calcs, "inputs": note.stats.inputs}, version=1)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", note.issuer).strip("_")[:60] or "IPO"
+    return Response(content=data, media_type=DOCX, headers={
+        "Content-Disposition": f'attachment; filename="{name}_{kind}_{now:%Y%m%d}.docx"',
+        "X-Content-SHA256": digest, "X-CapCheck-Approval": note.approval_state})
+
+
+@app.get("/api/ipos/{ipo_id}/note/committee", response_model=ICNote)
+def get_committee_note(ipo_id: UUID, repo: RepoDep, user: UserDep) -> ICNote:
+    """The short note the committee reads. Its numbers carry the same references as the evidence file."""
+    return _note(repo, ipo_id, user.name, build_committee_note)
+
+
+@app.post("/api/ipos/{ipo_id}/exports/committee-note.docx", response_class=Response,
+          responses={200: {"content": {DOCX: {}}}})
+def export_committee_note(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep,
+                          user: PreparerOrCheckerDep) -> Response:
+    """The short note in Word: no tags, sources, names or times. Those are in the evidence file."""
+    note = _note(repo, ipo_id, user.name, build_committee_note)
+    return _keep_note(store, audit, user, note, build_committee_docx(note), "Committee_Note",
+                      "committee_note_exported")
+
+
 @app.get("/api/ipos/{ipo_id}/note", response_model=ICNote)
 def get_note(ipo_id: UUID, repo: RepoDep, user: UserDep) -> ICNote:
-    """The IC note: fixed wording around numbers that each resolve to a fact, a calculation or an input."""
+    """The evidence file: fixed wording around numbers that each resolve to a fact, a calculation or an input."""
     return _note(repo, ipo_id, user.name)
 
 
 @app.post("/api/ipos/{ipo_id}/exports/note.docx", response_class=Response,
           responses={200: {"content": {DOCX: {}}}})
 def export_note(ipo_id: UUID, repo: RepoDep, store: StoreDep, audit: AuditDep, user: PreparerOrCheckerDep) -> Response:
-    """Word copy of the IC note with tagged numbers and source appendices. Kept in object storage
-    and its SHA-256 recorded in the audit log, like the Excel working."""
+    """Word copy of the evidence file: tagged numbers, source appendices and the approval record."""
     note = _note(repo, ipo_id, user.name)
-    data = build_note_docx(note)
-    digest = hashlib.sha256(data).hexdigest()
-    now = note.generated_at
-    key = f"exports/{ipo_id}/{now:%Y%m%dT%H%M%SZ}-{digest[:12]}-ic-note.docx"
-    store.put(key, data)
-    audit.record(actor=user.name, role=user.role.value, action="note_exported", entity="ipo", entity_id=str(ipo_id),
-                 after={"sha256": digest, "key": key, "approval": note.approval_state,
-                        "snapshot_sha256": note.snapshot_sha256, "facts": note.stats.facts,
-                        "calcs": note.stats.calcs, "inputs": note.stats.inputs}, version=1)
-    name = re.sub(r"[^A-Za-z0-9]+", "_", note.issuer).strip("_")[:60] or "IPO"
-    return Response(content=data, media_type=DOCX, headers={
-        "Content-Disposition": f'attachment; filename="{name}_IC_Note_{now:%Y%m%d}.docx"',
-        "X-Content-SHA256": digest, "X-CapCheck-Approval": note.approval_state})
+    return _keep_note(store, audit, user, note, build_note_docx(note), "Evidence_File", "note_exported")
 
 
 # --- Audit ---------------------------------------------------------------------------------

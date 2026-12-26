@@ -1,0 +1,98 @@
+# Answer key: Mother Agri Food Limited, Red Herring Prospectus (dated December 01, 2026), an SME-platform issue.
+#
+# Written by hand from the page text (no CapCheck code) on 24 December 2026, with the reader code
+# frozen and before CapCheck was ever run on this document. That first run is the held-out result.
+# The reader was then improved on this document, so any later score is a development score.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value. Figures are in INR lakh. No subsidiaries
+# (page 178), so the statements are standalone. The stub period is three months, not annualised.
+# Left out on purpose: total equity (its total has no label), the peer table. Two different EPS figures are printed for some years, before and after the bonus issue; those years are left out.
+
+document: motheragri.pdf
+doc_type: rhp
+sha256: 767244a25118f1f4a16ddceb6cb64ae82dba89c10eeeaf1f887d91783b116385
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Jun-2026: standalone
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 59,
+     values: {Jun-2026: "4760.81", FY26: "15422.64", FY25: "12767.60", FY24: "8779.81"}}
+  - {field: other_income, unit: INR lakh, page: 59,
+     values: {Jun-2026: "0", FY26: "0", FY25: "0.06", FY24: "1.24"}}
+  - {field: total_income, unit: INR lakh, page: 59,
+     values: {Jun-2026: "4760.81", FY26: "15422.64", FY25: "12767.66", FY24: "8781.05"}}
+  - {field: finance_costs, unit: INR lakh, page: 59,
+     values: {Jun-2026: "32.46", FY26: "141.06", FY25: "128.54", FY24: "104.01"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 59,
+     values: {Jun-2026: "5.69", FY26: "9.62", FY25: "10.45", FY24: "11.16"}}
+  - {field: total_expenses, unit: INR lakh, page: 59,
+     values: {Jun-2026: "4463.16", FY26: "14461.71", FY25: "11983.32", FY24: "8173.35"}}
+  - {field: profit_before_exceptional_items_and_tax, unit: INR lakh, page: 59,
+     values: {Jun-2026: "297.65", FY26: "960.93", FY25: "784.34", FY24: "607.69"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 59,
+     values: {Jun-2026: "297.65", FY26: "960.93", FY25: "784.34", FY24: "607.69"}}
+  - {field: pat, unit: INR lakh, page: 59,
+     values: {Jun-2026: "222.99", FY26: "711.14", FY25: "586.61", FY24: "450.65"}}
+  - {field: eps_basic, unit: INR, page: 59,
+     values: {Jun-2026: "1.51", FY26: "4.83"}}
+  - {field: eps_diluted, unit: INR, page: 59,
+     values: {Jun-2026: "1.51", FY26: "4.83"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 58,
+     values: {Jun-2026: "1472.83", FY26: "1472.83", FY25: "736.42", FY24: "736.42"}}
+  - {field: other_equity, unit: INR lakh, page: 58,
+     values: {Jun-2026: "1105.54", FY26: "882.55", FY25: "906.84", FY24: "305.85"}}
+  - {field: total_assets, unit: INR lakh, page: 58,
+     values: {Jun-2026: "6124.60", FY26: "4213.89", FY25: "3037.47", FY24: "2431.77"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 58,
+     values: {Jun-2026: "34.39", FY26: "35.56", FY25: "37.54", FY24: "78.50"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 58,
+     values: {Jun-2026: "1634.81", FY26: "1565.13", FY25: "1151.62", FY24: "922.17"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 58,
+     values: {Jun-2026: "12.64", FY26: "23.79", FY25: "32.60", FY24: "277.80"}}
+  - {field: ebitda_reported, unit: INR lakh, page: 114,
+     values: {Jun-2026: "335.80", FY26: "1111.61", FY25: "923.27", FY24: "721.62"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 114,
+     values: {Jun-2026: "7.05", FY26: "7.21", FY25: "7.23", FY24: "8.22"}}
+  - {field: pat_margin_reported, unit: percent, page: 114,
+     values: {Jun-2026: "4.68", FY26: "4.61", FY25: "4.59", FY24: "5.13"}}
+  - {field: roce_reported, unit: percent, page: 114,
+     values: {Jun-2026: "12.61", FY26: "46.02", FY25: "54.25", FY24: "63.47"}}
+  - {field: ronw_reported, unit: percent, page: 113,
+     values: {Jun-2026: "8.65", FY26: "30.19", FY25: "35.70", FY24: "43.24"}}
+  - {field: nav_per_share, unit: INR, page: 113,
+     values: {Jun-2026: "17.51", FY26: "15.99"}}
+  - {field: weighted_average_ronw, unit: percent, page: 113, value: "34.20"}
+  - {field: peer_pe_highest, unit: x, page: 113, value: "34.93"}
+  - {field: peer_pe_lowest, unit: x, page: 113, value: "12.79"}
+  - {field: peer_average_pe, unit: x, page: 113, value: "23.86"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "6327000"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 77, value: "14728300"}
+  - {field: post_offer_shares, unit: count, page: 77, value: "21055300"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: incorporation_date, unit: date, page: 2, value: "2023-09-22"}
+  - {field: cin, unit: text, page: 1, value: "U46209GJ2023PLC144912"}
+  - {field: company_secretary, unit: text, page: 1, value: "Tanishka Anilbhai Dhamejani"}
+  - {field: promoters, unit: text, page: 1, value: "(I) ATULBHAI NATHABHAI THESIYA, (II) RAMESHBHAI NATHABHAI THESIYA, (III) RAJESH VALLABHBHAI THESIYA, (IV) BHAVNABEN SANJAYBHAI THESIYA, (V) BHARAT NATHALAL THESIYA, (VI) CHETNABEN ATULBHAI THESIYA AND (VII) SANJAY VALLABHBHAI THESIA"}
+  - {field: registrar, unit: text, page: 1, value: "PURVA SHAREGISTRY (INDIA) PRIVATE LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "FINSHORE MANAGEMENT SERVICES LIMITED"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-12-07"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-12-08"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-12-10"}
+  - {field: designated_stock_exchange, unit: text, page: 1, value: "BSE Limited"}
+  - {field: listing_exchanges, unit: text, page: 1, value: "SME Platform of BSE Limited"}
+  # Peer names and P/E, added on 24 December 2026 after the first run (they are not in its score).
+  - {field: peer_01_name, unit: text, page: 114, value: "Kaveri Seed Company Limited (Consolidated)"}
+  - {field: peer_01_pe, unit: x, page: 114, value: "12.79"}
+  - {field: peer_02_name, unit: text, page: 114, value: "Bombay Super Hybrid Seeds Limited"}
+  - {field: peer_02_pe, unit: x, page: 114, value: "34.93"}
+  - {field: peer_03_name, unit: text, page: 114, value: "Rukmani Devi Garg Agro Impex Limited (Consolidated)"}
+  - {field: peer_03_pe, unit: x, page: 114, value: "13.54"}

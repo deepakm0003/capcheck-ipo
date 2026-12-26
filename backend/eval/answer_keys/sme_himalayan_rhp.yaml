@@ -1,0 +1,71 @@
+# Answer key: Himalayan Solar Limited, Red Herring Prospectus (dated September 19, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_himalayan.pdf
+doc_type: rhp
+sha256: 3f44ab0d2bac77a6b7c0739e2bdf71534b493b17881a0f5fe72f21a6c078e3c9
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 59,
+     values: {FY26: "17034.32", FY25: "14243.73", FY24: "13831.92"}}
+  - {field: other_income, unit: INR lakh, page: 59,
+     values: {FY26: "134.97", FY25: "69.99", FY24: "32.77"}}
+  - {field: total_income, unit: INR lakh, page: 59,
+     values: {FY26: "17169.29", FY25: "14313.72", FY24: "13864.69"}}
+  - {field: finance_costs, unit: INR lakh, page: 59,
+     values: {FY26: "281.74", FY25: "217.79", FY24: "136.68"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 59,
+     values: {FY26: "63.13", FY25: "60.58", FY24: "23.66"}}
+  - {field: total_expenses, unit: INR lakh, page: 59,
+     values: {FY26: "14400.31", FY25: "12114.65", FY24: "13177.32"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 59,
+     values: {FY26: "2768.98", FY25: "2199.07", FY24: "687.37"}}
+  - {field: pat, unit: INR lakh, page: 59,
+     values: {FY26: "2066.61", FY25: "1643.06", FY24: "494.59"}}
+  - {field: eps_basic, unit: INR, page: 59,
+     values: {FY26: "12.74", FY25: "45.59", FY24: "13.72"}}
+  - {field: eps_diluted, unit: INR, page: 59,
+     values: {FY26: "12.74", FY25: "45.59", FY24: "13.72"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 58,
+     values: {FY26: "1621.89", FY25: "360.42", FY24: "360.42"}}
+  - {field: other_equity, unit: INR lakh, page: 58,
+     values: {FY26: "3070.78", FY25: "2285.16", FY24: "672.91"}}
+  - {field: total_assets, unit: INR lakh, page: 58,
+     values: {FY26: "15822.01", FY25: "9382.16", FY24: "8414.32"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 58,
+     values: {FY26: "911.14", FY25: "196.96", FY24: "7.50"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 58,
+     values: {FY26: "2701.25", FY25: "2497.88", FY24: "2346.41"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 58,
+     values: {FY26: "1032.25", FY25: "684.29", FY24: "460.71"}}
+  - {field: ronw_reported, unit: percent, page: 111,
+     values: {FY26: "44.04", FY25: "62.11", FY24: "47.86"}}
+  - {field: nav_per_share, unit: INR, page: 111,
+     values: {FY26: "28.93"}}
+  - {field: weighted_average_ronw, unit: percent, page: 111, value: "50.70"}
+  - {field: peer_pe_highest, unit: x, page: 111, value: "14.99"}
+  - {field: peer_pe_lowest, unit: x, page: 111, value: "7.11"}
+  - {field: peer_average_pe, unit: x, page: 111, value: "11.05"}
+  - {field: fresh_issue_shares, unit: count, page: 55, value: "5890800"}
+  - {field: offer_for_sale_shares, unit: count, page: 55, value: "714000"}
+  - {field: issued_capital_shares, unit: count, page: 56, value: "16218899"}
+  - {field: post_offer_shares, unit: count, page: 56, value: "22109699"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U40100HR2015PLC056609"}
+  - {field: registrar, unit: text, page: 1, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Finshore Management Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-09-24"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-25"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-29"}

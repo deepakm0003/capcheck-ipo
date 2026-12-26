@@ -1,0 +1,96 @@
+# Answer key: A J Packaging Limited, Red Herring Prospectus (dated November 18, 2026), an SME-platform issue.
+#
+# Written by hand from the page text (no CapCheck code) on 24 December 2026, with the reader code
+# frozen and before CapCheck was ever run on this document. That first run is the held-out result.
+# The reader was then improved on this document, so any later score is a development score.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value. Figures are in INR lakh. The statements head the two
+# latest columns Standalone and the two older ones Consolidated (page 60). The stub period is three months; its ROE
+# and ROCE are printed as annualised.
+# Left out on purpose: the peer table.
+
+document: laksh.pdf
+doc_type: rhp
+sha256: 683c1e7dadd4f14a1c56940721020ab59d7684b8e1db51aa3c065f88fa2ef60f
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Jun-2026: standalone
+  FY26: standalone
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 61,
+     values: {Jun-2026: "7886.25", FY26: "22303.06", FY25: "19345.83", FY24: "21003.21"}}
+  - {field: other_income, unit: INR lakh, page: 61,
+     values: {Jun-2026: "37.85", FY26: "66.36", FY25: "48.20", FY24: "36.86"}}
+  - {field: total_income, unit: INR lakh, page: 61,
+     values: {Jun-2026: "7924.10", FY26: "22369.42", FY25: "19394.03", FY24: "21040.07"}}
+  - {field: finance_costs, unit: INR lakh, page: 61,
+     values: {Jun-2026: "231.18", FY26: "975.28", FY25: "918.49", FY24: "974.27"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 61,
+     values: {Jun-2026: "149.22", FY26: "582.72", FY25: "506.39", FY24: "375.65"}}
+  - {field: total_expenses, unit: INR lakh, page: 61,
+     values: {Jun-2026: "7438.56", FY26: "21264.63", FY25: "18671.63", FY24: "20521.08"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 61,
+     values: {Jun-2026: "485.54", FY26: "1104.79", FY25: "722.40", FY24: "518.99"}}
+  - {field: pat, unit: INR lakh, page: 61,
+     values: {Jun-2026: "348.74", FY26: "791.12", FY25: "511.83", FY24: "378.48"}}
+  - {field: eps_basic, unit: INR, page: 104,
+     values: {Jun-2026: "4.50", FY26: "10.20", FY25: "6.96", FY24: "5.22"}}
+  - {field: eps_diluted, unit: INR, page: 104,
+     values: {Jun-2026: "4.50", FY26: "10.20", FY25: "6.96", FY24: "5.22"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 60,
+     values: {Jun-2026: "775.52", FY26: "775.52", FY25: "775.52", FY24: "483.68"}}
+  - {field: other_equity, unit: INR lakh, page: 60,
+     values: {Jun-2026: "4019.36", FY26: "3670.62", FY25: "2957.10", FY24: "2186.29"}}
+  - {field: total_equity, unit: INR lakh, page: 107,
+     values: {Jun-2026: "4794.88", FY26: "4446.14", FY25: "3732.62", FY24: "2669.97"}}
+  - {field: total_assets, unit: INR lakh, page: 60,
+     values: {Jun-2026: "17511.18", FY26: "18213.52", FY25: "15503.46", FY24: "13803.69"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 60,
+     values: {Jun-2026: "1523.47", FY26: "1618.70", FY25: "2206.30", FY24: "2541.79"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 60,
+     values: {Jun-2026: "5545.80", FY26: "5880.99", FY25: "4772.41", FY24: "4471.59"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 60,
+     values: {Jun-2026: "258.06", FY26: "784.66", FY25: "359.21", FY24: "277.33"}}
+  - {field: ebitda_reported, unit: INR lakh, page: 107,
+     values: {Jun-2026: "865.94", FY26: "2662.79", FY25: "2147.28", FY24: "1868.91"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 107,
+     values: {Jun-2026: "10.93", FY26: "11.90", FY25: "11.07", FY24: "8.88"}}
+  - {field: pat_margin_reported, unit: percent, page: 107,
+     values: {Jun-2026: "4.42", FY26: "3.55", FY25: "2.65", FY24: "1.80"}}
+  - {field: roe_reported, unit: percent, page: 107,
+     values: {Jun-2026: "29.09", FY26: "17.79", FY25: "13.71", FY24: "14.18"}}
+  - {field: roce_reported, unit: percent, page: 107,
+     values: {Jun-2026: "24.16", FY26: "17.41", FY25: "15.32", FY24: "15.42"}}
+  - {field: ronw_reported, unit: percent, page: 105,
+     values: {FY26: "17.79", FY25: "13.71", FY24: "14.18"}}
+  - {field: nav_per_share, unit: INR, page: 105,
+     values: {FY26: "57.33"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 104, value: "8.29"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 104, value: "8.29"}
+  - {field: weighted_average_ronw, unit: percent, page: 105, value: "15.83"}
+  - {field: peer_pe_highest, unit: x, page: 105, value: "69.80"}
+  - {field: peer_pe_lowest, unit: x, page: 105, value: "6.59"}
+  - {field: peer_average_pe, unit: x, page: 105, value: "34.17"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "2750000"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "250000"}
+  - {field: issued_capital_shares, unit: count, page: 76, value: "7755245"}
+  - {field: post_offer_shares, unit: count, page: 76, value: "10505245"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: incorporation_date, unit: date, page: 2, value: "1995-07-06"}
+  - {field: cin, unit: text, page: 1, value: "U74999TG1995PLC020965"}
+  - {field: company_secretary, unit: text, page: 1, value: "Sneha Chary Lachapeta"}
+  - {field: promoters, unit: text, page: 1, value: "Mr. Ajay Agarwal, Mr. Nitin Agarwal, Mrs. Ranjani Agarwal, A J Cans Private Limited"}
+  - {field: registrar, unit: text, page: 1, value: "MUFG Intime Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "D & A Financial Services Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-11-30"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-12-01"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-12-03"}
+  - {field: designated_stock_exchange, unit: text, page: 1, value: "National Stock Exchange of India Limited"}
+  - {field: listing_exchanges, unit: text, page: 2, value: "Emerge Platform of National Stock Exchange of India Limited"}

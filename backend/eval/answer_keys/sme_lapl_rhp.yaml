@@ -1,0 +1,72 @@
+# Answer key: LAPL Automotive Limited, Red Herring Prospectus (dated July 29, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_lapl.pdf
+doc_type: rhp
+sha256: b24f68385b340cc5bbca039ae8662eb1376efcc8b9e68a3874c569481dda8b5d
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 47,
+     values: {FY26: "9325.17", FY25: "6597.53", FY24: "6073.48"}}
+  - {field: other_income, unit: INR lakh, page: 47,
+     values: {FY26: "106.37", FY25: "109.75", FY24: "29.91"}}
+  - {field: total_income, unit: INR lakh, page: 47,
+     values: {FY26: "9431.54", FY25: "6707.28", FY24: "6103.39"}}
+  - {field: finance_costs, unit: INR lakh, page: 47,
+     values: {FY26: "175.73", FY25: "135.27", FY24: "95.43"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 47,
+     values: {FY26: "252.85", FY25: "173.05", FY24: "138.09"}}
+  - {field: total_expenses, unit: INR lakh, page: 47,
+     values: {FY26: "8263.59", FY25: "6020.27", FY24: "5791.18"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 47,
+     values: {FY26: "1167.95", FY25: "687.01", FY24: "312.21"}}
+  - {field: pat, unit: INR lakh, page: 47,
+     values: {FY26: "862.69", FY25: "503.45", FY24: "217.37"}}
+  - {field: eps_basic, unit: INR, page: 47,
+     values: {FY26: "9.80", FY25: "5.72", FY24: "2.47"}}
+  - {field: eps_diluted, unit: INR, page: 47,
+     values: {FY26: "9.80", FY25: "5.72", FY24: "2.47"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 46,
+     values: {FY26: "880.00", FY25: "880.00", FY24: "320.00"}}
+  - {field: other_equity, unit: INR lakh, page: 46,
+     values: {FY26: "1645.28", FY25: "782.59", FY24: "839.14"}}
+  - {field: total_assets, unit: INR lakh, page: 46,
+     values: {FY26: "6267.75", FY25: "4434.19", FY24: "3279.26"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 46,
+     values: {FY26: "357.01", FY25: "515.70", FY24: "571.06"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 46,
+     values: {FY26: "1741.93", FY25: "1063.12", FY24: "765.50"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 46,
+     values: {FY26: "19.27", FY25: "9.12", FY24: "246.97"}}
+  - {field: ronw_reported, unit: percent, page: 94,
+     values: {FY26: "34.16", FY25: "30.28", FY24: "18.75"}}
+  - {field: nav_per_share, unit: INR, page: 94,
+     values: {FY26: "28.70", FY25: "18.89", FY24: "13.17"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 93, value: "7.22"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 93, value: "7.22"}
+  - {field: weighted_average_ronw, unit: percent, page: 94, value: "30.30"}
+  - {field: peer_pe_highest, unit: x, page: 94, value: "45.35"}
+  - {field: peer_pe_lowest, unit: x, page: 94, value: "23.77"}
+  - {field: peer_average_pe, unit: x, page: 94, value: "34.56"}
+  - {field: fresh_issue_shares, unit: count, page: 79, value: "3446400"}
+  - {field: issued_capital_shares, unit: count, page: 43, value: "9089818"}
+  - {field: post_offer_shares, unit: count, page: 43, value: "12536218"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U34300MH2004PLC149728"}
+  - {field: registrar, unit: text, page: 1, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "GYR Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-08-05"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-08-06"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-08-10"}

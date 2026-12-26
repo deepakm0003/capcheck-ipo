@@ -1,0 +1,58 @@
+# Answer key: Wakefit Innovations Limited, Red Herring Prospectus (dated November 29, 2025).
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: wakefit.pdf
+doc_type: rhp
+sha256: c0631c0a92b136b0b5752a9129d8444454bb599c3af7beac7fc7e39a4e2a1dc4
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 75,
+     values: {Sep-2025: "7240.03", FY25: "12736.91", FY24: "9863.53", FY23: "8126.20"}}
+  - {field: other_income, unit: INR million, page: 75,
+     values: {Sep-2025: "172.98", FY25: "317.35", FY24: "309.81", FY23: "73.89"}}
+  - {field: total_income, unit: INR million, page: 75,
+     values: {Sep-2025: "7413.01", FY25: "13054.26", FY24: "10173.34", FY23: "8200.09"}}
+  - {field: finance_costs, unit: INR million, page: 75,
+     values: {Sep-2025: "148.03", FY25: "295.92", FY24: "170.13", FY23: "126.57"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 75,
+     values: {Sep-2025: "528.17", FY25: "962.42", FY24: "638.89", FY23: "472.74"}}
+  - {field: total_expenses, unit: INR million, page: 75,
+     values: {Sep-2025: "7057.27", FY25: "13404.30", FY24: "10323.87", FY23: "9656.92"}}
+  - {field: profit_before_tax, unit: INR million, page: 75,
+     values: {Sep-2025: "355.74", FY25: "-350.04", FY24: "-150.53", FY23: "-1456.83"}}
+  - {field: pat, unit: INR million, page: 75,
+     values: {Sep-2025: "355.74", FY25: "-350.04", FY24: "-150.53", FY23: "-1456.83"}}
+  - {field: eps_basic, unit: INR, page: 75,
+     values: {Sep-2025: "1.15", FY25: "-1.15", FY24: "-0.50", FY23: "-5.62"}}
+  - {field: eps_diluted, unit: INR, page: 75,
+     values: {Sep-2025: "1.14", FY25: "-1.15", FY24: "-0.50", FY23: "-5.62"}}
+  - {field: equity_share_capital, unit: INR million, page: 74,
+     values: {Sep-2025: "157.53", FY25: "10.52", FY24: "10.34", FY23: "10.11"}}
+  - {field: other_equity, unit: INR million, page: 74,
+     values: {Sep-2025: "5223.38", FY25: "5002.73", FY24: "5233.27", FY23: "4869.93"}}
+  - {field: total_equity, unit: INR million, page: 74,
+     values: {Sep-2025: "5573.36", FY25: "5205.70", FY24: "5436.06", FY23: "5050.79"}}
+  - {field: total_assets, unit: INR million, page: 74,
+     values: {Sep-2025: "12203.40", FY25: "10507.50", FY24: "9282.98", FY23: "7918.00"}}
+  - {field: cash_and_bank_balances, unit: INR million, page: 74,
+     values: {Sep-2025: "131.74", FY25: "71.19", FY24: "36.26", FY23: "615.24"}}
+  - {field: ronw_reported, unit: percent, page: 137,
+     values: {Sep-2025: "6.38", FY25: "-6.72", FY24: "-2.77", FY23: "-28.84"}}
+  - {field: fresh_issue_shares, unit: count, page: 71, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 71, value: "46754405"}
+  - {field: issued_capital_shares, unit: count, page: 71, value: "307486214"}
+  - {field: post_offer_shares, unit: count, page: 71, value: "[●]"}
+  - {field: face_value, unit: INR, page: 71, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "75"}
+  - {field: cin, unit: text, page: 1, value: "U52590KA2016PLC086582"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Axis Capital Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2025-12-05"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2025-12-08"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2025-12-10"}

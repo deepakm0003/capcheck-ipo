@@ -1,0 +1,67 @@
+# Answer key: S. K. Offset Limited, Red Herring Prospectus (dated September 11, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_skoffset.pdf
+doc_type: rhp
+sha256: 3e2ef033a15f13340ca736b1bf87a3362aa9cec3c678b07ab3e0d81f175f45f5
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 67,
+     values: {FY26: "6667.29", FY25: "4820.34", FY24: "2153.09"}}
+  - {field: other_income, unit: INR lakh, page: 67,
+     values: {FY26: "32.23", FY25: "44.81", FY24: "177.85"}}
+  - {field: total_income, unit: INR lakh, page: 67,
+     values: {FY26: "6699.52", FY25: "4865.15", FY24: "2330.93"}}
+  - {field: finance_costs, unit: INR lakh, page: 67,
+     values: {FY26: "258.95", FY25: "209.57", FY24: "93.13"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 67,
+     values: {FY26: "204.60", FY25: "180.08", FY24: "101.36"}}
+  - {field: total_expenses, unit: INR lakh, page: 67,
+     values: {FY26: "5712.90", FY25: "4648.38", FY24: "2231.48"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 67,
+     values: {FY26: "986.62", FY25: "216.76", FY24: "99.46"}}
+  - {field: pat, unit: INR lakh, page: 67,
+     values: {FY26: "747.96", FY25: "154.41", FY24: "72.04"}}
+  - {field: eps_basic, unit: INR, page: 67,
+     values: {FY26: "13.99", FY25: "3.01", FY24: "1.42"}}
+  - {field: eps_diluted, unit: INR, page: 67,
+     values: {FY26: "13.99", FY25: "3.01", FY24: "1.42"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 66,
+     values: {FY26: "541.83", FY25: "124.87", FY24: "100.00"}}
+  - {field: other_equity, unit: INR lakh, page: 66,
+     values: {FY26: "1435.80", FY25: "595.29", FY24: "357.60"}}
+  - {field: total_assets, unit: INR lakh, page: 66,
+     values: {FY26: "8175.62", FY25: "5577.47", FY24: "2884.70"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 66,
+     values: {FY26: "1268.76", FY25: "1414.68", FY24: "451.22"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 66,
+     values: {FY26: "2189.29", FY25: "1819.91", FY24: "1019.16"}}
+  - {field: ronw_reported, unit: percent, page: 118,
+     values: {FY26: "37.82", FY25: "21.44", FY24: "15.74"}}
+  - {field: nav_per_share, unit: INR, page: 118,
+     values: {FY26: "36.50", FY25: "13.56", FY24: "9.04"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 117, value: "8.24"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 117, value: "8.24"}
+  - {field: weighted_average_ronw, unit: percent, page: 118, value: "28.68"}
+  - {field: fresh_issue_shares, unit: count, page: 63, value: "2325000"}
+  - {field: issued_capital_shares, unit: count, page: 63, value: "5418320"}
+  - {field: post_offer_shares, unit: count, page: 63, value: "7743320"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U18129UP2007PLC032792"}
+  - {field: registrar, unit: text, page: 1, value: "Maashitla Securities Pvt. Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Comfort Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-09-22"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-23"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-25"}

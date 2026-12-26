@@ -1,0 +1,75 @@
+# Answer key: TMC Transformers (India) Limited, Red Herring Prospectus (dated November 27, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+# Corrected after the first run: the depreciation row had been written in the
+# order of the text layer, not of the printed columns. The positions on the page show the order used now.
+
+document: tmctrans.pdf
+doc_type: rhp
+sha256: 42eda99f00920fa1a27212fb8e0df80405d21d0c29e3e4927c6791c1162954b1
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 97,
+     values: {Jun-2026: "1505.18", FY26: "4172.35", FY25: "2716.85", FY24: "2475.25"}}
+  - {field: other_income, unit: INR million, page: 97,
+     values: {Jun-2026: "10.76", FY26: "24.14", FY25: "14.72", FY24: "4.77"}}
+  - {field: total_income, unit: INR million, page: 97,
+     values: {Jun-2026: "1515.94", FY26: "4196.49", FY25: "2731.57", FY24: "2480.02"}}
+  - {field: finance_costs, unit: INR million, page: 97,
+     values: {Jun-2026: "21.31", FY26: "48.04", FY25: "30.89", FY24: "18.91"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 97,
+     values: {Jun-2026: "8.05", FY26: "25.76", FY25: "20.68", FY24: "7.08"}}
+  - {field: total_expenses, unit: INR million, page: 97,
+     values: {Jun-2026: "1057.92", FY26: "2915.62", FY25: "2101.50", FY24: "2277.39"}}
+  - {field: profit_before_tax, unit: INR million, page: 97,
+     values: {Jun-2026: "52.58", FY26: "1280.87", FY25: "630.07", FY24: "202.63"}}
+  - {field: pat, unit: INR million, page: 97,
+     values: {Jun-2026: "-63.59", FY26: "957.12", FY25: "466.45", FY24: "150.99"}}
+  - {field: eps_basic, unit: INR, page: 97,
+     values: {Jun-2026: "-0.93", FY26: "14.11", FY25: "6.88", FY24: "2.23"}}
+  - {field: eps_diluted, unit: INR, page: 97,
+     values: {Jun-2026: "-0.93", FY26: "14.05", FY25: "6.88", FY24: "2.23"}}
+  - {field: equity_share_capital, unit: INR million, page: 96,
+     values: {Jun-2026: "689.31", FY26: "0.24", FY25: "0.24", FY24: "0.24"}}
+  - {field: other_equity, unit: INR million, page: 96,
+     values: {Jun-2026: "1536.19", FY26: "1788.88", FY25: "755.86", FY24: "289.64"}}
+  - {field: total_equity, unit: INR million, page: 96,
+     values: {Jun-2026: "2225.50", FY26: "1789.12", FY25: "756.10", FY24: "289.88"}}
+  - {field: total_assets, unit: INR million, page: 96,
+     values: {Jun-2026: "4968.05", FY26: "3952.02", FY25: "1721.21", FY24: "945.22"}}
+  - {field: long_term_borrowings, unit: INR million, page: 96,
+     values: {Jun-2026: "1186.31", FY26: "782.20", FY25: "23.72", FY24: "13.35"}}
+  - {field: short_term_borrowings, unit: INR million, page: 96,
+     values: {Jun-2026: "632.97", FY26: "391.97", FY25: "183.25", FY24: "215.27"}}
+  - {field: ronw_reported, unit: percent, page: 159,
+     values: {Jun-2026: "13.82", FY26: "62.28", FY25: "59.25", FY24: "31.54"}}
+  - {field: nav_per_share, unit: INR, page: 159,
+     values: {Jun-2026: "32.65", FY26: "26.27"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 158, value: "9.72"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 158, value: "9.69"}
+  - {field: weighted_average_ronw, unit: percent, page: 159, value: "56.15"}
+  - {field: peer_pe_highest, unit: x, page: 158, value: "61.51"}
+  - {field: peer_pe_lowest, unit: x, page: 158, value: "24.61"}
+  - {field: peer_average_pe, unit: x, page: 158, value: "40.21"}
+  - {field: fresh_issue_shares, unit: count, page: 93, value: "[●]"}
+  - {field: issued_capital_shares, unit: count, page: 93, value: "70858059"}
+  - {field: post_offer_shares, unit: count, page: 93, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "75"}
+  - {field: cin, unit: text, page: 1, value: "U29299GJ2009PLC107122"}
+  - {field: registrar, unit: text, page: 2, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Anand Rathi Advisors Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-12-03"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-12-04"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-12-08"}

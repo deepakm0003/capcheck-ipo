@@ -40,9 +40,17 @@ def reviewed_by_person(f: ExtractedField) -> bool:
     return f.created_by != SYSTEM and not f.created_by.startswith("ai:")
 
 
+def not_stated(f: ExtractedField) -> bool:
+    """The document itself prints NA or [●] for a value that is not critical: read, cited, and
+    nothing for a person to settle. The value stays blank and is never used."""
+    return (f.status is ValidationStatus.MISSING and f.source is not None
+            and f.criticality is not Criticality.CRITICAL)
+
+
 def open_items(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
     """Fields a person still has to look at: not yet reviewed, and not settled by the checks."""
-    return [f for f in fields if not reviewed_by_person(f) and f.confidence in (Confidence.AMBER, Confidence.RED)]
+    return [f for f in fields if not reviewed_by_person(f) and f.confidence in (Confidence.AMBER, Confidence.RED)
+            and not not_stated(f)]
 
 
 def open_critical(fields: Iterable[ExtractedField]) -> list[ExtractedField]:
@@ -86,6 +94,55 @@ def corrected_value(unit: str | None, value: Decimal | str | None) -> Decimal | 
         return Decimal(str(value).replace(",", "").strip())
     except InvalidOperation as exc:
         raise ReviewError("this field holds a number; correct it with the figure the document states", 422) from exc
+
+
+MAX_BATCH = 60
+
+
+def batchable(f: ExtractedField) -> bool:
+    """Values one look at the page settles together: read once, nothing else wrong with them."""
+    return (f.value is not None and f.source is not None and f.confidence is Confidence.AMBER
+            and not reviewed_by_person(f) and not f.created_by.startswith("ai:")
+            and all(c == "agreement: single location only" for c in f.checks_failed))
+
+
+def not_found(f: ExtractedField) -> bool:
+    """A value that is not critical and that the reader found nowhere in the document. Many of these
+    a document simply does not print (an employee trust it does not have), so one look at the list
+    settles them together. A critical value is never in this list."""
+    return (f.value is None and f.source is None and f.criticality is not Criticality.CRITICAL
+            and not f.readings and not reviewed_by_person(f)
+            and all(c == "no candidate found" for c in f.checks_failed))
+
+
+def _confirm_absent(latest: Sequence[ExtractedField], user: str, versions: Sequence[int]) -> list[ExtractedField]:
+    out = []
+    for f, v in zip(latest, versions, strict=True):
+        if f.version != v:
+            raise ReviewError(f"{f.field} changed (now version {f.version}); reload and review again")
+        out.append(f.model_copy(update={
+            "id": uuid4(), "created_at": utcnow(), "created_by": user, "status": ValidationStatus.MISSING,
+            "checks_passed": (*f.checks_passed, f"confirmed by {user}: not printed in the document"),
+            "reason": "looked for, and the document does not print it", "note": "Not printed in the document."}))
+    return out
+
+
+def review_batch(latest: Sequence[ExtractedField], *, user: str, versions: Sequence[int]) -> list[ExtractedField]:
+    """One decision over values printed on the same page. Each keeps its own version, page and
+    reason. One that changed, or that needs a decision of its own, stops the whole batch."""
+    if not latest:
+        raise ReviewError("choose at least one value", 422)
+    if len(latest) > MAX_BATCH:
+        raise ReviewError(f"at most {MAX_BATCH} values at a time", 422)
+    if all(not_found(f) for f in latest):
+        return _confirm_absent(latest, user, versions)
+    if len({(f.source.document_id, f.source.page) if f.source else None for f in latest}) != 1:
+        raise ReviewError("only values printed on the same page are confirmed together", 422)
+    if alone := [f for f in latest if not batchable(f)]:
+        raise ReviewError(f"{', '.join(_field_labels(alone))}: needs a decision of its own", 422)
+    reason = f"confirmed against the document, with the {len(latest)} values on this page" if len(latest) > 1 else None
+    return [review_field(f, user=user, action="accept", expected_version=v, value=None, reason=reason)
+            for f, v in zip(latest, versions, strict=True)]
 
 
 def review_field(latest: ExtractedField, *, user: str, action: str, expected_version: int,

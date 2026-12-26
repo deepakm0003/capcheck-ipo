@@ -1,0 +1,95 @@
+# Answer key: Riyaasat Lifestyle Limited, Red Herring Prospectus (dated June 12, 2026), an SME-platform issue.
+#
+# Written by hand from the page text (no CapCheck code) on 24 December 2026, with the reader code
+# frozen and before CapCheck was ever run on this document. That first run is the held-out result.
+# The reader was then improved on this document, so any later score is a development score.
+#
+# Pages are physical PDF pages. Values are as printed: commas removed, a bracketed figure as a minus.
+# "[●]" means the document does not disclose the value. Figures are in INR lakh. No subsidiaries (pages 22 and
+# 274), so the statements are standalone. The stub period is ten months, not annualised.
+# Left out on purpose: total equity (no total is printed in the statement) and the peer table's basis.
+
+document: riyaasat.pdf
+doc_type: rhp
+sha256: 6f256c0d6cc406e3775099284a529b5d0664ed7a4c3d5e4d030098ce2d733fd0
+spot_checked_by: null
+# development: used while building the extractor. held_out: never seen during development.
+role: development
+
+basis:
+  Jan-2026: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 63,
+     values: {Jan-2026: "2786.98", FY25: "2480.46", FY24: "2287.52", FY23: "2093.49"}}
+  - {field: other_income, unit: INR lakh, page: 63,
+     values: {Jan-2026: "25.67", FY25: "38.37", FY24: "46.91", FY23: "0.07"}}
+  - {field: total_income, unit: INR lakh, page: 63,
+     values: {Jan-2026: "2812.64", FY25: "2518.83", FY24: "2334.43", FY23: "2093.55"}}
+  - {field: finance_costs, unit: INR lakh, page: 63,
+     values: {Jan-2026: "229.31", FY25: "77.65", FY24: "65.28", FY23: "10.59"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 63,
+     values: {Jan-2026: "49.80", FY25: "15.27", FY24: "11.63", FY23: "6.92"}}
+  - {field: total_expenses, unit: INR lakh, page: 63,
+     values: {Jan-2026: "2297.77", FY25: "1931.14", FY24: "1829.42", FY23: "1930.05"}}
+  - {field: profit_before_exceptional_items_and_tax, unit: INR lakh, page: 63,
+     values: {Jan-2026: "514.88", FY25: "587.69", FY24: "505.01", FY23: "163.51"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 63,
+     values: {Jan-2026: "514.88", FY25: "587.69", FY24: "505.01", FY23: "163.51"}}
+  - {field: pat, unit: INR lakh, page: 63,
+     values: {Jan-2026: "429.16", FY25: "486.64", FY24: "408.47", FY23: "132.17"}}
+  - {field: eps_basic, unit: INR, page: 63,
+     values: {Jan-2026: "5.44", FY25: "6.17", FY24: "5.31", FY23: "1.87"}}
+  - {field: eps_diluted, unit: INR, page: 63,
+     values: {Jan-2026: "5.44", FY25: "6.17", FY24: "5.31", FY23: "1.87"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 61,
+     values: {Jan-2026: "789.57", FY25: "789.57", FY24: "75.00", FY23: "75.00"}}
+  - {field: other_equity, unit: INR lakh, page: 61,
+     values: {Jan-2026: "949.69", FY25: "520.53", FY24: "548.40", FY23: "139.94"}}
+  - {field: total_assets, unit: INR lakh, page: 61,
+     values: {Jan-2026: "7615.32", FY25: "3391.23", FY24: "1774.82", FY23: "879.15"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 61,
+     values: {Jan-2026: "2744.44", FY25: "210.72", FY24: "10.84", FY23: "101.78"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 61,
+     values: {Jan-2026: "1152.08", FY25: "675.93", FY24: "463.57", FY23: "0"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 61,
+     values: {Jan-2026: "22.82", FY25: "40.84", FY24: "6.94", FY23: "13.51"}}
+  - {field: ebitda_reported, unit: INR lakh, page: 125,
+     values: {Jan-2026: "728.27", FY25: "624.68", FY24: "514.18", FY23: "170.37"}}
+  - {field: ebitda_margin_reported, unit: percent, page: 125,
+     values: {Jan-2026: "26.13", FY25: "25.18", FY24: "22.48", FY23: "8.13"}}
+  - {field: roce_reported, unit: percent, page: 125,
+     values: {Jan-2026: "17.34", FY25: "37.09", FY24: "71.29", FY23: "96.38"}}
+  - {field: ronw_reported, unit: percent, page: 124,
+     values: {Jan-2026: "24.67", FY25: "37.15", FY24: "65.52", FY23: "61.49"}}
+  - {field: nav_per_share, unit: INR, page: 124,
+     values: {Jan-2026: "22.03", FY25: "16.59", FY24: "8.11", FY23: "3.05"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 123, value: "5.17"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 123, value: "5.17"}
+  - {field: weighted_average_ronw, unit: percent, page: 124, value: "50.66"}
+  - {field: peer_pe_highest, unit: x, page: 123, value: "213.39"}
+  - {field: peer_pe_lowest, unit: x, page: 123, value: "28.01"}
+  - {field: peer_average_pe, unit: x, page: 123, value: "120.70"}
+  - {field: fresh_issue_shares, unit: count, page: 1, value: "2848800"}
+  - {field: offer_for_sale_shares, unit: count, page: 1, value: "0"}
+  - {field: issued_capital_shares, unit: count, page: 59, value: "7895678"}
+  - {field: post_offer_shares, unit: count, page: 59, value: "10744478"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: incorporation_date, unit: date, page: 2, value: "2021-10-23"}
+  - {field: cin, unit: text, page: 1, value: "U18100GJ2021PLC126637"}
+  - {field: company_secretary, unit: text, page: 1, value: "Mansi Pratik Patel"}
+  - {field: promoters, unit: text, page: 1, value: "GAURANG RAMANBHAI GALIYA, RAMANBHAI NANUBHAI GALIYA AND SOBHANABEN R GALIYA"}
+  - {field: registrar, unit: text, page: 1, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Mark Corporate Advisors Private Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-18"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-06-22"}
+  - {field: designated_stock_exchange, unit: text, page: 1, value: "BSE Limited"}
+  - {field: listing_exchanges, unit: text, page: 1, value: "SME Platform of BSE Limited"}
+  # Peer names and P/E, added on 24 December 2026 after the first run (they are not in its score).
+  - {field: peer_01_name, unit: text, page: 124, value: "Bizotic Commercial Limited"}
+  - {field: peer_01_pe, unit: x, page: 124, value: "213.39"}
+  - {field: peer_02_name, unit: text, page: 124, value: "Vedant Fashions Limited"}
+  - {field: peer_02_pe, unit: x, page: 124, value: "28.01"}

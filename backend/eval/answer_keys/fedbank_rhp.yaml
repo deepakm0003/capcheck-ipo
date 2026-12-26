@@ -1,0 +1,71 @@
+# Answer key: Fedbank Financial Services Limited, Red Herring Prospectus (dated November 16, 2023).
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: fedbank.pdf
+doc_type: rhp
+sha256: 09e500259027407e16420cde4c033e665bd93db94e990a0d491217ea9a908588
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2023: standalone
+  Jun-2022: standalone
+  FY23: standalone
+  FY22: standalone
+  FY21: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 82,
+     values: {Jun-2023: "3613.92", Jun-2022: "2475.07", FY23: "11788.00", FY22: "8693.15", FY21: "6918.25"}}
+  - {field: other_income, unit: INR million, page: 82,
+     values: {Jun-2023: "64.76", Jun-2022: "85.41", FY23: "358.80", FY22: "143.22", FY21: "57.41"}}
+  - {field: total_income, unit: INR million, page: 82,
+     values: {Jun-2023: "3678.68", Jun-2022: "2560.48", FY23: "12146.80", FY22: "8836.37", FY21: "6975.66"}}
+  - {field: finance_costs, unit: INR million, page: 82,
+     values: {Jun-2023: "1635.88", Jun-2022: "978.38", FY23: "4721.50", FY22: "3476.52", FY21: "3131.91"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 82,
+     values: {Jun-2023: "86.60", Jun-2022: "94.35", FY23: "418.70", FY22: "366.97", FY21: "272.69"}}
+  - {field: total_expenses, unit: INR million, page: 82,
+     values: {Jun-2023: "2958.18", Jun-2022: "1980.47", FY23: "9562.90", FY22: "7444.28", FY21: "6206.38"}}
+  - {field: profit_before_tax, unit: INR million, page: 82,
+     values: {Jun-2023: "720.60", Jun-2022: "580.01", FY23: "2430.20", FY22: "1392.09", FY21: "769.28"}}
+  - {field: pat, unit: INR million, page: 82,
+     values: {Jun-2023: "538.83", Jun-2022: "437.57", FY23: "1801.33", FY22: "1034.59", FY21: "616.84"}}
+  - {field: eps_basic, unit: INR, page: 82,
+     values: {Jun-2023: "1.67", Jun-2022: "1.36", FY23: "5.60", FY22: "3.32", FY21: "2.19"}}
+  - {field: eps_diluted, unit: INR, page: 82,
+     values: {Jun-2023: "1.67", Jun-2022: "1.36", FY23: "5.59", FY22: "3.31", FY21: "2.18"}}
+  - {field: equity_share_capital, unit: INR million, page: 81,
+     values: {Jun-2023: "3219.12", Jun-2022: "3215.48", FY23: "3219.12", FY22: "3215.18", FY21: "2899.23"}}
+  - {field: other_equity, unit: INR million, page: 81,
+     values: {Jun-2023: "10929.91", Jun-2022: "8809.79", FY23: "10337.70", FY22: "8320.00", FY21: "5448.11"}}
+  - {field: total_equity, unit: INR million, page: 81,
+     values: {Jun-2023: "14149.03", Jun-2022: "12025.27", FY23: "13556.82", FY22: "11535.18", FY21: "8347.34"}}
+  - {field: total_assets, unit: INR million, page: 81,
+     values: {Jun-2023: "94125.05", Jun-2022: "70043.79", FY23: "90709.91", FY22: "65557.07", FY21: "54663.05"}}
+  - {field: ronw_reported, unit: percent, page: 117,
+     values: {Jun-2023: "3.81", Jun-2022: "3.64", FY23: "13.29", FY22: "8.97", FY21: "7.39"}}
+  - {field: nav_per_share, unit: INR, page: 117,
+     values: {Jun-2023: "43.95", FY23: "42.11"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 116, value: "4.27"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 116, value: "4.26"}
+  - {field: weighted_average_ronw, unit: percent, page: 117, value: "10.87"}
+  - {field: peer_pe_highest, unit: x, page: 117, value: "48.33"}
+  - {field: peer_pe_lowest, unit: x, page: 117, value: "8.06"}
+  - {field: peer_average_pe, unit: x, page: 117, value: "25.57"}
+  - {field: fresh_issue_shares, unit: count, page: 78, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 78, value: "35161723"}
+  - {field: issued_capital_shares, unit: count, page: 78, value: "326075940"}
+  - {field: post_offer_shares, unit: count, page: 78, value: "[●]"}
+  - {field: face_value, unit: INR, page: 3, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U65910MH1995PLC364635"}
+  - {field: registrar, unit: text, page: 2, value: "Link Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "ICICI Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2023-11-21"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2023-11-22"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2023-11-24"}

@@ -1,0 +1,71 @@
+# Answer key: Peshwa Wheat Limited, Red Herring Prospectus (dated September 18, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 25 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_peshwa.pdf
+doc_type: rhp
+sha256: 40c8664e7fb9eafc16877442e0bd16a23b9e7d114d64ea7ed0bc354ba651bc0c
+spot_checked_by: null
+role: development  # held out until its one run on 25 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 48,
+     values: {FY26: "21593.52", FY25: "17153.50"}}
+  - {field: other_income, unit: INR lakh, page: 48,
+     values: {FY26: "2.36", FY25: "1.38"}}
+  - {field: total_income, unit: INR lakh, page: 48,
+     values: {FY26: "21595.88", FY25: "17154.88"}}
+  - {field: finance_costs, unit: INR lakh, page: 48,
+     values: {FY26: "109.18", FY25: "112.92"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 48,
+     values: {FY26: "42.18", FY25: "88.83"}}
+  - {field: total_expenses, unit: INR lakh, page: 48,
+     values: {FY26: "19471.54", FY25: "15550.67"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 48,
+     values: {FY26: "2124.34", FY25: "1604.21"}}
+  - {field: pat, unit: INR lakh, page: 48,
+     values: {FY26: "1580.82", FY25: "1183.61"}}
+  - {field: eps_basic, unit: INR, page: 48,
+     values: {FY26: "11.51", FY25: "8.62"}}
+  - {field: eps_diluted, unit: INR, page: 48,
+     values: {FY26: "11.51", FY25: "8.62"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 46,
+     values: {FY26: "1372.90", FY25: "1372.90"}}
+  - {field: other_equity, unit: INR lakh, page: 46,
+     values: {FY26: "2933.54", FY25: "1352.72"}}
+  - {field: total_equity, unit: INR lakh, page: 46,
+     values: {FY26: "4306.44", FY25: "2725.62"}}
+  - {field: total_assets, unit: INR lakh, page: 47,
+     values: {FY26: "8059.79", FY25: "6594.98"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 46,
+     values: {FY26: "54.98", FY25: "46.97"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 46,
+     values: {FY26: "2318.62", FY25: "2213.17"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 47,
+     values: {FY26: "1765.41", FY25: "184.70"}}
+  - {field: ronw_reported, unit: percent, page: 121,
+     values: {FY26: "36.71", FY25: "43.43"}}
+  - {field: nav_per_share, unit: INR, page: 122,
+     values: {FY26: "31.37", FY25: "19.85"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 120, value: "9.39"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 120, value: "9.39"}
+  - {field: weighted_average_ronw, unit: percent, page: 121, value: "39.04"}
+  - {field: peer_pe_highest, unit: x, page: 121, value: "40.93"}
+  - {field: peer_pe_lowest, unit: x, page: 121, value: "13.10"}
+  - {field: peer_average_pe, unit: x, page: 121, value: "27.02"}
+  - {field: fresh_issue_shares, unit: count, page: 84, value: "5299200"}
+  - {field: issued_capital_shares, unit: count, page: 43, value: "13728996"}
+  - {field: post_offer_shares, unit: count, page: 43, value: "19028196"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U10797MP2023PLC069079"}
+  - {field: registrar, unit: text, page: 1, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Finaax Capital Advisors Private Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-24"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-28"}

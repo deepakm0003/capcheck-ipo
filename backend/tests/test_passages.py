@@ -36,7 +36,9 @@ def test_issuer_facts_are_read_from_the_cover_and_confirmed_in_the_chapters(r):
 
 def test_offer_parties_and_listing(r):
     assert r["brlm_1"].value == "Alpha Capital Limited" and pages(r["brlm_1"]) == [3, 4]
-    assert r["brlm_2"].value == "Beta Securities Limited" and r["brlm_2"].confidence is Confidence.AMBER
+    beta = r["brlm_2"]  # one reading, and the definition of the lead managers names it again
+    assert beta.value == "Beta Securities Limited" and beta.confidence is Confidence.GREEN
+    assert any("same role on page 3" in c for c in beta.checks_passed)
     assert r["registrar"].value == "KFin Technologies Limited" and pages(r["registrar"]) == [3, 4]
     assert r["listing_exchanges"].value == "BSE Limited and National Stock Exchange of India Limited"
     assert r["designated_stock_exchange"].value == "NSE" and pages(r["designated_stock_exchange"]) == [1, 11]

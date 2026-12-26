@@ -1,0 +1,63 @@
+# Answer key: Complete Sports and Management India Limited, Red Herring Prospectus (dated August 21, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_csml.pdf
+doc_type: rhp
+sha256: db80aa09b2305a14612bb0dbb5765f4035a5dde6fdba82c67ebeb164909519f3
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 76,
+     values: {FY26: "11709.34", FY25: "11034.57"}}
+  - {field: other_income, unit: INR lakh, page: 76,
+     values: {FY26: "166.67", FY25: "107.13"}}
+  - {field: total_income, unit: INR lakh, page: 76,
+     values: {FY26: "11876.01", FY25: "11141.70"}}
+  - {field: finance_costs, unit: INR lakh, page: 76,
+     values: {FY26: "112.05", FY25: "55.26"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 76,
+     values: {FY26: "25.26", FY25: "2.45"}}
+  - {field: total_expenses, unit: INR lakh, page: 76,
+     values: {FY26: "9431.76", FY25: "9579.49"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 76,
+     values: {FY26: "2444.25", FY25: "1562.21"}}
+  - {field: pat, unit: INR lakh, page: 76,
+     values: {FY26: "1818.35", FY25: "1140.87"}}
+  - {field: eps_basic, unit: INR, page: 76,
+     values: {FY26: "12.11", FY25: "7.60"}}
+  - {field: eps_diluted, unit: INR, page: 76,
+     values: {FY26: "12.11", FY25: "7.60"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 75,
+     values: {FY26: "1501.00", FY25: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 75,
+     values: {FY26: "2771.10", FY25: "2456.92"}}
+  - {field: total_equity, unit: INR lakh, page: 75,
+     values: {FY26: "4272.10", FY25: "2457.92"}}
+  - {field: total_assets, unit: INR lakh, page: 75,
+     values: {FY26: "8326.15", FY25: "6977.65"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 75,
+     values: {FY26: "110.03", FY25: "1.80"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 75,
+     values: {FY26: "788.56", FY25: "217.42"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 75,
+     values: {FY26: "98.27", FY25: "100.57"}}
+  - {field: fresh_issue_shares, unit: count, page: 72, value: "5550000"}
+  - {field: issued_capital_shares, unit: count, page: 72, value: "15010000"}
+  - {field: post_offer_shares, unit: count, page: 72, value: "[●]"}
+  - {field: face_value, unit: INR, page: 3, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U92410MH2002PLC138419"}
+  - {field: registrar, unit: text, page: 4, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 4, value: "Smart Horizon Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 4, value: "2026-08-27"}
+  - {field: offer_open_date, unit: date, page: 4, value: "2026-08-28"}
+  - {field: offer_close_date, unit: date, page: 4, value: "2026-09-01"}

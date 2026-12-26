@@ -1,0 +1,67 @@
+# Answer key: Travelstack Tech Limited, Red Herring Prospectus (dated November 27, 2026).
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: travelstack.pdf
+doc_type: rhp
+sha256: 450ef8d13aa9c66b20d473e56c33f1fc6f974b02cd5a1528b42e7c658f931e57
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jun-2026: standalone
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR million, page: 78,
+     values: {Jun-2026: "2333.48", FY26: "9681.22", FY25: "7163.48", FY24: "5477.69"}}
+  - {field: other_income, unit: INR million, page: 78,
+     values: {Jun-2026: "27.19", FY26: "69.48", FY25: "88.67", FY24: "113.07"}}
+  - {field: total_income, unit: INR million, page: 78,
+     values: {Jun-2026: "2360.67", FY26: "9750.70", FY25: "7252.15", FY24: "5590.76"}}
+  - {field: finance_costs, unit: INR million, page: 78,
+     values: {Jun-2026: "24.85", FY26: "76.70", FY25: "59.45", FY24: "28.61"}}
+  - {field: depreciation_amortisation, unit: INR million, page: 78,
+     values: {Jun-2026: "8.57", FY26: "43.56", FY25: "36.75", FY24: "13.41"}}
+  - {field: total_expenses, unit: INR million, page: 78,
+     values: {Jun-2026: "2330.97", FY26: "9694.56", FY25: "7299.57", FY24: "5836.47"}}
+  - {field: profit_before_tax, unit: INR million, page: 78,
+     values: {Jun-2026: "29.70", FY26: "56.14", FY25: "-62.71", FY24: "-1140.74"}}
+  - {field: pat, unit: INR million, page: 78,
+     values: {Jun-2026: "29.70", FY26: "431.58", FY25: "-62.71", FY24: "-1140.74"}}
+  - {field: eps_basic, unit: INR, page: 78,
+     values: {Jun-2026: "0.21", FY26: "3.05", FY25: "-1.02", FY24: "-28.18"}}
+  - {field: eps_diluted, unit: INR, page: 78,
+     values: {Jun-2026: "0.20", FY26: "2.86", FY25: "-1.02", FY24: "-28.18"}}
+  - {field: equity_share_capital, unit: INR million, page: 76,
+     values: {Jun-2026: "41.14", FY26: "41.14", FY25: "10.29", FY24: "10.12"}}
+  - {field: total_equity, unit: INR million, page: 76,
+     values: {Jun-2026: "1982.32", FY26: "1934.45", FY25: "1307.36", FY24: "-5728.08"}}
+  - {field: total_assets, unit: INR million, page: 76,
+     values: {Jun-2026: "3457.07", FY26: "3222.32", FY25: "2207.90", FY24: "1990.89"}}
+  - {field: long_term_borrowings, unit: INR million, page: 76,
+     values: {Jun-2026: "0", FY26: "0", FY25: "0", FY24: "6992.26"}}
+  - {field: short_term_borrowings, unit: INR million, page: 76,
+     values: {Jun-2026: "985.62", FY26: "800.34", FY25: "414.61", FY24: "162.71"}}
+  - {field: nav_per_share, unit: INR, page: 165,
+     values: {Jun-2026: "13.36", FY26: "13.16", FY25: "11.43", FY24: "-51.11"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 164, value: "-3.51"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 164, value: "-3.61"}
+  - {field: weighted_average_ronw, unit: percent, page: 165, value: "13.31"}
+  - {field: fresh_issue_shares, unit: count, page: 73, value: "[●]"}
+  - {field: offer_for_sale_shares, unit: count, page: 73, value: "26437236"}
+  - {field: issued_capital_shares, unit: count, page: 73, value: "146019175"}
+  - {field: post_offer_shares, unit: count, page: 73, value: "[●]"}
+  - {field: face_value, unit: INR, page: 1, value: "1"}
+  - {field: qib_portion_pct, unit: percent, page: 4, value: "75"}
+  - {field: cin, unit: text, page: 1, value: "U74140DL2014PLC267404"}
+  - {field: registrar, unit: text, page: 3, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Motilal Oswal Investment Advisors Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 3, value: "2026-12-03"}
+  - {field: offer_open_date, unit: date, page: 3, value: "2026-12-04"}
+  - {field: offer_close_date, unit: date, page: 3, value: "2026-12-08"}

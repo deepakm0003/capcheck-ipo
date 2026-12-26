@@ -386,6 +386,14 @@ def apply_row_checks(results: list[FieldResult], tables: Sequence[AnchorTable]) 
             ok = abs(computed - pct) <= Decimal("0.01")
             _record(fields["pct"], "share of the anchor book = shares / total shares x 100", ok,
                     f"computed {computed}% vs printed {pct}%")
+    # A name is copied from the letter's own text, on the line of a row whose figures check. When
+    # the rows run 1, 2, 3 ... and add up to the printed TOTAL, no row is lost, split or merged.
+    if whole(main):
+        for row in main.rows:
+            name, figures = by_key.get(row_field(row.serial, "name")), by_key.get(row_field(row.serial, "shares"))
+            if name is not None and figures is not None and figures.confidence is Confidence.GREEN:
+                _record(name, "name on the line of a row whose figures check, in a table that adds up to its TOTAL",
+                        True, "")
     # Summary figures the letter prints in its sentences, checked against the tables.
     total_amount, price = by_key.get("anchor_total_amount"), by_key.get("anchor_allocation_price")
     shares_total = by_key.get("anchor_shares_allocated")
@@ -428,6 +436,13 @@ def apply_row_checks(results: list[FieldResult], tables: Sequence[AnchorTable]) 
                         _fail(r, f"sub-table: '{row.name}' (row {row.serial}) is not a name in the main table")
 
 
+def whole(t: AnchorTable) -> bool:
+    """Every row read: serials without a gap, no row problem, and the shares adding up to TOTAL."""
+    printed = t.total.get("shares") if t.total else None
+    return (bool(t.rows) and [r.serial for r in t.rows] == list(range(1, len(t.rows) + 1))
+            and not any(r.problems for r in t.rows) and printed is not None and row_sum(t, "shares") == printed)
+
+
 def category_results(tables: Sequence[AnchorTable]) -> list[FieldResult]:
     """One category per investor, cited to the sub-table row that lists the same name."""
     main = next((t for t in tables if t.kind == "anchor"), None)
@@ -440,6 +455,9 @@ def category_results(tables: Sequence[AnchorTable]) -> list[FieldResult]:
         category = "domestic_mutual_fund" if t.kind == "mutual_fund" else "life_insurer"
         for row in t.rows:
             listed.setdefault(compact_key(row.name), (category, row, t))
+    names = {compact_key(r.name) for r in main.rows}
+    subs = [t for t in tables if t.kind != "anchor"]
+    complete = bool(subs) and all(whole(t) for t in tables) and all(k in names for k in listed)
     out = []
     for row in main.rows:
         fid = row_field(row.serial, "category")
@@ -453,9 +471,15 @@ def category_results(tables: Sequence[AnchorTable]) -> list[FieldResult]:
         else:
             c = _candidate(fid, "unclassified", Unit.TEXT, row.name, row.page, row.name_bbox, row.quote,
                            f"row {row.serial} of the table '{main.title}'")
-            out.append(FieldResult(fid, None, "unclassified", Unit.TEXT, Confidence.AMBER,
-                                   ValidationStatus.NEEDS_REVIEW, [c], [],
-                                   [f"classification: {CATEGORY_RULES['unclassified']}"],
+            # That the letter leaves an investor out of its category tables is itself a fact, once
+            # every table is known to be read in full.
+            sure = complete and compact_key(row.name) not in listed
+            rule = f"classification: {CATEGORY_RULES['unclassified']}"
+            out.append(FieldResult(fid, None, "unclassified", Unit.TEXT,
+                                   Confidence.GREEN if sure else Confidence.AMBER,
+                                   ValidationStatus.VERIFIED if sure else ValidationStatus.NEEDS_REVIEW, [c],
+                                   [f"{rule}; every table adds up to its TOTAL"] if sure else [],
+                                   [] if sure else [rule],
                                    "The letter does not state this investor's category; a person may set it."))
     return out
 

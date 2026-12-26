@@ -81,7 +81,7 @@ export interface NoteRef {
 }
 
 export interface Part { text?: string | null; ref?: string | null }
-export interface Para { kind: "para"; heading?: string | null; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[] }
+export interface Para { kind: "para"; heading?: string | null; labels: RefKind[]; tone: "plain" | "flag" | "ok"; parts: Part[]; bullet?: boolean }
 export interface NoteTable {
   kind: "table"; columns: string[]; caption: string | null;
   rows: { label: string; labels: RefKind[]; cells: (Part | null)[] }[];
@@ -266,6 +266,20 @@ export interface AnchorAnalysis {
   price: AnchorFact | null; stated_shares: AnchorFact | null; stated_amount: AnchorFact | null;
   metrics: CalculatedMetric[]; investors: AnchorInvestor[]; checks: AnchorCheck[];
   category_split: AnchorCategory[]; classification_rules: Record<string, string>; gaps: string[];
+}
+
+/** GET /api/ipos/{id}/anchor/record: how past IPOs did when these anchors were in them. */
+export interface PastHorizon {
+  days: number; ipos: number; median_change_pct: string | null; rose: number; compared: number;
+  median_vs_index: string | null; beat_index: number; beat_low_pct: string | null; beat_high_pct: string | null;
+}
+export interface PastOutcome { ipos: number; rose: number; median_gain_pct: string | null; later: PastHorizon[] }
+export interface TrackRecord {
+  available: boolean; as_of: string | null; sample: PastOutcome; every_ipo: PastOutcome;
+  sectors: { sector: string; outcome: PastOutcome }[]; book_pct_covered: string;
+  houses: { house: string; book_pct: string; outcome: PastOutcome | null; named_in: string[] }[];
+  mf_split_pct: string | null; mf_above: PastOutcome | null; mf_below: PastOutcome | null;
+  first_listed: string | null; last_listed: string | null; limits: string[];
 }
 
 export interface BandPrinted {

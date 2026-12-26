@@ -1,3 +1,4 @@
+import { PeerChart, PerformanceChart } from "../components/NoteCharts";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
@@ -45,6 +46,9 @@ function Parts({ parts, note, table, sel, onPick }: {
   );
 }
 
+/** Tables of two label-and-value pairs side by side, shown without a heading row (capcheck/note/figures.py). */
+const PAIRS = new Set(["Key figure", "Director"]);
+
 function Block({ block, note, sel, onPick, signoff }: {
   block: Para | NoteTable; note: ICNote; sel: string | null; onPick: (id: string) => void; signoff?: boolean;
 }) {
@@ -59,9 +63,11 @@ function Block({ block, note, sel, onPick, signoff }: {
       </>
     );
   }
+  const pairs = PAIRS.has(block.columns[0]);
+  const bare = pairs || block.columns[0] === "Policy check"; // no heading names the unit, so the figure carries it
   return (
     <div className={`note-table${signoff ? " signoff" : ""}${block.columns.length > 5 ? " wide" : ""}${
-      block.columns.every((c) => c === "") ? " icn-plain" : ""}`}>
+      block.columns.every((c) => c === "") ? " icn-plain" : pairs ? " icn-pairs" : ""}`}>
       <table className="data">
         <thead><tr>{block.columns.map((c, i) => <th key={i} className={i > 0 ? "r" : ""}>{c}</th>)}</tr></thead>
         <tbody>
@@ -72,7 +78,7 @@ function Block({ block, note, sel, onPick, signoff }: {
                 <td key={i} className={c?.ref
                   ? (note.refs[c.ref].unit === "text" || note.refs[c.ref].unit === "date" ? "icn-left" : "r")
                   : "icn-left small"}>
-                  {c ? <Parts parts={[c]} note={note} table sel={sel} onPick={onPick} /> : ""}
+                  {c ? <Parts parts={[c]} note={note} table={!bare} sel={sel} onPick={onPick} /> : ""}
                 </td>
               ))}
             </tr>
@@ -83,6 +89,49 @@ function Block({ block, note, sel, onPick, signoff }: {
     </div>
   );
 }
+
+/** The short note: plain sentences and tables. A number opens its source when clicked; nothing else shows. */
+function CleanPara({ block, note, sel, onPick }: { block: Para; note: ICNote; sel: string | null; onPick: (id: string) => void }) {
+  return (
+    <p className={`cn-para${block.bullet ? " bullet" : ""}`}>
+      {block.heading && <strong className={block.tone}>{block.heading}{block.parts.length > 0 && ". "}</strong>}
+      <Parts parts={block.parts} note={note} sel={sel} onPick={onPick} />
+    </p>
+  );
+}
+
+function CleanSections({ note, sel, onPick }: { note: ICNote; sel: string | null; onPick: (id: string) => void }) {
+  const by = Object.fromEntries(note.sections.map((s) => [s.id, s]));
+  const side = (id: string, title: string) => (
+    <div className={`cn-side ${id}`}>
+      <h3>{title}</h3>
+      {(by[id]?.blocks ?? []).map((b, i) => b.kind === "para" && <CleanPara key={i} block={b} note={note} sel={sel} onPick={onPick} />)}
+      {!by[id] && <p className="muted">None found.</p>}
+    </div>
+  );
+  return (
+    <>
+      {mainSections(note).map((s, n) => (
+        <section key={s.id} id={`sec-${s.id}`} className={`note-section sec-${s.id}`}>
+          <h2>{n + 1}. {s.title}</h2>
+          {s.id === "financials" && <PerformanceChart note={note} onPick={onPick} />}
+          {s.blocks.map((b, i) => b.kind === "para"
+            ? <CleanPara key={i} block={b} note={note} sel={sel} onPick={onPick} />
+            : <Block key={i} block={b} note={note} sel={sel} onPick={onPick} signoff={s.id === "decision"} />)}
+          {s.id === "valuation" && <PeerChart note={note} onPick={onPick} />}
+          {s.id === "summary" && <>
+            <div className="cn-sides">{side("strengths", "Strengths")}{side("flags", "Red flags")}</div>
+            {by.neutral && <h3 className="icn-heading">Also worth noting</h3>}
+            {(by.neutral?.blocks ?? []).map((b, i) => b.kind === "para"
+              && <CleanPara key={i} block={b} note={note} sel={sel} onPick={onPick} />)}
+          </>}
+        </section>
+      ))}
+    </>
+  );
+}
+
+const mainSections = (note: ICNote) => note.sections.filter((s) => !["strengths", "flags", "neutral"].includes(s.id));
 
 function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; setTrail: (t: string[]) => void }) {
   const id = trail[trail.length - 1];
@@ -194,14 +243,16 @@ function Inspector({ note, trail, setTrail }: { note: ICNote; trail: string[]; s
 }
 
 export function Note({ ipoId }: { ipoId: string }) {
+  const [view, setView] = useState<"committee" | "evidence">("committee");
+  const short = view === "committee";
   const { data: note, isLoading, error, refetch, isFetching } = useQuery({
-    queryKey: ["note", ipoId], queryFn: () => api.get<ICNote>(`/api/ipos/${ipoId}/note`),
+    queryKey: ["note", ipoId, view], queryFn: () => api.get<ICNote>(`/api/ipos/${ipoId}/note${short ? "/committee" : ""}`),
   });
   const [trail, setTrail] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [dlError, setDlError] = useState<string | null>(null);
 
-  async function get(kind: "note.docx" | "working.xlsx") {
+  async function get(kind: "committee-note.docx" | "note.docx" | "working.xlsx") {
     setBusy(kind);
     setDlError(null);
     try {
@@ -222,8 +273,15 @@ export function Note({ ipoId }: { ipoId: string }) {
   return (
     <div className="note-screen">
       <div className="note-bar">
+        <div className="seg view-seg" role="tablist" aria-label="Which document">
+          <button role="tab" aria-selected={short} className={short ? "on" : ""}
+            onClick={() => { setTrail([]); setView("committee"); }}>Committee note</button>
+          <button role="tab" aria-selected={!short} className={short ? "" : "on"}
+            onClick={() => { setTrail([]); setView("evidence"); }}
+            title="Every source, check, input and approval behind the note">Evidence file</button>
+        </div>
         <nav className="toc" aria-label="Sections">
-          {note.sections.map((s, i) => (
+          {mainSections(note).map((s, i) => (
             <button key={s.id} className="toc-item" onClick={() => jump(s.id)}><span className="num">{i + 1}</span>{s.title}</button>
           ))}
         </nav>
@@ -231,16 +289,23 @@ export function Note({ ipoId }: { ipoId: string }) {
           ↻ {isFetching ? "Rebuilding…" : "Rebuild"}</button>
         <button className="btn small dl" disabled={!!busy} onClick={() => get("working.xlsx")}>
           <span className="ftag xlsx">XLSX</span>{busy === "working.xlsx" ? "Preparing…" : "Excel working"}</button>
-        <button className="btn small primary dl" disabled={!!busy} onClick={() => get("note.docx")}>
-          <span className="ftag docx">DOCX</span>{busy === "note.docx" ? "Preparing…" : "Word note"}</button>
+        <button className="btn small primary dl" disabled={!!busy} onClick={() => get(short ? "committee-note.docx" : "note.docx")}>
+          <span className="ftag docx">DOCX</span>{busy?.endsWith("docx") ? "Preparing…" : short ? "Committee note" : "Evidence file"}</button>
         {dlError && <span className="error">{dlError}</span>}
       </div>
-      <div className="note-grid">
+      <div className={`note-grid${short && !sel ? " alone" : ""}`}>
         <div className="note-scroll">
-          <article className="paper">
+          {short ? <article className="paper clean">
+            <header className="paper-head">
+              <p className="cn-kicker">Investment committee note{note.approval_state === "approved" ? "" : " · Draft"}</p>
+              <h1>{note.issuer}</h1>
+              <p className="muted">Initial public offer</p>
+            </header>
+            <CleanSections note={note} sel={sel} onPick={pick} />
+          </article> : <article className="paper">
             <div className="letterhead">
               <span className="lh-mark">Cap<b>Check</b></span>
-              <span>Investment committee note · IPO</span>
+              <span>Evidence file · IPO</span>
             </div>
             <header className="paper-head">
               <h1>{note.issuer}</h1>
@@ -278,9 +343,9 @@ export function Note({ ipoId }: { ipoId: string }) {
             </section>
             <p className="small muted disclaimer">Decision support for the investment committee; not investment advice.
               Policy {note.policy_version}.</p>
-          </article>
+          </article>}
         </div>
-        <Inspector note={note} trail={trail} setTrail={setTrail} />
+        {(!short || sel) && <Inspector note={note} trail={trail} setTrail={setTrail} />}
       </div>
     </div>
   );

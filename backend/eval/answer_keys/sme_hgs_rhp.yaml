@@ -1,0 +1,67 @@
+# Answer key: HGS (India) Limited, Red Herring Prospectus (dated October 26, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_hgs.pdf
+doc_type: rhp
+sha256: 1ba06429518a3c9bc0ab2ecc4234a9828205c8e48d8571e01ab0514b37718cc2
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Apr-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 63,
+     values: {Apr-2026: "310.59", FY26: "4516.41", FY25: "4907.98", FY24: "3547.74"}}
+  - {field: other_income, unit: INR lakh, page: 63,
+     values: {Apr-2026: "68.01", FY26: "375.05", FY25: "437.24", FY24: "244.93"}}
+  - {field: total_income, unit: INR lakh, page: 63,
+     values: {Apr-2026: "378.60", FY26: "4891.46", FY25: "5345.22", FY24: "3792.67"}}
+  - {field: finance_costs, unit: INR lakh, page: 63,
+     values: {Apr-2026: "0.02", FY26: "0.38", FY25: "10.75", FY24: "4.85"}}
+  - {field: total_expenses, unit: INR lakh, page: 63,
+     values: {Apr-2026: "232.84", FY26: "3349.55", FY25: "3962.80", FY24: "3324.69"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 63,
+     values: {Apr-2026: "145.76", FY26: "1541.91", FY25: "1382.42", FY24: "467.98"}}
+  - {field: pat, unit: INR lakh, page: 63,
+     values: {Apr-2026: "111.20", FY26: "1164.03", FY25: "1050.55", FY24: "399.77"}}
+  - {field: eps_basic, unit: INR, page: 63,
+     values: {Apr-2026: "1.30", FY26: "13.64", FY25: "10.61", FY24: "3.51"}}
+  - {field: eps_diluted, unit: INR, page: 63,
+     values: {Apr-2026: "1.30", FY26: "13.64", FY25: "10.61", FY24: "3.51"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 62,
+     values: {Apr-2026: "853.27", FY26: "853.27", FY25: "711.06", FY24: "948.08"}}
+  - {field: other_equity, unit: INR lakh, page: 62,
+     values: {Apr-2026: "9179.56", FY26: "9065.63", FY25: "8796.55", FY24: "9547.37"}}
+  - {field: total_equity, unit: INR lakh, page: 62,
+     values: {Apr-2026: "10032.83", FY26: "9918.90", FY25: "9507.61", FY24: "10495.45"}}
+  - {field: total_assets, unit: INR lakh, page: 62,
+     values: {Apr-2026: "11189.69", FY26: "11012.44", FY25: "10403.60", FY24: "11369.76"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 62,
+     values: {Apr-2026: "760.21", FY26: "582.61", FY25: "693.48", FY24: "477.52"}}
+  - {field: ronw_reported, unit: percent, page: 118,
+     values: {Apr-2026: "1.23", FY26: "13.04", FY25: "12.34", FY24: "4.21"}}
+  - {field: nav_per_share, unit: INR, page: 118,
+     values: {Apr-2026: "105.96", FY26: "104.63", FY25: "85.99", FY24: "83.54"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 117, value: "10.94"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 117, value: "10.94"}
+  - {field: weighted_average_ronw, unit: percent, page: 118, value: "11.33"}
+  - {field: fresh_issue_shares, unit: count, page: 80, value: "2326000"}
+  - {field: offer_for_sale_shares, unit: count, page: 80, value: "554000"}
+  - {field: issued_capital_shares, unit: count, page: 60, value: "8532713"}
+  - {field: post_offer_shares, unit: count, page: 60, value: "10858713"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74899DL1986PLC023341"}
+  - {field: registrar, unit: text, page: 2, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "HEM SECURITIES LIMITED"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2026-10-29"}
+  - {field: offer_open_date, unit: date, page: 2, value: "2026-10-30"}
+  - {field: offer_close_date, unit: date, page: 2, value: "2026-11-03"}

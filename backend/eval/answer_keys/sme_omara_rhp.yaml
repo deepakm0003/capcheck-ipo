@@ -1,0 +1,67 @@
+# Answer key: Omara Ventures India Limited, Red Herring Prospectus (dated September 22, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 24 December 2026, after the reader was
+# frozen and before CapCheck was ever run on this document. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_omara.pdf
+doc_type: rhp
+sha256: 9674ddbd730ebaab1bfed41aede743eb365137709a5f50cccf72222b4caad441
+spot_checked_by: null
+role: development  # held out until its one run on 24 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 59,
+     values: {FY26: "4587.35", FY25: "2352.47", FY24: "2319.36"}}
+  - {field: other_income, unit: INR lakh, page: 59,
+     values: {FY26: "0", FY25: "0.01", FY24: "0.10"}}
+  - {field: total_income, unit: INR lakh, page: 59,
+     values: {FY26: "4587.35", FY25: "2352.49", FY24: "2319.46"}}
+  - {field: finance_costs, unit: INR lakh, page: 59,
+     values: {FY26: "149.36", FY25: "100.13", FY24: "136.60"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 59,
+     values: {FY26: "37.07", FY25: "23.22", FY24: "23.89"}}
+  - {field: total_expenses, unit: INR lakh, page: 59,
+     values: {FY26: "3313.27", FY25: "1985.19", FY24: "2277.34"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 59,
+     values: {FY26: "1274.08", FY25: "367.30", FY24: "42.13"}}
+  - {field: pat, unit: INR lakh, page: 59,
+     values: {FY26: "936.53", FY25: "273.16", FY24: "31.11"}}
+  - {field: eps_basic, unit: INR, page: 59,
+     values: {FY26: "31.11", FY25: "9.08", FY24: "1.03"}}
+  - {field: eps_diluted, unit: INR, page: 59,
+     values: {FY26: "31.11", FY25: "9.08", FY24: "1.03"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 58,
+     values: {FY26: "301.00", FY25: "1.00", FY24: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 58,
+     values: {FY26: "951.39", FY25: "314.85", FY24: "41.69"}}
+  - {field: total_assets, unit: INR lakh, page: 58,
+     values: {FY26: "4724.66", FY25: "2945.94", FY24: "2644.04"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 58,
+     values: {FY26: "393.80", FY25: "247.72", FY24: "181.83"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 58,
+     values: {FY26: "1849.07", FY25: "1147.54", FY24: "942.81"}}
+  - {field: ronw_reported, unit: percent, page: 120,
+     values: {FY26: "74.78", FY25: "86.49", FY24: "72.89"}}
+  - {field: nav_per_share, unit: INR, page: 121,
+     values: {FY26: "41.61", FY25: "10.49", FY24: "1.42"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 119, value: "18.75"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 119, value: "18.75"}
+  - {field: weighted_average_ronw, unit: percent, page: 120, value: "78.37"}
+  - {field: peer_pe_highest, unit: x, page: 120, value: "763.27"}
+  - {field: peer_pe_lowest, unit: x, page: 120, value: "18.05"}
+  - {field: peer_average_pe, unit: x, page: 120, value: "206.47"}
+  - {field: fresh_issue_shares, unit: count, page: 78, value: "1350000"}
+  - {field: issued_capital_shares, unit: count, page: 55, value: "3010000"}
+  - {field: post_offer_shares, unit: count, page: 55, value: "4360000"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: registrar, unit: text, page: 1, value: "BIGSHARE SERVICES PRIVATE LIMITED"}
+  - {field: brlm_1, unit: text, page: 1, value: "WEALTH MINE NETWORKS LIMITED"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-10-05"}
