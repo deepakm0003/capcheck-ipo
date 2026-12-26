@@ -1,0 +1,107 @@
+# Answer key: Striders Impex Limited, Red Herring Prospectus (dated February 19, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_striders.pdf
+doc_type: rhp
+sha256: a7808915cde479514c039aab4f00ac66f98367af8138bcce68dfee597f7f0b14
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Dec-2025: consolidated
+  FY25: consolidated
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 95,
+     values: {Dec-2025: "4956.99", FY25: "6186.51"}}
+  - {field: revenue_from_operations, unit: INR lakh, page: 92,
+     values: {FY24: "4170.48", FY23: "2996.42"}}
+  - {field: other_income, unit: INR lakh, page: 95,
+     values: {Dec-2025: "4.36", FY25: "8.65"}}
+  - {field: other_income, unit: INR lakh, page: 92,
+     values: {FY24: "6.88", FY23: "0.17"}}
+  - {field: total_income, unit: INR lakh, page: 95,
+     values: {Dec-2025: "4961.34", FY25: "6195.16"}}
+  - {field: total_income, unit: INR lakh, page: 92,
+     values: {FY24: "4177.36", FY23: "2996.59"}}
+  - {field: finance_costs, unit: INR lakh, page: 95,
+     values: {Dec-2025: "105.48", FY25: "70.90"}}
+  - {field: finance_costs, unit: INR lakh, page: 92,
+     values: {FY24: "76.04", FY23: "31.18"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 95,
+     values: {Dec-2025: "27.22", FY25: "31.93"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 92,
+     values: {FY24: "24.46", FY23: "2.84"}}
+  - {field: total_expenses, unit: INR lakh, page: 95,
+     values: {Dec-2025: "4440.66", FY25: "5357.17"}}
+  - {field: total_expenses, unit: INR lakh, page: 92,
+     values: {FY24: "3739.60", FY23: "2721.32"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 95,
+     values: {Dec-2025: "520.69", FY25: "837.99"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 92,
+     values: {FY24: "437.76", FY23: "275.27"}}
+  - {field: pat, unit: INR lakh, page: 95,
+     values: {Dec-2025: "401.05", FY25: "840.74"}}
+  - {field: pat, unit: INR lakh, page: 92,
+     values: {FY24: "438.56", FY23: "203.12"}}
+  - {field: eps_basic, unit: INR, page: 95,
+     values: {Dec-2025: "2.91", FY25: "6.27"}}
+  - {field: eps_basic, unit: INR, page: 92,
+     values: {FY24: "3.27", FY23: "1.51"}}
+  - {field: eps_diluted, unit: INR, page: 95,
+     values: {Dec-2025: "2.91", FY25: "6.27"}}
+  - {field: eps_diluted, unit: INR, page: 92,
+     values: {FY24: "3.27", FY23: "1.51"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 94,
+     values: {Dec-2025: "1408.57", FY25: "1.00"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 91,
+     values: {FY24: "1.00", FY23: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 94,
+     values: {Dec-2025: "1004.36", FY25: "1505.57"}}
+  - {field: other_equity, unit: INR lakh, page: 91,
+     values: {FY24: "646.00", FY23: "207.44"}}
+  - {field: total_equity, unit: INR lakh, page: 94,
+     values: {Dec-2025: "2412.93", FY25: "1506.57"}}
+  - {field: total_equity, unit: INR lakh, page: 91,
+     values: {FY24: "647.00", FY23: "208.44"}}
+  - {field: total_assets, unit: INR lakh, page: 94,
+     values: {Dec-2025: "5883.33", FY25: "4870.12"}}
+  - {field: total_assets, unit: INR lakh, page: 91,
+     values: {FY24: "2944.83", FY23: "1700.08"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 94,
+     values: {Dec-2025: "57.46", FY25: "61.50"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 91,
+     values: {FY24: "38.68", FY23: "29.56"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 94,
+     values: {Dec-2025: "2234.49", FY25: "1993.88"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 91,
+     values: {FY24: "1426.71", FY23: "392.38"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 94,
+     values: {Dec-2025: "153.58", FY25: "209.32"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 91,
+     values: {FY24: "105.33", FY23: "40.81"}}
+  - {field: ronw_reported, unit: percent, page: 137,
+     values: {Dec-2025: "17.05", FY25: "56.51", FY24: "67.78", FY23: "97.44"}}
+  - {field: nav_per_share, unit: INR, page: 138,
+     values: {Dec-2025: "17.07", FY25: "11.09"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 136, value: "4.48"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 136, value: "4.48"}
+  - {field: weighted_average_ronw, unit: percent, page: 137, value: "67.09"}
+  - {field: fresh_issue_shares, unit: count, page: 87, value: "4531200"}
+  - {field: offer_for_sale_shares, unit: count, page: 87, value: "508800"}
+  - {field: issued_capital_shares, unit: count, page: 88, value: "14085680"}
+  - {field: post_offer_shares, unit: count, page: 88, value: "18616880"}
+  - {field: face_value, unit: INR, page: 87, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U36999MH2021PLC359605"}
+  - {field: registrar, unit: text, page: 3, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "CapitalSquare Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-02-25"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-02-26"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-03-02"}

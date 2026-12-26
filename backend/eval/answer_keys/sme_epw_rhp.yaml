@@ -1,0 +1,60 @@
+# Answer key: EPW India Limited, Red Herring Prospectus (dated December 16, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_epw.pdf
+doc_type: rhp
+sha256: 7988ed2f4ea6a9c6640ee96b6e837ba61f71ce1cfade14c831191b864849cfcc
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 63,
+     values: {Sep-2025: "4402.90", FY25: "5330.91", FY24: "1853.24", FY23: "666.09"}}
+  - {field: other_income, unit: INR lakh, page: 63,
+     values: {Sep-2025: "0.64", FY25: "2.68", FY24: "1.88", FY23: "0.35"}}
+  - {field: total_income, unit: INR lakh, page: 63,
+     values: {Sep-2025: "4403.54", FY25: "5333.59", FY24: "1855.12", FY23: "666.44"}}
+  - {field: finance_costs, unit: INR lakh, page: 63,
+     values: {Sep-2025: "74.99", FY25: "12.61", FY24: "1.16", FY23: "0.08"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 63,
+     values: {Sep-2025: "5.98", FY25: "9.25", FY24: "2.57", FY23: "2.72"}}
+  - {field: total_expenses, unit: INR lakh, page: 63,
+     values: {Sep-2025: "3846.51", FY25: "4732.01", FY24: "1754.37", FY23: "657.75"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 63,
+     values: {Sep-2025: "557.02", FY25: "601.58", FY24: "100.75", FY23: "8.69"}}
+  - {field: pat, unit: INR lakh, page: 63,
+     values: {Sep-2025: "402.27", FY25: "433.30", FY24: "74.06", FY23: "6.44"}}
+  - {field: eps_basic, unit: INR, page: 101,
+     values: {Sep-2025: "4.91", FY25: "5.28", FY24: "0.90", FY23: "0.08"}}
+  - {field: eps_diluted, unit: INR, page: 101,
+     values: {Sep-2025: "4.91", FY25: "5.28", FY24: "0.90", FY23: "0.08"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 62,
+     values: {Sep-2025: "410.00", FY25: "10.00", FY24: "10.00", FY23: "10.00"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 62,
+     values: {Sep-2025: "363.78", FY25: "8.57"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 62,
+     values: {Sep-2025: "1331.74", FY25: "1216.91", FY24: "23.16", FY23: "58.26"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 62,
+     values: {Sep-2025: "50.24", FY25: "107.35", FY24: "80.09", FY23: "74.16"}}
+  - {field: ronw_reported, unit: percent, page: 102,
+     values: {Sep-2025: "43.57", FY25: "82.06", FY24: "78.21", FY23: "31.20"}}
+  - {field: nav_per_share, unit: INR, page: 103,
+     values: {Sep-2025: "11.26", FY25: "6.44", FY24: "1.15", FY23: "0.25"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 101, value: "2.95"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 101, value: "2.95"}
+  - {field: weighted_average_ronw, unit: percent, page: 102, value: "72.30"}
+  - {field: peer_pe_highest, unit: x, page: 102, value: "63.99"}
+  - {field: peer_average_pe, unit: x, page: 102, value: "54.35"}
+  - {field: issued_capital_shares, unit: count, page: 58, value: "8200000"}
+  - {field: post_offer_shares, unit: count, page: 58, value: "[●]"}
+  - {field: face_value, unit: INR, page: 58, value: "5"}
+  - {field: cin, unit: text, page: 1, value: "U95111TG2021PLC150671"}
+  - {field: registrar, unit: text, page: 1, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Getfive Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 2, value: "2025-12-19"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-12-22"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-12-24"}

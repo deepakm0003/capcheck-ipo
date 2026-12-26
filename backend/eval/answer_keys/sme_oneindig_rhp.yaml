@@ -1,0 +1,73 @@
+# Answer key: OneIndig Technologies Limited, Red Herring Prospectus (dated July 22, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_oneindig.pdf
+doc_type: rhp
+sha256: 911a84348cf3e42a7c647c71528f0082f74a99d491840a53efd06a16d0da0485
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jan-2026: consolidated
+  FY25: consolidated
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 47,
+     values: {Jan-2026: "5746.25", FY25: "4601.42", FY24: "4364.12", FY23: "1931.99"}}
+  - {field: other_income, unit: INR lakh, page: 47,
+     values: {Jan-2026: "9.30", FY25: "12.44", FY24: "5.59", FY23: "0.26"}}
+  - {field: total_income, unit: INR lakh, page: 47,
+     values: {Jan-2026: "5755.55", FY25: "4613.86", FY24: "4369.71", FY23: "1932.25"}}
+  - {field: finance_costs, unit: INR lakh, page: 47,
+     values: {Jan-2026: "242.34", FY25: "122.55", FY24: "108.03", FY23: "111.77"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 47,
+     values: {Jan-2026: "18.10", FY25: "20.03", FY24: "17.22", FY23: "11.60"}}
+  - {field: total_expenses, unit: INR lakh, page: 47,
+     values: {Jan-2026: "4934.71", FY25: "4057.20", FY24: "3959.47", FY23: "1917.44"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 47,
+     values: {Jan-2026: "820.84", FY25: "556.66", FY24: "410.24", FY23: "14.81"}}
+  - {field: pat, unit: INR lakh, page: 47,
+     values: {Jan-2026: "616.40", FY25: "416.61", FY24: "295.05", FY23: "10.83"}}
+  - {field: eps_basic, unit: INR, page: 47,
+     values: {Jan-2026: "7.66", FY25: "5.22", FY24: "9.16", FY23: "0.84"}}
+  - {field: eps_diluted, unit: INR, page: 47,
+     values: {Jan-2026: "7.66", FY25: "5.22", FY24: "9.16", FY23: "0.84"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 46,
+     values: {Jan-2026: "804.42", FY25: "804.42", FY24: "453.96", FY23: "200.00"}}
+  - {field: other_equity, unit: INR lakh, page: 46,
+     values: {Jan-2026: "1260.86", FY25: "663.54", FY24: "294.97", FY23: "73.72"}}
+  - {field: total_assets, unit: INR lakh, page: 46,
+     values: {Jan-2026: "8898.56", FY25: "3552.82", FY24: "2715.09", FY23: "1363.52"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 46,
+     values: {Jan-2026: "2563.03", FY25: "107.90", FY24: "112.81", FY23: "276.33"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 46,
+     values: {Jan-2026: "2514.01", FY25: "588.43", FY24: "695.14", FY23: "468.74"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 46,
+     values: {Jan-2026: "185.56", FY25: "144.34", FY24: "286.38", FY23: "89.83"}}
+  - {field: ronw_reported, unit: percent, page: 90,
+     values: {Jan-2026: "34.89", FY25: "37.58", FY24: "57.70", FY23: "5.20"}}
+  - {field: nav_per_share, unit: INR, page: 91,
+     values: {Jan-2026: "25.67", FY25: "18.40", FY24: "23.24", FY23: "21.30"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 89, value: "7.73"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 89, value: "7.73"}
+  - {field: weighted_average_ronw, unit: percent, page: 90, value: "38.89"}
+  - {field: peer_pe_highest, unit: x, page: 90, value: "19.19"}
+  - {field: peer_pe_lowest, unit: x, page: 90, value: "8.60"}
+  - {field: peer_average_pe, unit: x, page: 90, value: "15.31"}
+  - {field: fresh_issue_shares, unit: count, page: 43, value: "2880000"}
+  - {field: issued_capital_shares, unit: count, page: 44, value: "8044160"}
+  - {field: post_offer_shares, unit: count, page: 44, value: "10924160"}
+  - {field: face_value, unit: INR, page: 44, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74999HR2016PLC066271"}
+  - {field: registrar, unit: text, page: 2, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Share India Capital Services Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-07-29"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-07-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-08-03"}

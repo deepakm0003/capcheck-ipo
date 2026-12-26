@@ -1,0 +1,66 @@
+# Answer key: Pro FX Tech Limited, Red Herring Prospectus (dated June 19, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_profx.pdf
+doc_type: rhp
+sha256: 95aa9e820f33106220b6de93f22166aea383b6e06767fa18bc54a0c6c2a59aac
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 52,
+     values: {FY25: "12937.54", FY24: "11047.73", FY23: "9578.39"}}
+  - {field: other_income, unit: INR lakh, page: 52,
+     values: {FY25: "67.88", FY24: "46.54", FY23: "47.55"}}
+  - {field: total_income, unit: INR lakh, page: 52,
+     values: {FY25: "13005.42", FY24: "11094.27", FY23: "9625.94"}}
+  - {field: finance_costs, unit: INR lakh, page: 52,
+     values: {FY25: "71.88", FY24: "69.67", FY23: "48.18"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 52,
+     values: {FY25: "72.35", FY24: "164.30", FY23: "171.50"}}
+  - {field: total_expenses, unit: INR lakh, page: 52,
+     values: {FY25: "11354.30", FY24: "9823.41", FY23: "8769.41"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 52,
+     values: {FY25: "1651.11", FY24: "1270.86", FY23: "856.52"}}
+  - {field: pat, unit: INR lakh, page: 52,
+     values: {FY25: "1223.75", FY24: "943.65", FY23: "634.97"}}
+  - {field: eps_basic, unit: INR, page: 52,
+     values: {FY25: "9.51", FY24: "7.33", FY23: "4.93"}}
+  - {field: eps_diluted, unit: INR, page: 52,
+     values: {FY25: "9.51", FY24: "7.33", FY23: "4.93"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 51,
+     values: {FY25: "1287.17", FY24: "1287.17", FY23: "1.43"}}
+  - {field: other_equity, unit: INR lakh, page: 51,
+     values: {FY25: "2403.99", FY24: "1184.73", FY23: "1536.04"}}
+  - {field: total_equity, unit: INR lakh, page: 51,
+     values: {FY25: "3691.16", FY24: "2471.90", FY23: "1537.46"}}
+  - {field: total_assets, unit: INR lakh, page: 51,
+     values: {FY25: "6615.27", FY24: "4640.66", FY23: "3749.90"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 51,
+     values: {FY25: "69.78", FY24: "236.87", FY23: "44.99"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 51,
+     values: {FY25: "134.84", FY24: "145.62", FY23: "17.13"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 51,
+     values: {FY25: "528.76", FY24: "571.36", FY23: "278.24"}}
+  - {field: ronw_reported, unit: percent, page: 89,
+     values: {FY25: "33.15", FY24: "38.18", FY23: "41.30"}}
+  - {field: nav_per_share, unit: INR, page: 89,
+     values: {FY25: "28.68", FY24: "19.20", FY23: "11.94"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 88, value: "8.02"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 88, value: "8.02"}
+  - {field: weighted_average_ronw, unit: percent, page: 89, value: "36.18"}
+  - {field: fresh_issue_shares, unit: count, page: 49, value: "4632000"}
+  - {field: issued_capital_shares, unit: count, page: 49, value: "12871686"}
+  - {field: post_offer_shares, unit: count, page: 49, value: "17503686"}
+  - {field: face_value, unit: INR, page: 49, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U51500KA2006PLC040879"}
+  - {field: registrar, unit: text, page: 2, value: "Cameo Corporate Services Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Hem Securities Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-06-25"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-06-26"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-06-30"}

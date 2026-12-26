@@ -82,6 +82,7 @@ def cause_of(outcome: Outcome, got, candidates, page, expected) -> str:
                               ("unit", "unit not stated"), ("identity", "a sum does not agree"),
                               ("agreement: single", "printed once, no second proof"),
                               ("conflict", "two printings disagree"), ("agreement", "two printings disagree"),
+                              ("rounding", "two printings disagree"),
                               ("name", "company name needs a look"), ("anchor", "not found again at its place")):
             if needle in failed.lower():
                 return cause

@@ -15,7 +15,7 @@ _MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", 
 _MONTHS = {m[:3]: i for i, m in enumerate(_MONTH_NAMES, start=1)}
 _WEEKDAY = re.compile(r"^(?:mon|tues?|wednes|thurs?|fri|satur|sun)day,?\s+", re.I)
 _FORMS = [
-    re.compile(r"^(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2}),?\s+(?P<year>\d{4})$"),  # October 14, 2026
+    re.compile(r"^(?P<month>[A-Za-z]{3,9})\.?\s+(?P<day>\d{1,2})(?:,\s*|\s+)(?P<year>\d{4})$"),  # October 14, 2026
     re.compile(r"^(?P<day>\d{1,2})(?:st|nd|rd|th)?[\s-]+(?P<month>[A-Za-z]{3,9})\.?,?[\s-]+(?P<year>\d{4})$"),
 ]
 _FIGURES = re.compile(r"^(\d{1,2})([./-])(\d{1,2})\2(\d{4})$")  # 19.05.2026, 19-05-2026

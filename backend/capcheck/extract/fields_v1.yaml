@@ -29,7 +29,7 @@ fields:
 
   - id: total_income
     kind: table
-    label: 'total (?:income|revenue)'  # some RHPs print "Total Revenue (I + II)"
+    label: 'total (?:incomes?|revenue)'  # some RHPs print "Total Revenue (I + II)"
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
@@ -81,7 +81,7 @@ fields:
 
   - id: pat
     kind: table
-    label: 'profit ?/ ?\(loss\) from contin(?:ued|uing) operations? after tax|profit ?(?:/? ?\(loss\) )?after tax from continu(?:ed|ing) operations?|(?:restated )?profit ?(?:/? ?\(loss\) )?(?:after tax )?for the (?:financial )?(?:year|period)(?: ?/ ?(?:year|period))?(?: ?\((?:year|period)\))?(?: after tax)?(?:, net of tax)?(?: \([a-z]\))?|pat|net profit after taxes|(?:restated )?profit ?(?:/? ?\(loss\) )?after tax|profit ?(?:/? ?\(loss\) )?for the (?:year|period)(?: ?/ ?(?:year|period))? from continuing(?: operations?)?'
+    label: 'profit ?/ ?\(loss\) from contin(?:ued|uing) operations? after tax|profit ?(?:/? ?\(loss\) )?after tax from continu(?:ed|ing) operations?|(?:restated )?profit ?(?:/? ?\(loss\) )?(?:after tax )?for the (?:financial )?(?:year|period)(?: ?/ ?(?:year|period))?(?: ?\((?:year|period)\))?(?: after tax)?(?:, net of tax)?(?: \([a-z]\))?|pat|net profit after tax(?:es)?|(?:restated )?net profit(?:/\(loss\))? for the (?:year|period)(?:/period)? from total(?: operations)?|(?:restated )?profit ?(?:/? ?\(loss\) )?after tax|profit ?(?:/? ?\(loss\) )?for the (?:year|period)(?: ?/ ?(?:year|period))? from continuing(?: operations?)?'
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS, BASIS FOR OFFER PRICE]
@@ -103,7 +103,7 @@ fields:
   # --- Restated consolidated balance sheet ---------------------------------------------
   - id: total_assets
     kind: table
-    label: 'total assets'
+    label: 'total ass+ets'
     unit: money
     criticality: critical
     sections: [SUMMARY FINANCIAL INFORMATION, RESTATED CONSOLIDATED FINANCIAL STATEMENTS]
@@ -233,12 +233,14 @@ fields:
   - id: qib_portion_pct
     kind: text
     patterns:
-      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue) comprising (?:up to )?(?:\[●\]|\d[\d,]*) Equity Shares which shall be allocated to QIBs?'
-      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than(?! \[●\])|not more than(?! \[●\])|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
+      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)\s?%\s+of the (?:Net )?(?:Offer|Issue) comprising (?:up to )?(?:\[●\]|\d[\d,]*) Equity Shares which shall be allocated to QIBs?'
+      - '(?:not more than|not less than|at least) (?P<value>\d+(?:\.\d+)?)\s?%\s+of the (?:Net )?(?:Offer|Issue)(?:(?!not less than(?! \[●\])|not more than(?! \[●\])|at least \d|up to \d|less allocation|QIBs and).){0,110}?(?:being |shall be )?(?:available for allocation|(?<!which\x20shall\x20be\x20)allocated|Allotted),?(?: on a proportionate basis,?)?\s+to\s+(?:Qualified Institutional Buyers|QIB)'
+      - '(?:not more than|not less than|at least|up to) (?P<value>\d+(?:\.\d+)?)\s?% ?\s*of the (?:Net )?(?:Offer|Issue)\)? shall be (?:available for allocation|allocated) on a proportionate basis to Qualified Institutional Buyers'  # the cover pages
     not_after: '\d%\s+of the (?:Net )?(?:Offer|Issue)(?: or(?: the(?: (?:Net )?(?:Offer|Issue))?)?)?'
     unit: percent
     criticality: critical
-    sections: [DEFINITIONS AND ABBREVIATIONS, OFFER STRUCTURE, OFFER PROCEDURE]
+    front_pages: 3  # printed there as well: a chapter that says otherwise goes to a person
+    sections: [DEFINITIONS AND ABBREVIATIONS, THE OFFER, OFFER STRUCTURE, OFFER PROCEDURE]
 
   - id: anchor_portion_pct_of_qib
     kind: text
@@ -299,21 +301,21 @@ fields:
   # NSE issue snapshot by the pipeline's cross-document agreement.
   - id: anchor_bidding_date
     kind: text
-    pattern: '(?:Anchor Investor Bidding Date(?: on)?|Anchor Investor Bid\s*/\s*(?:Offer|Issue) (?:opens and closes on|Period opens\s*/\s*closes on|Period|Date)|Anchor (?:Portion|Investor) (?:Offer|Issue) opens\s*/\s*closes on|Anchor(?: Investors?)?(?: Bid)?(?:\s*/)?(?:\s*(?:Offer|Issue))?(?: Period(?: opens?\s*(?:/|and|&)\s*closes? on)?| opens?(?:\s*/\s*closes?)? on))\s*(?:(?:\(\d\)|[(),&*#^]|\d(?=[\s)]))\s*)*[:;]?\s*(?:(?:\(\d\)|[*#^])\s*)*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}\s?, ?\d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\[●\])'
+    pattern: '(?:Anchor Investor Bidding Date(?: on)?|Anchor Investor Bid\s*/\s*(?:Offer|Issue) (?:opens and closes on|Period opens\s*/\s*closes on|Period|Date)|Anchor (?:Portion|Investor) (?:(?:Offer|Issue) )?opens\s*/\s*closes on|Anchor(?: Investors?)?(?: Bid)?(?:\s*/)?(?:\s*(?:Offer|Issue))?(?: Period(?: opens?\s*(?:/|and|&)\s*closes? on)?| opens?(?:\s*/\s*closes?)? on))\s*(?:(?:\(\d\)|[(),&*#^]|\d(?=[\s)]))\s*)*[:;]?\s*(?:(?:\(\d\)|[*#^])\s*)*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}\s?, ?\d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\[●\])'
     unit: date
     criticality: non_critical
     front_pages: 4
 
   - id: offer_open_date
     kind: text
-    pattern: '(?:Bid\s*/\s*)?\b(?:Offer|Issue) opens? on\s*(?:(?:\(\d\)|[(),&*#^]|\d(?=[\s)]))\s*)*[:;]?\s*(?:(?:\(\d\)|[*#^])\s*)*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}\s?, ?\d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\[●\])'
+    pattern: '(?:Bid\s*/\s*)?\b(?:Offer|Issue) open(?:s|ed)? on\s*(?:(?:\(\d\)|[(),&*#^]|\d(?=[\s)]))\s*)*[:;]?\s*(?:(?:\(\d\)|[*#^])\s*)*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}\s?, ?\d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\[●\])'
     unit: date
     criticality: critical
     front_pages: 4
 
   - id: offer_close_date
     kind: text
-    pattern: '(?:Bid\s*/\s*)?\b(?:Offer|Issue) closes? on\s*(?:(?:\(\d\)|[(),&*#^]|\d(?=[\s)]))\s*)*[:;]?\s*(?:(?:\(\d\)|[*#^])\s*)*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}\s?, ?\d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\[●\])'
+    pattern: '(?:Bid\s*/\s*)?\b(?:Offer|Issue) close(?:s|d)? on\s*(?:(?:\(\d\)|[(),&*#^]|\d(?=[\s)]))\s*)*[:;]?\s*(?:(?:\(\d\)|[*#^])\s*)*(?:[A-Z][a-z]+day,?\s*)?(?P<value>[A-Z][a-z]+ \d{1,2}\s?, ?\d{4}|\d{1,2} [A-Z][a-z]{2,8},? \d{4}|\d{1,2}[./-]\d{1,2}[./-]\d{4}|\[●\])'
     unit: date
     criticality: critical
     front_pages: 4
@@ -322,7 +324,7 @@ fields:
     kind: text
     # "(?!\s+to\b)": in "sub-divided from equity shares of face value of ₹ 100 each to ... of ₹ 10
     # each" the first figure is the old face value, not the one being offered.
-    pattern: 'face value of (?:the Equity Shares? is )?(?:₹|Rs\.?|INR)\s?(?P<value>\d+(?:\.\d+)?)(?:/-)? each(?!\s+(?:(?:was|were|is|are|has been|have been) )?(?:sub-?divided |split )?(?:in)?to\b)'
+    pattern: 'face value of (?:the Equity Shares? is )?(?:₹|Rs\.?|INR|[^\x00-\x7F●•])\s?(?P<value>\d+(?:\.\d+)?)(?:/-)? each(?!\s+(?:(?:was|were|is|are|has been|have been) )?(?:sub-?divided |split )?(?:in)?to\b)'
     unit: rupee
     criticality: critical
     sections: [THE OFFER, BASIS FOR OFFER PRICE]
@@ -440,36 +442,45 @@ fields:
   # printings confirm each other; the peer table (peer_NN_pe) must reproduce them.
   - id: peer_average_pe
     kind: text
-    heading: 'P\s*/\s*E|price\s*/?\s*earnings?|price to earnings?'
+    heading: 'P\s*/\s*E|industry PE\b|price\s*/?\s*earnings?|price to earnings?'
     not_heading: 'P\s*/\s*B\b|price\s*/?\s*(?:to\s*)?book'
     patterns:
       - 'the average P/E ratio is (?P<value>\d+\.\d+)'
       - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s*(?:\d{1,3}\s*)?$'
       - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s+(?:[#*^]|Notes?|\(|[A-Z]|\d{1,2}\. [A-Z])'
+      - '(?<!Weighted\s)Average\s+(?P<value>\d+\.\d+)\s+[-–](?=\s|$)'  # a dash under the column of names
       - 'Industry Average(?: - [\w ]{2,30})?\*? (?P<value>\d+\.\d+)'
       - 'Industry Composite\s+(?P<value>\d+\.\d+)'  # the peer average, under another name
+      - '(?<!Weighted\s)Average\s*[=:]\s*(?P<value>-?\d+(?:\.\d+)?)(?![\d.,%])'
+      - '(?<!Weighted\s)Average\s+(?P<value>-\d+\.\d+)(?![\d.,%])'  # peers with losses
     unit: multiple
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
 
   - id: peer_pe_highest
     kind: text
-    heading: 'P\s*/\s*E|price\s*/?\s*earnings?|price to earnings?'
+    heading: 'P\s*/\s*E|industry PE\b|price\s*/?\s*earnings?|price to earnings?'
     not_heading: 'P\s*/\s*B\b|price\s*/?\s*(?:to\s*)?book'
     patterns:
       - 'the highest P/E ratio is (?P<value>\d+\.\d+)'
+      - 'Highest and Lowest \([^()]{3,60}(?:\([^()]{2,20}\)[^()]{0,40})?\) (?P<value>\d+\.\d+)'  # one listed peer
       - 'Highest\s+(?:\([^()]{3,60}\)[*#^]?\s+|[–-]\s*[A-Z][\w&. ]{2,50}? (?:Limited|Ltd\.?)\s+)?(?P<value>\d+(?:\.\d+)?)(?![\d.,%])'
+      - '(?<!Weighted\s)Highest\s*[=:]\s*(?P<value>-?\d+(?:\.\d+)?)(?![\d.,%])'
+      - '(?<!Weighted\s)Highest\s+(?P<value>-\d+\.\d+)(?![\d.,%])'  # peers with losses
     unit: multiple
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
 
   - id: peer_pe_lowest
     kind: text
-    heading: 'P\s*/\s*E|price\s*/?\s*earnings?|price to earnings?'
+    heading: 'P\s*/\s*E|industry PE\b|price\s*/?\s*earnings?|price to earnings?'
     not_heading: 'P\s*/\s*B\b|price\s*/?\s*(?:to\s*)?book'
     patterns:
       - 'the lowest P/E ratio is (?P<value>\d+\.\d+)'
+      - 'Highest and Lowest \([^()]{3,60}(?:\([^()]{2,20}\)[^()]{0,40})?\) (?P<value>\d+\.\d+)'  # one listed peer
       - 'Lowest\s+(?:\([^()]{3,60}\)[*#^]?\s+|[–-]\s*[A-Z][\w&. ]{2,50}? (?:Limited|Ltd\.?)\s+)?(?P<value>\d+(?:\.\d+)?)(?![\d.,%])'
+      - '(?<!Weighted\s)Lowest\s*[=:]\s*(?P<value>-?\d+(?:\.\d+)?)(?![\d.,%])'
+      - '(?<!Weighted\s)Lowest\s+(?P<value>-\d+\.\d+)(?![\d.,%])'  # peers with losses
     unit: multiple
     criticality: non_critical
     sections: [BASIS FOR OFFER PRICE]
@@ -568,6 +579,8 @@ fields:
     not_after: 'Lead Managers?(?: to the (?:Offer|Issue))?'
     # the cover's box, tried only when nothing above is found: heading | contact | email | name
     fallback_patterns:
+      # the two boxes side by side: both headings, then the two names in the same order
+      - '(?-i:LEAD MANAGER) TO THE (?:OFFER|ISSUE) (?-i:REGISTRAR) TO THE (?:OFFER|ISSUE) (?-i:[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|LIMITED|LLP)) (?P<value>(?-i:(?!(?:Name|NAME|Address|ADDRESS|Contact|CONTACT|Email|EMAIL|Telephone|Logo|LOGO)\b)[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|LIMITED|LLP)))'
       - '(?-i:REGISTRAR TO THE (?:OFFER|ISSUE))(?:(?!REGISTRAR|LEAD MANAGER|MARKET MAKER|LIMITED).){0,170}? (?P<value>(?-i:(?!(?:Statutory|Name|Address|Registered|Manager|BSE|NSE|BRLM|Broker|Unit|Email|Tel|Person|PERSON|EMAIL|NAME|CONTACT|TELEPHONE|LOGO|AND)\b)[A-Z][\w&-]*(?: (?!Managers?\b|Lead\b|Email\b|EMAIL\b|Telephone\b|TELEPHONE\b)[\w&()-]+){0,5}? (?:Limited|LIMITED|Ltd|LLP)))\b'
     unit: text
     criticality: non_critical
@@ -687,7 +700,9 @@ fields:
       - 'lead managers?(?: to the (?:Offer|Issue))?,?(?: in this case)? (?:being|namely),? ["“]?(?:M/s\.? )?(?P<value>(?-i:(?!Statutory|Peer Review|Ltd\b|Name|Address|Registered|Registrar|Member|Manager|BSE|NSE|BRLM|Broker|BIS\b|LLB\b)[A-Z][\w&.-]*(?: (?!Managers?\b|Lead\b|being\b|or\b|Bureau\b|Bachelor\b|BRLM\b|BSE\b|NSE\b)[\w&.()-]+){0,6}? (?:Limited|Ltd\.?|LLP)))'
     # the cover's box, tried only when nothing above is found: heading | contact | email | name
     fallback_patterns:
-      - '(?-i:BOOK RUNNING LEAD MANAGER) TO THE (?:OFFER|ISSUE)(?:(?!REGISTRAR|LEAD MANAGER|MARKET MAKER|LIMITED).){0,170}? (?P<value>(?-i:(?!(?:Statutory|Name|Address|Registered|Manager|BSE|NSE|BRLM|Broker|Unit|Email|Tel|Person|PERSON|EMAIL|NAME|CONTACT|TELEPHONE|LOGO|AND)\b)[A-Z][\w&-]*(?: (?!Managers?\b|Lead\b|Email\b|EMAIL\b|Telephone\b|TELEPHONE\b)[\w&()-]+){0,5}? (?:Limited|LIMITED|Ltd|LLP)))\b'
+      - '(?-i:LEAD MANAGER) TO THE (?:OFFER|ISSUE) (?-i:REGISTRAR) TO THE (?:OFFER|ISSUE) (?P<value>(?-i:(?!(?:Name|NAME|Address|ADDRESS|Contact|CONTACT|Email|EMAIL|Telephone|Logo|LOGO)\b)[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|LIMITED|LLP)))'
+      - '(?-i:Lead Manager)(?:\(s\))? and Logo Contact Person (?:Telephone and Email|Email and Telephone|Email (?:&|/) Telephone) (?P<value>(?-i:(?!(?:Name|NAME|Address|ADDRESS|Contact|CONTACT|Email|EMAIL|Telephone|Logo|LOGO)\b)[A-Z][\w&.-]*(?: [\w&.()-]+){0,6}? (?:Limited|LIMITED|LLP)))'
+      - '(?-i:BOOK RUNNING LEAD MANAGER) TO THE (?:OFFER|ISSUE)(?:(?!REGISTRAR|LEAD MANAGER|MARKET MAKER|LIMITED).){0,170}? (?P<value>(?-i:(?!(?:Statutory|Name|Address|Registered|Manager|BSE|NSE|BRLM|Broker|Unit|Email|Tel|Person|PERSON|EMAIL|NAME|CONTACT|TELEPHONE|LOGO|AND|Telephone|Details|Logo|Contact)\b)[A-Z][\w&-]*(?: (?!Managers?\b|Lead\b|Email\b|EMAIL\b|Telephone\b|TELEPHONE\b)[\w&()-]+){0,5}? (?:Limited|LIMITED|Ltd|LLP)))\b'
     unit: text
     criticality: non_critical
     front_pages: 1

@@ -1,0 +1,64 @@
+# Answer key: Connplex Cinemas Limited, Red Herring Prospectus (dated August 2, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_connplex.pdf
+doc_type: rhp
+sha256: 699c632d692e39816c1c81df82373c79addc29250cbc886fe7bcfe2b49015d5e
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 50,
+     values: {FY25: "9560.96", FY24: "6029.74", FY23: "2536.91"}}
+  - {field: other_income, unit: INR lakh, page: 50,
+     values: {FY25: "117.22", FY24: "53.53", FY23: "23.90"}}
+  - {field: total_income, unit: INR lakh, page: 50,
+     values: {FY25: "9678.18", FY24: "6083.27", FY23: "2560.81"}}
+  - {field: finance_costs, unit: INR lakh, page: 50,
+     values: {FY25: "11.14", FY24: "5.65", FY23: "3.94"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 50,
+     values: {FY25: "156.00", FY24: "115.88", FY23: "64.29"}}
+  - {field: total_expenses, unit: INR lakh, page: 50,
+     values: {FY25: "7100.54", FY24: "5531.80", FY23: "2342.28"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 50,
+     values: {FY25: "2577.64", FY24: "551.47", FY23: "218.53"}}
+  - {field: pat, unit: INR lakh, page: 50,
+     values: {FY25: "1900.99", FY24: "408.75", FY23: "164.84"}}
+  - {field: eps_basic, unit: INR, page: 50,
+     values: {FY25: "13.58", FY24: "2.92", FY23: "1.18"}}
+  - {field: eps_diluted, unit: INR, page: 50,
+     values: {FY25: "13.58", FY24: "2.92", FY23: "1.18"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 49,
+     values: {FY25: "1400.00", FY24: "50.00", FY23: "50.00"}}
+  - {field: other_equity, unit: INR lakh, page: 49,
+     values: {FY25: "1043.98", FY24: "493.00", FY23: "84.25"}}
+  - {field: total_assets, unit: INR lakh, page: 49,
+     values: {FY25: "6112.22", FY24: "3639.67", FY23: "2795.65"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 49,
+     values: {FY25: "57.65", FY24: "21.94", FY23: "26.94"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 49,
+     values: {FY25: "14.06", FY24: "5.00", FY23: "5.01"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 49,
+     values: {FY25: "190.69", FY24: "337.65", FY23: "385.11"}}
+  - {field: ronw_reported, unit: percent, page: 96,
+     values: {FY25: "77.78", FY24: "75.28", FY23: "122.79"}}
+  - {field: nav_per_share, unit: INR, page: 96,
+     values: {FY25: "17.46", FY24: "3.88", FY23: "0.96"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 95, value: "7.96"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 95, value: "7.96"}
+  - {field: weighted_average_ronw, unit: percent, page: 96, value: "84.45"}
+  - {field: fresh_issue_shares, unit: count, page: 47, value: "5100000"}
+  - {field: issued_capital_shares, unit: count, page: 47, value: "14000000"}
+  - {field: post_offer_shares, unit: count, page: 47, value: "19100000"}
+  - {field: face_value, unit: INR, page: 47, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 48, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74110GJ2015PLC111882"}
+  - {field: registrar, unit: text, page: 1, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Beeline Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-08-06"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-08-07"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-08-11"}

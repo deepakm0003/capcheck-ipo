@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from importlib import resources
@@ -32,11 +32,14 @@ _LABEL_NOISE = [
     re.compile(r"^\s*[IVX]{1,5}\.\s+"),  # roman serial numbers: "IX. Restated profit for the year"
     re.compile(r"^\s*[IVX]{1,5}\s+(?=[A-Z][a-z])"),  # with no full stop: "VII Profit after tax"
     re.compile(r"^\s*[ivx]{1,5}\.\s*(?=[A-Z])"),  # the same in lower case: "i. Borrowings", "ii.Other ..."
-    re.compile(r"^\s*\((?:[a-h]|[a-h]?[ivx]{1,4})\)\s*"),  # list markers: "(a) ", "(ii) ", "(bi) ", "(i)Total"
+    re.compile(r"^\s*\([IVX]{1,5}\)\s*(?=[A-Z][a-z])"),  # the row's own number first: "(IX) Profit before tax"
+    re.compile(r"^\s*\((?:[a-h]|[a-h]?[ivx]{1,4}) ?\)\s*"),  # list markers: "(a) ", "(ii) ", "(bi) ", "(i)Total"
     re.compile(r"\(\s*\d{1,2}\s*(?:\)|$)"),  # footnote markers: "PAT(7)"; "employed(19" cut at the line end
     # roman-numeral working in a statement row: "Total Revenue (I + II)", "Profit before tax
     # (V - VI = VII)"; or the row's own number after its name: "Total income (I)"
     re.compile(r"\s*\(\s*[IVX]{1,5}(?:\s*[+\-–=]\s*[IVX]{1,5})+\s*\)"),
+    # the working outside the brackets: "Profit before tax (I) - (II)"
+    re.compile(r"\s*\(\s*(?:[IVX]{1,5}|\d{1,2})\s*\)(?:\s*[+\-–]\s*\(\s*(?:[IVX]{1,5}|\d{1,2})\s*\))+\s*$"),
     re.compile(r"\s*\(\s*[IVX]{1,5}\s*\)\s*$"),
     # a note printed under the last row, read into its name: "ROE % *Not annualised Notes:"
     re.compile(r"\s*[*^#]+\s*(?:not annuali[sz]ed|annuali[sz]ed|notes?\b).*$", re.I),
@@ -119,8 +122,8 @@ class Candidate:
 
 
 def _flexible_spaces(pattern: str) -> str:
-    """A space in a spec pattern matches any run of whitespace (PDF text spacing varies)."""
-    return re.sub(r"(?<!\\) ", r"\\s+", pattern)
+    """A space in a spec pattern matches any run of whitespace (PDF text spacing varies); " ?" any or none."""
+    return re.sub(r"(?<!\\) ", r"\\s+", re.sub(r"(?<!\\) \?", r"\\s*", pattern))
 
 
 SPEC_FILES = {
@@ -212,7 +215,7 @@ _BARE_EPS = re.compile(r"^(basic(?: ?(?:and|&|/) ?diluted)?|diluted)"
                        re.I)
 
 # "Total" under "Shareholders' funds", also printed as a bare "I" (the row's number in the working)
-_BARE_TOTAL = re.compile(r"^(?:(?:sub[- ]?)?total|t o t a l|I)?$", re.I)
+_BARE_TOTAL = re.compile(r"^(?:(?:sub[- ]?)?total(?: ?\(?[A-Z](?: ?\+ ?[A-Z])+\)?)?|t o t a l|I)?$", re.I)
 
 
 def label_matches(spec: FieldSpec, row: Row) -> bool:
@@ -234,12 +237,51 @@ def label_matches(spec: FieldSpec, row: Row) -> bool:
     return bool(row.context and spec.label.match(f"{row.context} {name}"))
 
 
+# The rows only a profit and loss statement (or a summary of one) prints.
+_STATEMENT_ROW = re.compile(r"^(?:[IVX\d]{1,5}[.)]? )?total (?:income|revenue|expenses|expenditure)\b"
+                            r"|\bbefore\b.*\btax|^(?:net )?profit\b(?! on\b)", re.I)
+_ASSOCIATES_ROW = re.compile(r"\bshare (?:of|in) .*\b(?:associates?|joint ventures?)\b", re.I)
+
+
+def _statement_row(spec: FieldSpec, table: Table) -> int:
+    """Where to start looking in the table. "Other income" is also a line of a revenue split, so it counts only
+    in a table that prints a total income or a profit. The profit for the period is the one after the share
+    of associates' profit, when the table prints one before it and one after it."""
+    if spec.id == "other_income" and not any(_STATEMENT_ROW.search(clean_label(r.label)) for r in table.rows):
+        return len(table.rows)
+    if spec.id == "pat":
+        at = next((i for i, r in enumerate(table.rows) if _ASSOCIATES_ROW.search(r.label)), None)
+        if at is not None and any(label_matches(spec, r) for r in table.rows[at + 1:]):
+            return at + 1
+    return 0
+
+
 def _table_candidates(spec: FieldSpec, table: Table, section: str) -> list[Candidate]:
+    # The end of the statement that ran over from the page before, then the page's own table.
+    if table.before is not None and (hits := _table_candidates(spec, table.before, section)):
+        return hits
     out = []
-    for row in table.rows:
+    for row in table.rows[_statement_row(spec, table):]:
         if not label_matches(spec, row):
             continue
+        amounts = [c.column for c in row.cells if isinstance(c.value, Decimal) and c.value]
+        printed = [c.column for c in row.cells]
+        if any(amounts.count(k) > 1 or (printed.count(k) > 1 and k not in amounts) for k in printed):
+            continue  # two figures over one heading: the columns are not the periods read
+        if amounts and not any(table.columns[k].period for k in amounts):
+            continue  # every amount stands under an undated heading, the dated ones hold only dashes
+        if spec.id in {"long_term_borrowings", "short_term_borrowings"} and len(amounts) >= 2 \
+                and len(amounts) < len(row.cells) and len({c.value for c in row.cells if c.value}) == 1:
+            continue  # "506.09  -  506.09  506.09": one balance by when it is payable, not by year
+        filled = set(amounts)
+        shares = any("%" in c.text for c in row.cells)  # amounts and "% of total income" side by side
         for cell in row.cells:
+            if cell.value == 0 and cell.column in filled:
+                continue  # the dash of an empty note column beside the figure itself
+            if shares and cell.value == 100 and spec.unit in {"money", "rupee"}:
+                continue  # the 100% of a common-size table, its sign lost at the line end
+            if spec.id in {"eps_basic", "eps_diluted"} and not amounts and cell.value == 0:
+                continue  # a row of dashes states no earnings per share
             period = table.columns[cell.column].period
             if period is None:
                 continue  # unlabelled column (e.g. a note-number column): never assign a period
@@ -455,6 +497,8 @@ def page_tables(pages: Sequence[Page]) -> Callable[[int], Table | None]:
                 continue
             table = read_table(by_number[k]) if k in by_number else None
             prev = tables.get(k - 1)
+            if table and prev and table.above is not None:
+                table = replace(table, above=None, before=_run_over(table.above, prev))
             if table and prev and all(c.period is None for c in table.columns):
                 table = _drop_note_column(table, prev)
             if table and prev and all(c.period is None for c in table.columns):
@@ -472,8 +516,16 @@ def page_tables(pages: Sequence[Page]) -> Callable[[int], Table | None]:
 
 def extract_candidates(pages: Sequence[Page], sections: SectionMap,
                        specs: Sequence[FieldSpec], *, tables_anywhere: bool = False,
-                       tables_on: Callable[[int], Table | None] | None = None) -> dict[str, list[Candidate]]:
-    """tables_anywhere: a short document with no contents page (the abridged prospectus) prints the
+                       tables_on: Callable[[int], Table | None] | None = None,
+                       statement_pages: Collection[int] | None = None,
+                       neutral_pages: Collection[int] = (),
+                       alone_periods: Collection[str] = ()) -> dict[str, list[Candidate]]:
+    """statement_pages: the only pages whose tables may give a figure of a period, in a document that
+    prints consolidated and standalone statements. neutral_pages: pages that name neither set; a line there is
+    read only when it repeats two figures already read, for the same periods, and contradicts none.
+    alone_periods: periods the document gives on a standalone basis only, read from the other pages.
+
+    tables_anywhere: a short document with no contents page (the abridged prospectus) prints the
     RHP's tables without its chapters, so a table line is read on every page that carries it. Each
     printing is a separate location, so they must agree before a value can be verified."""
     by_number = {p.number: p for p in pages}
@@ -502,27 +554,91 @@ def extract_candidates(pages: Sequence[Page], sections: SectionMap,
             section = sections.find(name)
             if section is None:
                 continue
+            alone_read = read = False
             for n in range(section.start, section.end + 1):
                 if spec.kind == "table":
+                    neutral = statement_pages is not None and n not in statement_pages
+                    if alone_periods and not neutral and (table := table_on(n)) \
+                            and any(col.period in alone_periods for col in table.columns):
+                        neutral = True  # it runs on from a consolidated page, but covers standalone years
+                    if neutral and alone_periods and not alone_read and (table := table_on(n)):
+                        alone = [h for h in _table_candidates(spec, table, section.title) if h.period in alone_periods]
+                        found += alone
+                        alone_read = bool(alone)
+                    if read:
+                        continue  # only the standalone years were still looked for
+                    if neutral and n not in neutral_pages:
+                        continue
                     if n in by_number and _AUDITORS_REPORT.search(" ".join(by_number[n].lines)):
                         continue  # its table gives the subsidiaries' share, not the group's figures
                     table = table_on(n)
                     hits = _table_candidates(spec, table, section.title) if table else []
+                    if hits and neutral and not _repeats(hits, [f for f in found if f.period not in alone_periods]):
+                        continue
                     if hits:
                         found += hits
-                        break  # first table in a section carrying this line is the primary one
+                        read = True  # first table in a section carrying this line is the primary one
+                        if not alone_periods:
+                            break
                 elif n in by_number:
                     found += _text_candidates(spec, by_number[n], section.title)
         if not found and spec.fallback:
             again = replace(spec, patterns=spec.fallback, front_pages=0)
-            for n in range(1, max(spec.front_pages, 1) + 1):
-                if n in by_number:
+            for n in range(1, max(spec.front_pages, 3) + 1):
+                if n in by_number and not found:  # the cover, or the pages behind it
                     found += _text_candidates(again, by_number[n], "COVER PAGE")
         if not found and spec.kind == "table" and spec.sections == ("BASIS FOR OFFER PRICE",) and spec.label:
             # A ratio the Basis chapter leaves out is often in Risk Factors or Our Business.
             found = _anywhere(spec, pages, table_on)
+        if spec.kind == "table" and not tables_anywhere:
+            found += _dated_printing(spec, found, pages, table_on, statement_pages)
         result[spec.id] = _dedupe(found)
     return result
+
+
+_STATEMENT_TITLE = re.compile(r"\bstatements? of (?:assets|profit|cash)", re.I)
+
+
+def _repeats(hits: Sequence[Candidate], found: Sequence[Candidate]) -> bool:
+    known = {c.period: c.value for c in found if c.value is not None}
+    same = [known[c.period] == c.value for c in hits if c.period in known]
+    return len(same) >= 2 and all(same)
+
+
+def _dated_printing(spec: FieldSpec, found: Sequence[Candidate], pages: Sequence[Page],
+                    table_on: Callable[[int], Table | None],
+                    statement_pages: Collection[int] | None) -> list[Candidate]:
+    """A statement whose heading leaves some columns without a date (the document prints one date three times):
+    the same line is read from another printing of the statement that dates every column, only for the columns
+    whose figure is exactly the same, two or more, with the others no more than a rounded digit away."""
+    def line(table: Table) -> list[Decimal] | None:
+        for row in table.rows[_statement_row(spec, table):]:
+            if label_matches(spec, row):
+                return [c.value for c in row.cells if isinstance(c.value, Decimal)]
+        return None
+
+    for number in dict.fromkeys(c.page for c in found):
+        first = table_on(number)
+        if first is None or all(c.period for c in first.columns) or not any(c.period for c in first.columns):
+            continue
+        figures = line(first)
+        if not figures or len(figures) != len(first.columns):
+            continue
+        for page in pages:
+            if page.number == number or (statement_pages is not None and page.number not in statement_pages) \
+                    or not _STATEMENT_TITLE.search(" ".join(page.lines[:15])):
+                continue
+            table = table_on(page.number)
+            if table is None or len(table.columns) != len(first.columns) or not all(c.period for c in table.columns):
+                continue
+            other = line(table)
+            if other is None or len(other) != len(figures) \
+                    or any(abs(a - b) > Decimal("0.01") for a, b in zip(figures, other, strict=True)):
+                continue
+            same = {table.columns[k].period for k, (a, b) in enumerate(zip(figures, other, strict=True)) if a == b}
+            if sum(bool(a) and a == b for a, b in zip(figures, other, strict=True)) >= 2:
+                return [c for c in _table_candidates(spec, table, "ANOTHER PRINTING") if c.period in same]
+    return []
 
 
 def _anywhere(spec: FieldSpec, pages: Sequence[Page], table_on: Callable[[int], Table | None]) -> list[Candidate]:
@@ -534,6 +650,20 @@ def _anywhere(spec: FieldSpec, pages: Sequence[Page], table_on: Callable[[int], 
         if table and not table.company_columns and (hits := _table_candidates(spec, table, "ANOTHER CHAPTER")):
             return hits
     return []
+
+
+def _run_over(above: Table, prev: Table) -> Table | None:
+    """The last lines of a statement, printed at the top of the page where the next one starts. They take the
+    columns of the page before, and only when every column lines up."""
+    if all(c.period is None for c in above.columns):
+        above = _drop_note_column(above, prev)
+    if len(above.columns) != len(prev.columns):
+        return None
+    above = _continue_header(above, prev)
+    if any(c.period is None for c in above.columns):
+        return None
+    _name_assets_total(above, prev)
+    return above
 
 
 _NEW_STATEMENT = re.compile(r"\b(?:statements?|annexure|balance sheet|notes? (?:no|to))\b|\bin (?:rs|inr)\b|₹", re.I)
@@ -561,7 +691,7 @@ def _drop_note_column(table: Table, prev: Table) -> Table:
 
 def _name_assets_total(table: Table, prev: Table) -> None:
     """A balance sheet over two pages: the bare "Total" on the second page is total assets when it
-    equals the total of the other side, on the first page, in every column."""
+    equals the total of the other side, on the first page. A rounded last digit may differ in a column."""
     def figures(row: Row) -> dict[int, Decimal]:
         return {c.column: c.value for c in row.cells if isinstance(c.value, Decimal)}
 
@@ -570,7 +700,9 @@ def _name_assets_total(table: Table, prev: Table) -> None:
     for row in table.rows:
         if row.context is None and re.match(r"total$", clean_label(row.label), re.I):
             mine = figures(row)
-            if len(mine) >= 2 and mine in before:
+            if len(mine) >= 2 and any(mine.keys() == other.keys() and any(mine[k] == other[k] for k in mine)
+                                      and all(abs(mine[k] - other[k]) <= Decimal("0.01") for k in mine)
+                                      for other in before):
                 row.context = "assets"
 
 

@@ -1,0 +1,64 @@
+# Answer key: Coreintegra Consulting Services Limited, Red Herring Prospectus (dated September 17, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_coreintegra.pdf
+doc_type: rhp
+sha256: c92d530939662378d7466f3051068d0ea6b3d09179a76cf5426da3bade45fa7d
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 61,
+     values: {FY26: "51514.78", FY25: "40260.87", FY24: "36637.31"}}
+  - {field: other_income, unit: INR lakh, page: 61,
+     values: {FY26: "115.12", FY25: "177.96", FY24: "206.98"}}
+  - {field: total_income, unit: INR lakh, page: 61,
+     values: {FY26: "51629.90", FY25: "40438.83", FY24: "36844.29"}}
+  - {field: finance_costs, unit: INR lakh, page: 61,
+     values: {FY26: "15.75", FY25: "3.58", FY24: "4.36"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 61,
+     values: {FY26: "175.22", FY25: "178.65", FY24: "186.09"}}
+  - {field: total_expenses, unit: INR lakh, page: 61,
+     values: {FY26: "51104.40", FY25: "40022.77", FY24: "36246.47"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 61,
+     values: {FY26: "469.72", FY25: "416.06", FY24: "597.83"}}
+  - {field: pat, unit: INR lakh, page: 61,
+     values: {FY26: "451.13", FY25: "346.06", FY24: "493.60"}}
+  - {field: eps_basic, unit: INR, page: 61,
+     values: {FY26: "5.88", FY25: "4.51", FY24: "6.44"}}
+  - {field: eps_diluted, unit: INR, page: 61,
+     values: {FY26: "5.88", FY25: "4.51", FY24: "6.44"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 60,
+     values: {FY26: "766.78", FY25: "1.53", FY24: "1.53"}}
+  - {field: other_equity, unit: INR lakh, page: 60,
+     values: {FY26: "1973.72", FY25: "2287.84", FY24: "1941.78"}}
+  - {field: total_assets, unit: INR lakh, page: 60,
+     values: {FY26: "6850.67", FY25: "5680.15", FY24: "4995.80"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 60,
+     values: {FY26: "1107.95", FY25: "2033.61", FY24: "1620.44"}}
+  - {field: nav_per_share, unit: INR, page: 110,
+     values: {FY26: "35.74"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 109, value: "5.52"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 109, value: "5.52"}
+  - {field: weighted_average_ronw, unit: percent, page: 110, value: "17.50"}
+  - {field: peer_pe_highest, unit: x, page: 110, value: "23.06"}
+  - {field: peer_pe_lowest, unit: x, page: 110, value: "14.74"}
+  - {field: peer_average_pe, unit: x, page: 110, value: "18.90"}
+  - {field: fresh_issue_shares, unit: count, page: 57, value: "2819200"}
+  - {field: issued_capital_shares, unit: count, page: 57, value: "7667805"}
+  - {field: post_offer_shares, unit: count, page: 57, value: "10487005"}
+  - {field: face_value, unit: INR, page: 57, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U74140MH2009PLC191409"}
+  - {field: registrar, unit: text, page: 1, value: "Purva Sharegistry (India) Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Marwadi Chandarana Intermediaries Brokers Private Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-23"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-25"}

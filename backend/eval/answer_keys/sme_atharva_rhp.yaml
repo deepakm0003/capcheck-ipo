@@ -1,0 +1,73 @@
+# Answer key: Atharva Poly-Plast Limited, Red Herring Prospectus (dated June 20, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_atharva.pdf
+doc_type: rhp
+sha256: 1a85be08784777b8ee344e2a2e62bfdf72780d5d599ff20b9c723579c344c789
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Jan-2026: standalone
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 58,
+     values: {Jan-2026: "4242.16", FY25: "4753.56", FY24: "4148.72", FY23: "4530.16"}}
+  - {field: other_income, unit: INR lakh, page: 58,
+     values: {Jan-2026: "147.97", FY25: "152.67", FY24: "160.67", FY23: "152.24"}}
+  - {field: total_income, unit: INR lakh, page: 58,
+     values: {Jan-2026: "4390.13", FY25: "4906.23", FY24: "4309.39", FY23: "4682.40"}}
+  - {field: finance_costs, unit: INR lakh, page: 58,
+     values: {Jan-2026: "116.58", FY25: "104.35", FY24: "158.56", FY23: "214.24"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 58,
+     values: {Jan-2026: "132.49", FY25: "161.42", FY24: "187.50", FY23: "192.12"}}
+  - {field: total_expenses, unit: INR lakh, page: 58,
+     values: {Jan-2026: "3796.25", FY25: "4250.89", FY24: "4047.84", FY23: "4601.79"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 58,
+     values: {Jan-2026: "593.88", FY25: "655.34", FY24: "261.55", FY23: "80.61"}}
+  - {field: pat, unit: INR lakh, page: 58,
+     values: {Jan-2026: "472.56", FY25: "528.55", FY24: "200.10", FY23: "71.38"}}
+  - {field: eps_basic, unit: INR, page: 58,
+     values: {Jan-2026: "3.83", FY25: "4.28", FY24: "1.62", FY23: "0.58"}}
+  - {field: eps_diluted, unit: INR, page: 58,
+     values: {Jan-2026: "3.83", FY25: "4.28", FY24: "1.62", FY23: "0.58"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 57,
+     values: {Jan-2026: "1235.00", FY25: "650.00", FY24: "650.00", FY23: "650.00"}}
+  - {field: other_equity, unit: INR lakh, page: 57,
+     values: {Jan-2026: "538.43", FY25: "650.86", FY24: "122.28", FY23: "-77.82"}}
+  - {field: total_assets, unit: INR lakh, page: 57,
+     values: {Jan-2026: "4253.61", FY25: "3087.75", FY24: "3265.70", FY23: "3292.01"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 57,
+     values: {Jan-2026: "360.88", FY25: "219.20", FY24: "335.52", FY23: "545.86"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 57,
+     values: {Jan-2026: "643.03", FY25: "571.90", FY24: "1023.42", FY23: "1070.62"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 57,
+     values: {Jan-2026: "231.43", FY25: "302.90", FY24: "85.96", FY23: "109.70"}}
+  - {field: ronw_reported, unit: percent, page: 105,
+     values: {FY25: "40.63", FY24: "25.91", FY23: "12.48"}}
+  - {field: nav_per_share, unit: INR, page: 105,
+     values: {FY25: "10.53"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 104, value: "2.78"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 104, value: "2.78"}
+  - {field: weighted_average_ronw, unit: percent, page: 105, value: "31.03"}
+  - {field: peer_pe_highest, unit: x, page: 105, value: "39.16"}
+  - {field: peer_pe_lowest, unit: x, page: 105, value: "39.16"}
+  - {field: peer_average_pe, unit: x, page: 105, value: "39.16"}
+  - {field: fresh_issue_shares, unit: count, page: 55, value: "4500000"}
+  - {field: issued_capital_shares, unit: count, page: 55, value: "12349998"}
+  - {field: post_offer_shares, unit: count, page: 55, value: "16849998"}
+  - {field: face_value, unit: INR, page: 55, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U25209PN2014PLC150099"}
+  - {field: registrar, unit: text, page: 3, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Horizon Management Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-06-29"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-02"}

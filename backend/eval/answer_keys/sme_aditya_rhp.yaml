@@ -1,0 +1,72 @@
+# Answer key: Aditya Creative Ornaments Limited, Red Herring Prospectus (dated December 2, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_aditya.pdf
+doc_type: rhp
+sha256: cd42e7681741d5c8aa727373621efef3ba1597fbf4e26482c0b230c20e63e0f9
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Sep-2026: consolidated
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 68,
+     values: {Sep-2026: "10166.42", FY26: "15651.19", FY25: "7056.92", FY24: "5799.57"}}
+  - {field: other_income, unit: INR lakh, page: 68,
+     values: {Sep-2026: "13.59", FY26: "9.50", FY24: "0.26"}}
+  - {field: total_income, unit: INR lakh, page: 68,
+     values: {Sep-2026: "10180.02", FY26: "15660.69", FY25: "7056.92", FY24: "5799.83"}}
+  - {field: finance_costs, unit: INR lakh, page: 68,
+     values: {Sep-2026: "155.55", FY26: "171.07", FY25: "78.74", FY24: "70.68"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 68,
+     values: {Sep-2026: "58.49", FY26: "25.11", FY25: "11.11", FY24: "8.72"}}
+  - {field: total_expenses, unit: INR lakh, page: 68,
+     values: {Sep-2026: "9060.17", FY26: "14021.44", FY25: "5999.96", FY24: "5410.70"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 68,
+     values: {Sep-2026: "1119.84", FY26: "1639.25", FY25: "1056.96", FY24: "389.13"}}
+  - {field: pat, unit: INR lakh, page: 68,
+     values: {Sep-2026: "860.78", FY26: "1266.40", FY25: "800.06", FY24: "252.61"}}
+  - {field: eps_basic, unit: INR, page: 68,
+     values: {Sep-2026: "6.74", FY26: "9.91", FY25: "6.69", FY24: "2.34"}}
+  - {field: eps_diluted, unit: INR, page: 68,
+     values: {Sep-2026: "6.74", FY26: "9.91", FY25: "6.69", FY24: "2.34"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 67,
+     values: {Sep-2026: "1278.00", FY26: "1278.00", FY25: "710.00", FY24: "295.19"}}
+  - {field: other_equity, unit: INR lakh, page: 67,
+     values: {Sep-2026: "2605.99", FY26: "1745.21", FY25: "1046.81", FY24: "246.07"}}
+  - {field: total_assets, unit: INR lakh, page: 67,
+     values: {Sep-2026: "8326.13", FY26: "6787.45", FY25: "3271.36", FY24: "1214.83"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 67,
+     values: {Sep-2026: "1491.78", FY26: "1402.58", FY25: "422.61", FY24: "36.20"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 67,
+     values: {Sep-2026: "2245.54", FY26: "1826.92", FY25: "884.29", FY24: "291.23"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 67,
+     values: {Sep-2026: "73.73", FY26: "30.39", FY25: "313.22", FY24: "253.44"}}
+  - {field: ronw_reported, unit: percent, page: 120,
+     values: {Sep-2026: "22.16", FY26: "41.89", FY25: "45.54", FY24: "46.67"}}
+  - {field: nav_per_share, unit: INR, page: 120,
+     values: {Sep-2026: "30.39", FY26: "23.66"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 119, value: "7.57"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 119, value: "7.57"}
+  - {field: weighted_average_ronw, unit: percent, page: 120, value: "43.90"}
+  - {field: peer_pe_highest, unit: x, page: 120, value: "46.43"}
+  - {field: peer_pe_lowest, unit: x, page: 120, value: "10.29"}
+  - {field: peer_average_pe, unit: x, page: 120, value: "23.67"}
+  - {field: fresh_issue_shares, unit: count, page: 65, value: "5196000"}
+  - {field: issued_capital_shares, unit: count, page: 65, value: "12780000"}
+  - {field: post_offer_shares, unit: count, page: 65, value: "17976000"}
+  - {field: face_value, unit: INR, page: 65, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U32111GJ2024PLC155680"}
+  - {field: registrar, unit: text, page: 3, value: "Integrated Registry Management Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "SVK Finvalue Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-12-08"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-12-09"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-12-11"}

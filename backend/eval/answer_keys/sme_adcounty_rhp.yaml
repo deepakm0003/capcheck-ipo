@@ -1,0 +1,72 @@
+# Answer key: Adcounty Media India Limited, Red Herring Prospectus (dated June 22, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_adcounty.pdf
+doc_type: rhp
+sha256: 1c5497ed7911d1e2edc429e03d0966de56aef217a72bb876470b9072d7a90ead
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 60,
+     values: {FY25: "6889.51", FY24: "4265.95", FY23: "5356.52"}}
+  - {field: other_income, unit: INR lakh, page: 60,
+     values: {FY25: "68.53", FY24: "58.33", FY23: "7.50"}}
+  - {field: total_income, unit: INR lakh, page: 60,
+     values: {FY25: "6958.04", FY24: "4324.28", FY23: "5364.02"}}
+  - {field: finance_costs, unit: INR lakh, page: 60,
+     values: {FY25: "19.83", FY24: "4.89", FY23: "9.71"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 60,
+     values: {FY25: "33.74", FY24: "11.93", FY23: "12.07"}}
+  - {field: total_expenses, unit: INR lakh, page: 60,
+     values: {FY25: "5117.92", FY24: "3202.61", FY23: "4337.86"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 60,
+     values: {FY25: "1840.12", FY24: "1121.67", FY23: "1026.16"}}
+  - {field: pat, unit: INR lakh, page: 60,
+     values: {FY25: "1375.01", FY24: "828.23", FY23: "763.50"}}
+  - {field: eps_basic, unit: INR, page: 60,
+     values: {FY25: "8.37", FY24: "5.17", FY23: "4.77"}}
+  - {field: eps_diluted, unit: INR, page: 60,
+     values: {FY25: "8.37", FY24: "5.17", FY23: "4.77"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 59,
+     values: {FY25: "1653.80", FY24: "1.00", FY23: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 59,
+     values: {FY25: "2135.96", FY24: "2025.67", FY23: "1190.55"}}
+  - {field: total_equity, unit: INR lakh, page: 59,
+     values: {FY25: "3789.76", FY24: "2026.67", FY23: "1191.55"}}
+  - {field: total_assets, unit: INR lakh, page: 59,
+     values: {FY25: "4791.79", FY24: "2951.20", FY23: "2684.28"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 59,
+     values: {FY23: "28.87"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 59,
+     values: {FY25: "371.72", FY24: "445.73", FY23: "32.81"}}
+  - {field: ronw_reported, unit: percent, page: 116,
+     values: {FY25: "47.28", FY24: "51.47", FY23: "94.36"}}
+  - {field: nav_per_share, unit: INR, page: 116,
+     values: {FY25: "22.92", FY24: "20266.69", FY23: "11915.45"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 115, value: "6.70"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 115, value: "6.70"}
+  - {field: weighted_average_ronw, unit: percent, page: 116, value: "56.52"}
+  - {field: peer_pe_highest, unit: x, page: 116, value: "34.00"}
+  - {field: peer_pe_lowest, unit: x, page: 116, value: "15.10"}
+  - {field: peer_average_pe, unit: x, page: 116, value: "24.55"}
+  - {field: fresh_issue_shares, unit: count, page: 57, value: "5963200"}
+  - {field: issued_capital_shares, unit: count, page: 57, value: "16538000"}
+  - {field: post_offer_shares, unit: count, page: 57, value: "22501200"}
+  - {field: face_value, unit: INR, page: 57, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U93000RJ2017PLC057939"}
+  - {field: registrar, unit: text, page: 2, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Narnolia Financial Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-06-26"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-06-27"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-07-01"}

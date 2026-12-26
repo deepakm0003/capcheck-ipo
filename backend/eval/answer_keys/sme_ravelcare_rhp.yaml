@@ -1,0 +1,62 @@
+# Answer key: Ravelcare Limited, Red Herring Prospectus (dated November 22, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_ravelcare.pdf
+doc_type: rhp
+sha256: 1e4f64c78cf61d47b2bbc60f26366603831cf8d9ef2a9041342643d3850c8cad
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 53,
+     values: {Sep-2025: "1439.76", FY25: "2497.89", FY24: "2208.78", FY23: "349.36"}}
+  - {field: other_income, unit: INR lakh, page: 53,
+     values: {Sep-2025: "4.61", FY25: "31.91", FY24: "19.10", FY23: "0.01"}}
+  - {field: total_income, unit: INR lakh, page: 53,
+     values: {Sep-2025: "1444.38", FY25: "2529.80", FY24: "2227.88", FY23: "349.37"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 53,
+     values: {Sep-2025: "3.88", FY25: "9.88", FY24: "2.33", FY23: "0.07"}}
+  - {field: total_expenses, unit: INR lakh, page: 53,
+     values: {Sep-2025: "1010.99", FY25: "1825.78", FY24: "1547.00", FY23: "298.73"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 53,
+     values: {Sep-2025: "433.39", FY25: "704.02", FY24: "680.88", FY23: "50.64"}}
+  - {field: pat, unit: INR lakh, page: 53,
+     values: {Sep-2025: "319.59", FY25: "525.52", FY24: "502.41", FY23: "41.47"}}
+  - {field: eps_basic, unit: INR, page: 53,
+     values: {Sep-2025: "6.39", FY25: "10.50", FY24: "10.04", FY23: "0.83"}}
+  - {field: eps_diluted, unit: INR, page: 53,
+     values: {Sep-2025: "6.39", FY25: "10.50", FY24: "10.04", FY23: "0.83"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 52,
+     values: {Sep-2025: "500.50", FY25: "500.50", FY24: "0.50", FY23: "0.50"}}
+  - {field: other_equity, unit: INR lakh, page: 52,
+     values: {Sep-2025: "854.16", FY25: "534.57", FY24: "509.06", FY23: "6.65"}}
+  - {field: total_equity, unit: INR lakh, page: 52,
+     values: {Sep-2025: "1354.66", FY25: "1035.07", FY24: "509.56", FY23: "7.15"}}
+  - {field: total_assets, unit: INR lakh, page: 52,
+     values: {Sep-2025: "1567.60", FY25: "1163.47", FY24: "803.35", FY23: "174.11"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 52,
+     values: {FY24: "3.81", FY23: "40.53"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 52,
+     values: {Sep-2025: "172.35", FY25: "70.45", FY24: "11.58", FY23: "98.31"}}
+  - {field: ronw_reported, unit: percent, page: 88,
+     values: {Sep-2025: "23.59", FY24: "98.60", FY23: "579.96"}}
+  - {field: nav_per_share, unit: INR, page: 88,
+     values: {Sep-2025: "27.07", FY25: "20.68", FY24: "10.18", FY23: "0.14"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 87, value: "8.74"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 87, value: "8.74"}
+  - {field: weighted_average_ronw, unit: percent, page: 88, value: "154.91"}
+  - {field: fresh_issue_shares, unit: count, page: 50, value: "1854000"}
+  - {field: issued_capital_shares, unit: count, page: 50, value: "5005000"}
+  - {field: post_offer_shares, unit: count, page: 50, value: "6859000"}
+  - {field: face_value, unit: INR, page: 50, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 50, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U20236MH2018PLC317628"}
+  - {field: registrar, unit: text, page: 2, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Marwadi Chandarana Intermediaries Brokers Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-11-28"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-12-01"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-12-03"}

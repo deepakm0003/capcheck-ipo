@@ -1,0 +1,69 @@
+# Answer key: Vishwas Refoils & Consumer Limited, Red Herring Prospectus (dated November 25, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_vishwas.pdf
+doc_type: rhp
+sha256: 4d7735a62f71829f2749b6d3b60e3fa4d39f0bd772659e97e04d7a425762ec21
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 56,
+     values: {Jun-2026: "6205.01", FY26: "31026.14", FY25: "23728.83", FY24: "7979.02"}}
+  - {field: other_income, unit: INR lakh, page: 56,
+     values: {Jun-2026: "1.37", FY26: "0.81", FY25: "0.70"}}
+  - {field: total_income, unit: INR lakh, page: 56,
+     values: {Jun-2026: "6206.38", FY26: "31026.95", FY25: "23729.53", FY24: "7979.02"}}
+  - {field: finance_costs, unit: INR lakh, page: 56,
+     values: {Jun-2026: "25.93", FY26: "114.37", FY25: "102.51", FY24: "31.93"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 56,
+     values: {Jun-2026: "13.43", FY26: "50.19", FY25: "23.13", FY24: "10.02"}}
+  - {field: total_expenses, unit: INR lakh, page: 56,
+     values: {Jun-2026: "6120.34", FY26: "30416.54", FY25: "23399.07", FY24: "7891.10"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 56,
+     values: {Jun-2026: "86.04", FY26: "610.41", FY25: "330.46", FY24: "87.92"}}
+  - {field: pat, unit: INR lakh, page: 56,
+     values: {Jun-2026: "71.05", FY26: "505.65", FY25: "273.66", FY24: "72.81"}}
+  - {field: eps_basic, unit: INR, page: 56,
+     values: {Jun-2026: "1.06", FY26: "7.90", FY25: "6.72", FY24: "7.53"}}
+  - {field: eps_diluted, unit: INR, page: 56,
+     values: {Jun-2026: "1.06", FY26: "7.90", FY25: "6.72", FY24: "7.53"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 55,
+     values: {Jun-2026: "668.51", FY26: "668.51", FY25: "420.00", FY24: "315.00"}}
+  - {field: other_equity, unit: INR lakh, page: 55,
+     values: {Jun-2026: "908.74", FY26: "837.69", FY25: "276.35", FY24: "72.69"}}
+  - {field: total_equity, unit: INR lakh, page: 55,
+     values: {Jun-2026: "1577.25", FY26: "1506.20", FY25: "696.35", FY24: "387.69"}}
+  - {field: total_assets, unit: INR lakh, page: 55,
+     values: {Jun-2026: "2960.13", FY26: "2855.96", FY25: "2006.36", FY24: "1502.18"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 55,
+     values: {Jun-2026: "237.20", FY26: "217.66", FY25: "23.83", FY24: "19.36"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 55,
+     values: {Jun-2026: "807.07", FY26: "860.87", FY25: "970.93", FY24: "827.65"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 55,
+     values: {Jun-2026: "221.75", FY26: "214.95", FY25: "170.37", FY24: "241.29"}}
+  - {field: ronw_reported, unit: percent, page: 101,
+     values: {Jun-2026: "4.61", FY26: "45.91", FY25: "50.49", FY24: "36.63"}}
+  - {field: nav_per_share, unit: INR, page: 101,
+     values: {Jun-2026: "23.59", FY26: "22.53"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 100, value: "6.15"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 100, value: "6.15"}
+  - {field: weighted_average_ronw, unit: percent, page: 101, value: "45.89"}
+  - {field: peer_pe_highest, unit: x, page: 101, value: "21.61"}
+  - {field: peer_pe_lowest, unit: x, page: 101, value: "9.40"}
+  - {field: peer_average_pe, unit: x, page: 101, value: "15.51"}
+  - {field: fresh_issue_shares, unit: count, page: 53, value: "2864000"}
+  - {field: issued_capital_shares, unit: count, page: 53, value: "6685060"}
+  - {field: post_offer_shares, unit: count, page: 53, value: "9549060"}
+  - {field: face_value, unit: INR, page: 53, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 53, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U10403GJ2023PLC139329"}
+  - {field: registrar, unit: text, page: 1, value: "MUFG Intime India Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Cumulative Capital Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-12-02"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-12-03"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-12-07"}

@@ -53,15 +53,17 @@ CapCheck prepares the first draft and shows where every figure came from. What i
 
 | Test | Result |
 |---|---|
-| 72 IPOs (35 main board, 37 SME), 6,517 answers, current code | 97.0% read correctly, 92.6% verified automatically, **no wrong value marked verified** |
-| Latest 18 unseen prospectuses, 1,306 answers, scored once with the reader frozen | 93.0% of mandatory fields read correctly, 82.3% verified automatically, 2 wrong values marked verified, since fixed |
+| 103 IPOs (35 main board, 68 SME), 8,900 answers, current code | 97.8% read correctly, 93.6% verified automatically, **no wrong value marked verified** |
+| Latest 10 unseen prospectuses, all SME, 795 answers, scored once with the reader frozen | 84.2% of mandatory fields read correctly, 70.9% verified automatically, 29 wrong values marked verified (26 in one file that prints two sets of accounts), since fixed |
+| Fourth unseen test, 21 prospectuses, all SME, 1,588 answers, scored once with the reader frozen | 75.4% of mandatory fields read correctly, 65.7% verified automatically, 20 wrong values marked verified, two files not read at all, since fixed |
+| Third unseen test, 18 prospectuses, 1,306 answers, scored once with the reader frozen | 93.0% of mandatory fields read correctly, 82.3% verified automatically, 2 wrong values marked verified, since fixed |
 | Second unseen test, 12 prospectuses, 951 answers, scored once with the reader frozen | 91.5% of mandatory fields read correctly, 72.7% verified automatically, no wrong value marked verified |
 | First 25 unseen prospectuses, 2,000 answers, scored once with the reader frozen | 78.6% of mandatory fields read correctly, 58.3% verified automatically, 9 wrong values marked verified, since fixed |
 | Review work on Tonbo's five documents | 4 values left for a person, in 4 steps |
 | Committee note for Tonbo | 7 pages, down from 48 |
 | Excel working for Tonbo | live formulas; every compared row matches the calculation engine |
 
-The first row is a development score: the reader was improved while it was measured on those files. The three rows below it
+The first row is a development score: the reader was improved while it was measured on those files. The five rows below it
 show what to expect on a new prospectus. The full tables are in [docs/ACCURACY.md](docs/ACCURACY.md).
 
 ## How it works
@@ -405,7 +407,7 @@ docker-compose.yml
 | Extraction jobs (Redis worker), versioned fields, IPO and fields API | done, tested |
 | IPO working: metrics from verified fields only; document figures recomputed and matched | done, tested |
 | Excel IPO Working: live formulas reconciled to the engine, exception report, conflict register | done, tested |
-| Accuracy scoring against hand-built answer keys (72 IPOs, 37 of them SME, 6,517 answers; first runs on unseen files reported) | done, tested |
+| Accuracy scoring against hand-built answer keys (103 IPOs, 68 of them SME, 8,900 answers; first runs on unseen files reported) | done, tested |
 | LLM gateway: three AI modes, public-only remote routing, audit, token cap, number guard | done, tested |
 | AI label check in its own worker (second reader; can only downgrade, never introduces a number) | done, tested with a stub model |
 | Sign-in, sessions and roles (maker, checker, admin), lock-out after failed sign-ins | done, tested |

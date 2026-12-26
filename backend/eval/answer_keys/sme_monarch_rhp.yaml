@@ -1,0 +1,72 @@
+# Answer key: Monarch Surveyors and Engineering Consultants Limited, Red Herring Prospectus (dated July 16, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_monarch.pdf
+doc_type: rhp
+sha256: 4d9f532bc81615ca26195f2cd815d34f945979d3f2367ea481d397f842adfaba
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY25: standalone
+  FY24: standalone
+  FY23: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 53,
+     values: {FY25: "15413.62", FY24: "13949.18", FY23: "7167.70"}}
+  - {field: other_income, unit: INR lakh, page: 53,
+     values: {FY25: "152.47", FY24: "178.15", FY23: "104.44"}}
+  - {field: total_income, unit: INR lakh, page: 53,
+     values: {FY25: "15566.09", FY24: "14127.33", FY23: "7272.14"}}
+  - {field: finance_costs, unit: INR lakh, page: 53,
+     values: {FY25: "198.60", FY24: "132.90", FY23: "80.32"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 53,
+     values: {FY25: "390.09", FY24: "236.95", FY23: "110.19"}}
+  - {field: total_expenses, unit: INR lakh, page: 53,
+     values: {FY25: "10891.94", FY24: "10040.90", FY23: "6190.63"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 53,
+     values: {FY25: "4674.15", FY24: "4086.43", FY23: "1081.52"}}
+  - {field: pat, unit: INR lakh, page: 53,
+     values: {FY25: "3483.24", FY24: "3000.72", FY23: "858.92"}}
+  - {field: eps_basic, unit: INR, page: 53,
+     values: {FY25: "33.47", FY24: "28.84", FY23: "8.25"}}
+  - {field: eps_diluted, unit: INR, page: 53,
+     values: {FY25: "33.47", FY24: "28.84", FY23: "8.25"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 52,
+     values: {FY25: "1040.60", FY24: "8.60", FY23: "8.60"}}
+  - {field: other_equity, unit: INR lakh, page: 52,
+     values: {FY25: "9839.64", FY24: "7388.40", FY23: "4387.68"}}
+  - {field: total_assets, unit: INR lakh, page: 52,
+     values: {FY25: "14806.34", FY24: "10212.39", FY23: "6451.30"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 52,
+     values: {FY25: "1089.97", FY24: "988.78", FY23: "390.09"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 52,
+     values: {FY25: "338.56", FY24: "307.52", FY23: "447.29"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 52,
+     values: {FY25: "571.10", FY24: "1086.90", FY23: "218.38"}}
+  - {field: ronw_reported, unit: percent, page: 98,
+     values: {FY25: "32.01", FY24: "40.57", FY23: "19.54"}}
+  - {field: nav_per_share, unit: INR, page: 98,
+     values: {FY25: "104.56", FY24: "71.08", FY23: "42.25"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 97, value: "27.72"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 97, value: "27.72"}
+  - {field: weighted_average_ronw, unit: percent, page: 98, value: "32.78"}
+  - {field: peer_pe_highest, unit: x, page: 98, value: "23.53"}
+  - {field: peer_pe_lowest, unit: x, page: 98, value: "15.90"}
+  - {field: peer_average_pe, unit: x, page: 98, value: "19.72"}
+  - {field: fresh_issue_shares, unit: count, page: 50, value: "3750000"}
+  - {field: issued_capital_shares, unit: count, page: 50, value: "10406000"}
+  - {field: post_offer_shares, unit: count, page: 50, value: "14156000"}
+  - {field: face_value, unit: INR, page: 50, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U45203PN1999PLC013830"}
+  - {field: registrar, unit: text, page: 2, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Beeline Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-07-21"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-07-22"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-07-24"}

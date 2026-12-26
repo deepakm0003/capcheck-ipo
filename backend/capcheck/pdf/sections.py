@@ -13,18 +13,19 @@ import logging
 import re
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from capcheck.pdf.model import Page
 from capcheck.pdf.text import heading_key
 
-_TOC_TITLE = re.compile(r"\bTABLE OF CONTENTS\b|^CONTENTS$")
-_ENTRY = re.compile(r"^(?P<title>.*?)\s*(?:\.{3,}|…{2,}|_{3,}|\s{2,})\s*(?P<page>\d{1,4})\s*$")
+_TOC_TITLE = re.compile(r"\bTABLE OF CONTENTS\b|^(?:CONTENTS|INDEX)$")
+# A leader can mix the two characters: "OUR BUSINESS…………………..144".
+_ENTRY = re.compile(r"^(?P<title>.*?)\s*(?:\.{3,}|…[….]+|\.+…[….]*|_{3,}|\s{2,})\s*(?P<page>\d{1,4})\s*$")
 # Some contents pages set the page number after a single space, with no dot leader. The title
 # must then end in a letter or a bracket, so a number that is part of the title is not taken
 # for the page.
 _ENTRY_PLAIN = re.compile(r"^(?P<title>.*?[A-Za-z)\]])\s+(?P<page>\d{1,4})\s*$")
-_LEADER_END = re.compile(r"(?:\.{3,}|…{2,}|_{3,})\s*$")  # a leader whose page number is on the next line
+_LEADER_END = re.compile(r"(?:\.{3,}|…[….]+|\.+…[….]*|_{3,})\s*$")  # a leader whose page number is on the next line
 # A contents page set as a table gives every cell a line of its own: the title, then the number.
 _TABLE_HEAD = re.compile(r"^(?:sections?|contents?|particulars?|titles?|chapters?|(?:sr|s)\.? ?no\.?|"
                          r"page(?: ?nos?\.?)?|[ivxlc]{1,6}\.?|\d{1,3} ?\| ?p ?a ?g ?e|page \d+ of \d+)$", re.I)
@@ -87,6 +88,9 @@ class SectionMap:
             return found or self._fallback(key)
         if not matches and not _swapped:
             return self._fallback(key)
+        if key in ("THE OFFER", "THE ISSUE") and not any(s.key in (key, other) for s in matches) \
+                and (part := self._fallback(key)) is not None:
+            return part  # not "OBJECTS OF THE ISSUE"
         matches.sort(key=lambda s: (s.key not in (key, other), -s.level))  # exact first, chapters before parts
         return matches[0] if matches else None
 
@@ -99,7 +103,13 @@ class SectionMap:
         elif key.startswith(_RESTATED):
             pattern = r"^FINANCIAL (?:INFORMATION|STATEMENTS)\b"
         elif key.startswith("BASIS FOR") and key.endswith("PRICE"):
-            pattern = r"^BASIS (?:FOR|OF) .*PRICE$"
+            pattern = r"^BASIS (?:FOR|OF) (?:.*PRICE|THE (?:ISSUE|OFFER))$"
+        elif key in ("THE OFFER", "THE ISSUE"):
+            # The contents page sets the part and its first chapter as one entry: "SECTION IV - INTRODUCTION
+            # THE ISSUE". The chapter ends where the next one starts.
+            part = next((s for s in self.sections if re.search(r"INTRODUCTION,? THE (?:OFFER|ISSUE)$", s.key)), None)
+            after = [s.start for s in self.sections if part is not None and s.start > part.start]
+            return replace(part, end=min(after) - 1) if part is not None and after else part
         else:
             return None
         return next((s for s in self.sections if s.level == 2 and re.search(pattern, s.key)), None)

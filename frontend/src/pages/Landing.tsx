@@ -119,7 +119,7 @@ export function Landing() {
         {[
           { n: <CountUp value={554} />, l: "pages of the Tonbo RHP read" },
           { n: <>~<CountUp value={30} /> s</>, l: "to read all five Tonbo documents" },
-          { n: <CountUp value={0} />, l: "wrong values marked verified, on 72 IPOs" },
+          { n: <CountUp value={0} />, l: "wrong values marked verified, on 103 IPOs" },
           { n: <CountUp value={9} />, l: "investment policy checks, with headroom" },
         ].map((m, k) => (
           <div key={k} className="metric" data-reveal style={d(k * 90)}>
@@ -220,23 +220,24 @@ export function Landing() {
       <section className="section">
         <h2 data-reveal>Measured, not claimed</h2>
         <p className="muted" data-reveal>
-          Scored in December 2026 against written answer keys for 72 IPOs, 37 of them SME: 6,517 answers. A new
-          layout is harder, so first runs are reported too. On 18 prospectuses CapCheck had never seen, 93.0% of the
-          mandatory fields were read correctly and 82.3% of all values were verified automatically. 2 wrong
-          values were marked verified in that run, and 9 in the first one on 25 files. The causes are fixed.
+          Scored in December 2026 against written answer keys for 103 IPOs, 68 of them SME: 8,900 answers. A new
+          layout is harder, so first runs are reported too. On the latest 10 SME prospectuses CapCheck had never seen,
+          84.2% of the mandatory fields were read correctly and 70.9% of all values were verified
+          automatically. 29 wrong values were marked verified in that run, 26 of them in one file that prints two
+          sets of accounts. The causes are fixed.
         </p>
         <div className="grid3">
           <div className="card stat-card lift" data-reveal style={d(0)}>
-            <div className="stat"><CountUp value={6038} /><span className="dim"> / 6,517</span></div>
-            <p className="muted">answers read correctly and verified automatically today, across all 72 IPOs</p>
+            <div className="stat"><CountUp value={8326} /><span className="dim"> / 8,900</span></div>
+            <p className="muted">answers read correctly and verified automatically today, across all 103 IPOs</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(120)}>
-            <div className="stat"><CountUp value={0} /><span className="dim"> / 6,038</span></div>
+            <div className="stat"><CountUp value={0} /><span className="dim"> / 8,326</span></div>
             <p className="muted">of those verified values are wrong</p>
           </div>
           <div className="card stat-card lift" data-reveal style={d(240)}>
-            <div className="stat"><CountUp value={2} /><span className="dim"> / 1,077</span></div>
-            <p className="muted">verified values were wrong on the latest 18 prospectuses it had never seen, since fixed</p>
+            <div className="stat"><CountUp value={29} /><span className="dim"> / 593</span></div>
+            <p className="muted">verified values were wrong on the latest 10 prospectuses it had never seen, since fixed</p>
           </div>
         </div>
       </section>

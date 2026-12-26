@@ -1,0 +1,68 @@
+# Answer key: Amtech Esters Limited, Red Herring Prospectus (dated September 1, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_amtech.pdf
+doc_type: rhp
+sha256: f92b4585cec1bbe841d8e89ba817f4c2433ace2c5fd59f89e0e8a818dc347590
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 54,
+     values: {FY26: "4067.12", FY25: "3688.69", FY24: "2460.37"}}
+  - {field: other_income, unit: INR lakh, page: 54,
+     values: {FY26: "8.21", FY25: "7.88", FY24: "263.58"}}
+  - {field: total_income, unit: INR lakh, page: 54,
+     values: {FY26: "4075.33", FY25: "3696.57", FY24: "2723.95"}}
+  - {field: finance_costs, unit: INR lakh, page: 54,
+     values: {FY26: "32.81", FY25: "44.56", FY24: "42.52"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 54,
+     values: {FY26: "149.60", FY25: "97.84", FY24: "45.53"}}
+  - {field: total_expenses, unit: INR lakh, page: 54,
+     values: {FY26: "3500.58", FY25: "3180.89", FY24: "2383.70"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 54,
+     values: {FY26: "574.76", FY25: "515.68", FY24: "340.25"}}
+  - {field: eps_basic, unit: INR, page: 54,
+     values: {FY26: "6.55", FY25: "5.78", FY24: "4.40"}}
+  - {field: eps_diluted, unit: INR, page: 54,
+     values: {FY26: "6.55", FY25: "5.78", FY24: "4.40"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 53,
+     values: {FY26: "644.52", FY25: "322.26", FY24: "322.26"}}
+  - {field: other_equity, unit: INR lakh, page: 53,
+     values: {FY26: "1313.65", FY25: "1213.63", FY24: "841.41"}}
+  - {field: total_equity, unit: INR lakh, page: 53,
+     values: {FY26: "1958.17", FY25: "1535.89", FY24: "1163.67"}}
+  - {field: total_assets, unit: INR lakh, page: 53,
+     values: {FY26: "3446.69", FY25: "2785.87", FY24: "2478.83"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 53,
+     values: {FY25: "17.04", FY24: "40.02"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 53,
+     values: {FY26: "341.18", FY25: "382.21", FY24: "408.65"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 53,
+     values: {FY26: "162.73", FY25: "237.27", FY24: "377.26"}}
+  - {field: ronw_reported, unit: percent, page: 104,
+     values: {FY26: "24.17", FY25: "27.58", FY24: "27.94"}}
+  - {field: nav_per_share, unit: INR, page: 104,
+     values: {FY26: "30.38", FY25: "23.83", FY24: "18.05"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 103, value: "5.94"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 103, value: "5.94"}
+  - {field: weighted_average_ronw, unit: percent, page: 104, value: "25.94"}
+  - {field: fresh_issue_shares, unit: count, page: 50, value: "2384000"}
+  - {field: issued_capital_shares, unit: count, page: 50, value: "6445168"}
+  - {field: post_offer_shares, unit: count, page: 50, value: "8829168"}
+  - {field: face_value, unit: INR, page: 50, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U24129DL2002PLC115465"}
+  - {field: registrar, unit: text, page: 1, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Credora Partners Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-09-08"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-09-09"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-09-11"}

@@ -1,0 +1,60 @@
+# Answer key: Aakaar Medical Technologies Limited, Red Herring Prospectus (dated June 14, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_aakaar.pdf
+doc_type: rhp
+sha256: 3c39f1d807810899073a834d01c729dd47d87cc137a6f63b2683b9401b52f673
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 66,
+     values: {FY25: "6158.28", FY24: "4611.10", FY23: "3278.46"}}
+  - {field: other_income, unit: INR lakh, page: 66,
+     values: {FY25: "17.79", FY24: "15.94", FY23: "9.39"}}
+  - {field: total_income, unit: INR lakh, page: 66,
+     values: {FY25: "6176.07", FY24: "4627.04", FY23: "3287.85"}}
+  - {field: finance_costs, unit: INR lakh, page: 66,
+     values: {FY25: "170.95", FY24: "113.76", FY23: "43.06"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 66,
+     values: {FY25: "12.48", FY24: "13.54", FY23: "8.94"}}
+  - {field: total_expenses, unit: INR lakh, page: 66,
+     values: {FY25: "5368.02", FY24: "4238.51", FY23: "2977.60"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 66,
+     values: {FY25: "808.05", FY24: "388.53", FY23: "310.25"}}
+  - {field: pat, unit: INR lakh, page: 66,
+     values: {FY25: "603.95", FY24: "287.02", FY23: "215.32"}}
+  - {field: eps_basic, unit: INR, page: 66,
+     values: {FY25: "6.13", FY24: "3.15", FY23: "2.37"}}
+  - {field: eps_diluted, unit: INR, page: 66,
+     values: {FY25: "6.13", FY24: "3.14", FY23: "2.36"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 65,
+     values: {FY25: "1042.24", FY24: "70.00", FY23: "70.00"}}
+  - {field: other_equity, unit: INR lakh, page: 65,
+     values: {FY25: "1278.04", FY24: "1184.16", FY23: "896.07"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 65,
+     values: {FY25: "2273.83", FY24: "1505.66", FY23: "587.43"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 65,
+     values: {FY25: "555.08", FY24: "29.97", FY23: "18.92"}}
+  - {field: ronw_reported, unit: percent, page: 104,
+     values: {FY25: "33.81", FY24: "25.88", FY23: "24.35"}}
+  - {field: nav_per_share, unit: INR, page: 104,
+     values: {FY25: "22.26", FY24: "13.76", FY23: "10.61"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 103, value: "4.51"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 103, value: "4.50"}
+  - {field: weighted_average_ronw, unit: percent, page: 104, value: "29.59"}
+  - {field: fresh_issue_shares, unit: count, page: 62, value: "3750400"}
+  - {field: issued_capital_shares, unit: count, page: 62, value: "10422416"}
+  - {field: post_offer_shares, unit: count, page: 62, value: "[●]"}
+  - {field: face_value, unit: INR, page: 62, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 62, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U74900MH2013PLC244717"}
+  - {field: registrar, unit: text, page: 1, value: "Bigshare Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Indorient Financial Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-06-19"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-06-20"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-06-24"}

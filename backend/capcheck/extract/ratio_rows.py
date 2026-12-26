@@ -23,7 +23,10 @@ _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
 _MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?"
           r"|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)")
 _LEAD = (r"(?:\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]{0,2}\s+)?"
-         r"(?:(?:restated )?(?:net asset value|nav)(?: \(nav\))?(?: per (?:equity )?share)? |eps |ronw )?"
+         r"(?:(?:restated )?(?:net asset value|nav)(?: \((?:nav|pre[- ]issue)\))?(?: per (?:equity )?shares?)? "
+         r"|eps |ronw )?"
+         # "For the period April 01, 2024 to May 21, 2024": the last day names the period
+         rf"(?:(?:for )?(?:the )?period (?:from )?(?:\d{{1,2}}(?:st|nd|rd|th)? )?{_MONTH}(?: \d{{1,2}},?)? 20\d\d to )?"
          r"(?:(?:for|as)\s+)?(?:(?:the|on|at|of)\s+)*"
          r"(?:(?:stub |interim )?(?:(?:two|three|four|five|six|seven|eight|nine|ten|eleven|\d{1,2})[- ]months? ?)?"
          r"(?:period|quarter|financial year|fiscal year|year|fiscal)?(?:/ ?period)?,? ?)?"
@@ -37,8 +40,11 @@ _FORMS = (
     re.compile(r"^(?:\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]{0,2}\s+)?(?:for |as (?:on|at) )?(?:the )?"
                r"(?:FY|fiscal(?: year)?|financial year) ?(?P<fy>20\d\d)(?![\d.])", re.I),
 )
-_WEIGHTED = re.compile(r"^(?:\(?(?:\d{1,2}|[a-z])[.)]{0,2}\s+)?weighted average(?: (?:basic|diluted|&|and|eps|ronw"
-                       r"|return on net ?worth|\(?rs\.?\)?|\(?₹\)?|\(?in\b|\(?%\)?|\(of [^)]*\)))*", re.I)
+_RANGE_CUT = re.compile(rf"^(?:for )?(?:the )?period (?:from )?(?P<first>{_MONTH}) \d{{1,2}}, (?P<year>20\d\d) to "
+                        rf"(?P<month>{_MONTH}) (?P<day>\d{{1,2}}),(?= )", re.I)
+_WEIGHTED = re.compile(r"^(?:\(?(?:\d{1,2}|[a-z])[.)]{0,2}\s+)?weight(?:ed|age) average(?: (?:basic|diluted|&|and"
+                       r"|eps|ronw|return on net ?worth|\(?rs\.?\)?|\(?₹\)?|\(?in\b|\(?%\)?|\(of [^)]*\)"
+                       r"|for the (?:above )?(?:last )?(?:three|3) (?:fiscals?|financial years|years)))*", re.I)
 _FIGURE = re.compile(r"^[(\-–]{0,2}(?:₹)?\d[\d,]*(?:\.\d+)?\)?%?\)?[*#^@$]*$")
 _BLANK = re.compile(r"^(?:-|–|—|\[●\]|n\.?a\.?|nil)[*#^@]*$", re.I)
 _MARK = re.compile(r"^(?:[*#^@$]+|\((?:not|un)[- ]?annuali[sz]ed\)|\(\d\)|\((?:standalone|consolidated)\))$", re.I)
@@ -119,6 +125,12 @@ def _read(line: list[Word], following: list[Word] | None, page: int) -> _Line | 
         if figures and period:
             return _Line(period, figures, text, page)
         return None
+    # "For the period May 22, 2024 to December 31, 26.57%", its year lost in the print: the year is the one before
+    if (m := _RANGE_CUT.match(text)) and (figures := _tail(line[len(m.group(0).split()):])):
+        full = _FORMS[0].match(f"{m.group('month')} {m.group('day')}, {m.group('year')}")
+        if full and _MONTHS.index(m.group("month")[:3].lower()) > _MONTHS.index(m.group("first")[:3].lower()) \
+                and (period := _period(full)):
+            return _Line(period, figures, text, page)
     # "For the three-months period ended June 30, 0.21 0.20" with "2026*" on the line below
     cut = re.match(rf"^{_LEAD}{_MONTH} \d{{1,2}},", text, re.I)
     if cut and following and re.fullmatch(r"20\d\d[*#^@]*", following[0].text):
@@ -162,12 +174,22 @@ def read_ratio_rows(pages: Sequence[Page], section: str) -> RatioRows:
     return out
 
 
+def _product(line: _Line) -> bool:
+    value, weight, product = (v for _, v in line.figures)
+    return (value is not None and weight is not None and product is not None and weight in {1, 2, 3, 4, 5}
+            and abs(value * weight - product) <= Decimal("0.05"))
+
+
 def _emit(topic: str, table: list[_Line], section: str, out: RatioRows) -> None:
     names = _FIELDS[topic]
     years = [r for r in table if r.period and r.period.startswith("FY")]
     if not years:
         return
     width = max(len(r.figures) for r in years)
+    if width == 3 and all(_product(r) for r in years if len(r.figures) == 3):
+        # "Period | EPS | Weight | EPS x Weight": the last column only repeats the working.
+        table = [_Line(r.period, r.figures[:2], r.text, r.page) if len(r.figures) == 3 else r for r in table]
+        years, width = [r for r in table if r.period and r.period.startswith("FY")], 2
     whole = [r.figures[-1][1] for r in years if len(r.figures) == width]
     weighted = (width >= 2 and topic != "nav"
                 and all(v is not None and v == v.to_integral_value() and 0 <= v <= 6 for v in whole)

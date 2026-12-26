@@ -1,0 +1,68 @@
+# Answer key: Influx Healthtech Limited, Red Herring Prospectus (dated June 11, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_influx.pdf
+doc_type: rhp
+sha256: 26b1ac367b7f5624ff5ffcbdb4250a59e7afd4de1ba280c39d6454c8749ab5f6
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 265,
+     values: {FY25: "10485.36", FY24: "9996.51", FY23: "7605.65"}}
+  - {field: other_income, unit: INR lakh, page: 265,
+     values: {FY25: "13.31", FY24: "5.09"}}
+  - {field: total_income, unit: INR lakh, page: 265,
+     values: {FY25: "10498.67", FY24: "10001.60", FY23: "7605.65"}}
+  - {field: finance_costs, unit: INR lakh, page: 265,
+     values: {FY25: "0.09", FY24: "21.94", FY23: "4.97"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 265,
+     values: {FY25: "282.45", FY24: "185.43", FY23: "93.74"}}
+  - {field: total_expenses, unit: INR lakh, page: 265,
+     values: {FY25: "8710.77", FY24: "8508.32", FY23: "6632.02"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 265,
+     values: {FY25: "1787.91", FY24: "1493.28", FY23: "973.63"}}
+  - {field: pat, unit: INR lakh, page: 265,
+     values: {FY25: "1336.60", FY24: "1112.80", FY23: "719.63"}}
+  - {field: eps_basic, unit: INR, page: 265,
+     values: {FY25: "7.36", FY24: "6.13", FY23: "3.96"}}
+  - {field: eps_diluted, unit: INR, page: 265,
+     values: {FY25: "7.36", FY24: "6.13", FY23: "3.96"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 264,
+     values: {FY25: "1815.00", FY24: "2.50", FY23: "2.50"}}
+  - {field: other_equity, unit: INR lakh, page: 264,
+     values: {FY25: "1799.54", FY24: "2275.44", FY23: "1162.65"}}
+  - {field: total_assets, unit: INR lakh, page: 264,
+     values: {FY25: "7029.91", FY24: "4110.31", FY23: "2830.42"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 264,
+     values: {FY23: "3.29"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 264,
+     values: {FY25: "21.92", FY24: "32.48", FY23: "76.56"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 264,
+     values: {FY25: "191.06", FY24: "360.56", FY23: "354.71"}}
+  - {field: ronw_reported, unit: percent, page: 136,
+     values: {FY25: "36.98", FY24: "48.85", FY23: "61.76"}}
+  - {field: nav_per_share, unit: INR, page: 136,
+     values: {FY25: "19.91", FY24: "12.55"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 135, value: "6.39"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 135, value: "6.39"}
+  - {field: weighted_average_ronw, unit: percent, page: 136, value: "45.07"}
+  - {field: peer_pe_highest, unit: x, page: 136, value: "48.28"}
+  - {field: peer_pe_lowest, unit: x, page: 136, value: "10.38"}
+  - {field: peer_average_pe, unit: x, page: 136, value: "29.33"}
+  - {field: fresh_issue_shares, unit: count, page: 75, value: "5000400"}
+  - {field: offer_for_sale_shares, unit: count, page: 75, value: "1100400"}
+  - {field: issued_capital_shares, unit: count, page: 75, value: "18150000"}
+  - {field: post_offer_shares, unit: count, page: 75, value: "23150400"}
+  - {field: face_value, unit: INR, page: 75, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U24299MH2020PLC346825"}
+  - {field: registrar, unit: text, page: 2, value: "Maashitla Securities Private Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Rarever Financial Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-06-17"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-06-18"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-06-20"}

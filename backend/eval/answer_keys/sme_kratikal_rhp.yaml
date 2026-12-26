@@ -1,0 +1,72 @@
+# Answer key: Kratikal Tech Limited, Red Herring Prospectus (dated June 22, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_kratikal.pdf
+doc_type: rhp
+sha256: 01649933e5921ff3ea27a3138d4d3d9227127f8cffafba19902eea8406e09f75
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: consolidated
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 56,
+     values: {FY26: "3671.59", FY25: "2085.09", FY24: "1301.58"}}
+  - {field: other_income, unit: INR lakh, page: 56,
+     values: {FY26: "14.06", FY25: "29.46", FY24: "26.91"}}
+  - {field: total_income, unit: INR lakh, page: 56,
+     values: {FY26: "3685.65", FY25: "2114.55", FY24: "1328.49"}}
+  - {field: finance_costs, unit: INR lakh, page: 56,
+     values: {FY26: "1.80", FY25: "1.25"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 56,
+     values: {FY26: "82.77", FY25: "30.25", FY24: "21.16"}}
+  - {field: total_expenses, unit: INR lakh, page: 56,
+     values: {FY26: "2848.08", FY25: "1565.35", FY24: "935.70"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 56,
+     values: {FY26: "837.57", FY25: "549.20", FY24: "392.79"}}
+  - {field: pat, unit: INR lakh, page: 56,
+     values: {FY26: "614.25", FY25: "381.44", FY24: "320.32"}}
+  - {field: eps_basic, unit: INR, page: 56,
+     values: {FY26: "7.86", FY25: "6.17", FY24: "5.18"}}
+  - {field: eps_diluted, unit: INR, page: 56,
+     values: {FY26: "7.85", FY25: "5.08", FY24: "4.35"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 55,
+     values: {FY26: "816.05", FY25: "2.88", FY24: "2.88"}}
+  - {field: other_equity, unit: INR lakh, page: 55,
+     values: {FY26: "1585.93", FY25: "1109.73", FY24: "653.15"}}
+  - {field: total_assets, unit: INR lakh, page: 55,
+     values: {FY26: "3011.51", FY25: "1557.67", FY24: "905.23"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 55,
+     values: {FY26: "0.50", FY25: "0.50", FY24: "0.50"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 55,
+     values: {FY24: "2.39"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 55,
+     values: {FY26: "154.56", FY25: "160.97", FY24: "106.54"}}
+  - {field: ronw_reported, unit: percent, page: 128,
+     values: {FY26: "25.57", FY25: "34.28", FY24: "48.83"}}
+  - {field: nav_per_share, unit: INR, page: 128,
+     values: {FY26: "29.43", FY25: "17.99", FY24: "10.61"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 127, value: "6.85"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 127, value: "6.34"}
+  - {field: weighted_average_ronw, unit: percent, page: 128, value: "32.35"}
+  - {field: peer_pe_highest, unit: x, page: 128, value: "56.30"}
+  - {field: peer_pe_lowest, unit: x, page: 128, value: "44.04"}
+  - {field: peer_average_pe, unit: x, page: 128, value: "50.17"}
+  - {field: fresh_issue_shares, unit: count, page: 53, value: "2940000"}
+  - {field: issued_capital_shares, unit: count, page: 53, value: "8160545"}
+  - {field: post_offer_shares, unit: count, page: 53, value: "11100545"}
+  - {field: face_value, unit: INR, page: 1, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 53, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U62099UP2013PLC060625"}
+  - {field: registrar, unit: text, page: 1, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Beeline Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-06-29"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-02"}

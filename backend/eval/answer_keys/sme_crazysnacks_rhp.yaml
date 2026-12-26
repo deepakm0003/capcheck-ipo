@@ -1,0 +1,73 @@
+# Answer key: Crazy Snacks Limited, Red Herring Prospectus (dated June 19, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page by eye, on an image of it (a second PDF program cannot decode this file), and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_crazysnacks.pdf
+doc_type: rhp
+sha256: 925debf0a8a61d72b212378563e65da35c944e6e9ea98f665c0323817b0acba8
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Dec-2025: consolidated
+  FY25: consolidated
+  FY24: consolidated
+  FY23: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 60,
+     values: {Dec-2025: "8754.13", FY25: "11138.21", FY24: "12759.32", FY23: "8912.52"}}
+  - {field: other_income, unit: INR lakh, page: 60,
+     values: {Dec-2025: "1.47", FY25: "25.12", FY24: "148.22", FY23: "4.26"}}
+  - {field: total_income, unit: INR lakh, page: 60,
+     values: {Dec-2025: "8755.61", FY25: "11163.33", FY24: "12907.54", FY23: "8916.78"}}
+  - {field: finance_costs, unit: INR lakh, page: 60,
+     values: {Dec-2025: "336.86", FY25: "391.63", FY24: "409.65", FY23: "343.12"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 60,
+     values: {Dec-2025: "291.56", FY25: "479.42", FY24: "494.58", FY23: "309.90"}}
+  - {field: total_expenses, unit: INR lakh, page: 60,
+     values: {Dec-2025: "7955.94", FY25: "10393.12", FY24: "12187.93", FY23: "8441.46"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 61,
+     values: {Dec-2025: "799.66", FY25: "846.52", FY24: "694.96", FY23: "475.65"}}
+  - {field: pat, unit: INR lakh, page: 60,
+     values: {Dec-2025: "599.94", FY25: "633.31", FY24: "531.56", FY23: "354.07"}}
+  - {field: eps_basic, unit: INR, page: 60,
+     values: {Dec-2025: "3.34", FY25: "3.53", FY24: "2.96", FY23: "1.97"}}
+  - {field: eps_diluted, unit: INR, page: 60,
+     values: {Dec-2025: "3.34", FY25: "3.53", FY24: "2.96", FY23: "1.97"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 59,
+     values: {Dec-2025: "1793.88", FY25: "1793.88", FY24: "170.85", FY23: "170.85"}}
+  - {field: other_equity, unit: INR lakh, page: 59,
+     values: {Dec-2025: "2474.60", FY25: "1874.93", FY24: "2941.21", FY23: "2459.16"}}
+  - {field: total_assets, unit: INR lakh, page: 59,
+     values: {Dec-2025: "12161.22", FY25: "10982.40", FY24: "8590.42", FY23: "8861.45"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 59,
+     values: {Dec-2025: "3070.07", FY25: "2802.31", FY24: "1674.28", FY23: "1744.29"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 59,
+     values: {Dec-2025: "3920.89", FY25: "3523.27", FY24: "2847.51", FY23: "3057.01"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 59,
+     values: {Dec-2025: "466.36", FY25: "488.82", FY24: "491.63", FY23: "937.09"}}
+  - {field: ronw_reported, unit: percent, page: 108,
+     values: {Dec-2025: "14.06", FY25: "17.26", FY24: "17.08", FY23: "13.46"}}
+  - {field: nav_per_share, unit: INR, page: 108,
+     values: {FY25: "20.45", FY24: "17.53"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 107, value: "3.08"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 107, value: "3.08"}
+  - {field: weighted_average_ronw, unit: percent, page: 108, value: "16.57"}
+  - {field: peer_pe_highest, unit: x, page: 108, value: "38.43"}
+  - {field: peer_pe_lowest, unit: x, page: 108, value: "24.77"}
+  - {field: peer_average_pe, unit: x, page: 108, value: "31.60"}
+  - {field: fresh_issue_shares, unit: count, page: 56, value: "5999000"}
+  - {field: offer_for_sale_shares, unit: count, page: 56, value: "1495000"}
+  - {field: issued_capital_shares, unit: count, page: 56, value: "17938830"}
+  - {field: post_offer_shares, unit: count, page: 78, value: "23937830"}
+  - {field: face_value, unit: INR, page: 56, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 3, value: "1.01"}
+  - {field: cin, unit: text, page: 1, value: "U51224UP1995PLC019164"}
+  - {field: registrar, unit: text, page: 3, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "Inventure Merchant Banker Services Private Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-25"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-06-30"}

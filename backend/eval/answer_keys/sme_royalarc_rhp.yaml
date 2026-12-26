@@ -1,0 +1,70 @@
+# Answer key: Royal Arc Electrodes Limited, Red Herring Prospectus (dated February 8, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_royalarc.pdf
+doc_type: rhp
+sha256: 18b7ff408e442ad7562559f47a7583eeb13e6cd2c1717f23af838e4c38e1f757
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 75,
+     values: {Sep-2024: "4560.47", FY24: "9978.75", FY23: "9694.02", FY22: "6290.97"}}
+  - {field: other_income, unit: INR lakh, page: 75,
+     values: {Sep-2024: "45.23", FY24: "120.50", FY23: "109.46", FY22: "191.26"}}
+  - {field: total_income, unit: INR lakh, page: 75,
+     values: {Sep-2024: "4605.70", FY24: "10099.25", FY23: "9803.48", FY22: "6482.23"}}
+  - {field: finance_costs, unit: INR lakh, page: 75,
+     values: {Sep-2024: "6.31", FY24: "9.89", FY23: "60.84", FY22: "97.53"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 75,
+     values: {Sep-2024: "135.82", FY24: "180.85", FY23: "184.29", FY22: "177.48"}}
+  - {field: total_expenses, unit: INR lakh, page: 75,
+     values: {Sep-2024: "4179.27", FY24: "8473.38", FY23: "8498.14", FY22: "6201.47"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 75,
+     values: {Sep-2024: "426.43", FY24: "1625.87", FY23: "1305.34", FY22: "280.76"}}
+  - {field: pat, unit: INR lakh, page: 75,
+     values: {Sep-2024: "317.50", FY24: "1192.63", FY23: "956.82", FY22: "212.13"}}
+  - {field: eps_basic, unit: INR, page: 75,
+     values: {Sep-2024: "3.41", FY24: "12.82", FY23: "10.29", FY22: "2.28"}}
+  - {field: eps_diluted, unit: INR, page: 75,
+     values: {Sep-2024: "3.41", FY24: "12.82", FY23: "10.29", FY22: "2.28"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 74,
+     values: {Sep-2024: "930.02", FY24: "930.02", FY23: "182.00", FY22: "182.00"}}
+  - {field: other_equity, unit: INR lakh, page: 74,
+     values: {Sep-2024: "3614.66", FY24: "3297.16", FY23: "2852.56", FY22: "1895.74"}}
+  - {field: total_equity, unit: INR lakh, page: 74,
+     values: {Sep-2024: "4544.68", FY24: "4227.18", FY23: "3034.56", FY22: "2077.74"}}
+  - {field: total_assets, unit: INR lakh, page: 74,
+     values: {Sep-2024: "5568.73", FY24: "5224.62", FY23: "4385.40", FY22: "4247.84"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 74,
+     values: {FY23: "43.03", FY22: "152.07"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 74,
+     values: {Sep-2024: "202.47", FY24: "19.71", FY23: "98.68", FY22: "629.18"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 74,
+     values: {Sep-2024: "56.01", FY24: "95.62", FY23: "301.83", FY22: "5.12"}}
+  - {field: ronw_reported, unit: percent, page: 115,
+     values: {FY24: "28.21", FY23: "31.53", FY22: "10.21"}}
+  - {field: nav_per_share, unit: INR, page: 115,
+     values: {Sep-2024: "48.87", FY24: "45.45", FY23: "32.63", FY22: "22.34"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 114, value: "10.22"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 114, value: "10.22"}
+  - {field: weighted_average_ronw, unit: percent, page: 115, value: "26.32"}
+  - {field: peer_pe_highest, unit: x, page: 115, value: "46.94"}
+  - {field: peer_pe_lowest, unit: x, page: 115, value: "21.08"}
+  - {field: peer_average_pe, unit: x, page: 115, value: "31.41"}
+  - {field: fresh_issue_shares, unit: count, page: 71, value: "1800000"}
+  - {field: offer_for_sale_shares, unit: count, page: 71, value: "1200000"}
+  - {field: issued_capital_shares, unit: count, page: 71, value: "9300200"}
+  - {field: post_offer_shares, unit: count, page: 71, value: "11100200"}
+  - {field: face_value, unit: INR, page: 71, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 72, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U31100MH1996PLC096296"}
+  - {field: registrar, unit: text, page: 1, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Fedex Securities Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-02-13"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-02-14"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-02-18"}

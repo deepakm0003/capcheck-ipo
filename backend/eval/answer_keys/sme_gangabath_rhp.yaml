@@ -1,0 +1,71 @@
+# Answer key: Ganga Bath Fittings Limited, Red Herring Prospectus (dated May 29, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_gangabath.pdf
+doc_type: rhp
+sha256: e52f4326c2119781410fec0510121ef4408b7e4e17974c02950f9002b62c37dc
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  Dec-2024: standalone
+  May-2024: standalone
+  FY24: standalone
+  FY23: standalone
+  FY22: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 71,
+     values: {Dec-2024: "2245.82", May-2024: "236.55", FY24: "1357.87", FY23: "1217.91", FY22: "1066.85"}}
+  - {field: other_income, unit: INR lakh, page: 71,
+     values: {Dec-2024: "1.53", FY24: "9.98", FY23: "0.13", FY22: "2.74"}}
+  - {field: total_income, unit: INR lakh, page: 71,
+     values: {Dec-2024: "2247.35", May-2024: "236.55", FY24: "1367.85", FY23: "1218.04", FY22: "1069.59"}}
+  - {field: finance_costs, unit: INR lakh, page: 71,
+     values: {Dec-2024: "73.84", May-2024: "3.21", FY24: "37.13", FY23: "84.72", FY22: "35.28"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 71,
+     values: {Dec-2024: "33.09", May-2024: "5.22", FY24: "39.91", FY23: "38.66", FY22: "42.27"}}
+  - {field: total_expenses, unit: INR lakh, page: 71,
+     values: {Dec-2024: "1786.41", May-2024: "202.33", FY24: "1281.44", FY23: "1201.45", FY22: "1071.04"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 71,
+     values: {Dec-2024: "460.94", May-2024: "34.22", FY24: "86.41", FY23: "16.59", FY22: "-1.45"}}
+  - {field: pat, unit: INR lakh, page: 71,
+     values: {Dec-2024: "360.65", May-2024: "23.55", FY24: "59.44", FY23: "9.23", FY22: "0.75"}}
+  - {field: eps_basic, unit: INR, page: 71,
+     values: {Dec-2024: "2.71", May-2024: "0.57", FY24: "1.51", FY23: "0.69", FY22: "0.06"}}
+  - {field: eps_diluted, unit: INR, page: 71,
+     values: {Dec-2024: "2.71", May-2024: "0.57", FY24: "1.51", FY23: "0.69", FY22: "0.06"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 69,
+     values: {Dec-2024: "1554.48", May-2024: "1.00", FY24: "1.00", FY23: "1.00", FY22: "1.00"}}
+  - {field: total_assets, unit: INR lakh, page: 70,
+     values: {Dec-2024: "4366.60", May-2024: "1112.47", FY24: "1041.16", FY23: "861.40", FY22: "701.72"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 69,
+     values: {Dec-2024: "187.26", May-2024: "10.51", FY24: "20.18", FY23: "58.26", FY22: "141.47"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 69,
+     values: {Dec-2024: "885.63", May-2024: "718.71", FY24: "716.96", FY23: "457.25", FY22: "285.93"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 70,
+     values: {Dec-2024: "25.57", May-2024: "15.04", FY24: "9.41", FY23: "24.61", FY22: "64.25"}}
+  - {field: ronw_reported, unit: percent, page: 126,
+     values: {Dec-2024: "26.57", May-2024: "40.77", FY24: "15.07", FY23: "6.85", FY22: "0.60"}}
+  - {field: nav_per_share, unit: INR, page: 126,
+     values: {Dec-2024: "16.61"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 124, value: "0.99"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 124, value: "0.99"}
+  - {field: weighted_average_ronw, unit: percent, page: 126, value: "9.92"}
+  - {field: peer_pe_highest, unit: x, page: 126, value: "33.53"}
+  - {field: peer_pe_lowest, unit: x, page: 126, value: "-49.13"}
+  - {field: peer_average_pe, unit: x, page: 126, value: "-7.80"}
+  - {field: fresh_issue_shares, unit: count, page: 67, value: "6663000"}
+  - {field: issued_capital_shares, unit: count, page: 67, value: "15544848"}
+  - {field: post_offer_shares, unit: count, page: 67, value: "22207848"}
+  - {field: face_value, unit: INR, page: 67, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "1.10"}
+  - {field: cin, unit: text, page: 1, value: "U22204GJ2024PLC151770"}
+  - {field: registrar, unit: text, page: 2, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 2, value: "Jawa Capital Services Private Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-06-04"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-06-06"}

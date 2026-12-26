@@ -10,7 +10,7 @@ import logging
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -26,7 +26,7 @@ from capcheck.extract.anchor import (
     read_anchor_tables,
     table_candidates,
 )
-from capcheck.extract.basis import BasisStatement, find_basis_statement
+from capcheck.extract.basis import BasisStatement, consolidated_pages, find_basis_statement, neutral_pages
 from capcheck.extract.basis_tables import finish_basis, read_basis_tables
 from capcheck.extract.candidates import FieldSpec, extract_candidates, page_tables, text_key
 from capcheck.extract.learning import RuleBook, RuleSet, specs_for
@@ -35,6 +35,7 @@ from capcheck.extract.passages import read_passages
 from capcheck.extract.risks import read_risks
 from capcheck.extract.second_printing import confirm_anchor_date, confirm_elsewhere, confirm_timetable
 from capcheck.extract.second_reader import confirm_with_second_reader, ruled_tables
+from capcheck.extract.two_sets import drop_other_accounts, second_set
 from capcheck.extract.verify import OCR_ONLY, FieldResult, comparable, mark_ocr, to_records, verify
 from capcheck.llm.background import to_fields, topics_with_material, write_background
 from capcheck.llm.gateway import AIUnavailable, Gateway, build_gateway
@@ -129,10 +130,26 @@ def analyse_pages(pages: list[Page], doc_type: str = "rhp", rules: RuleSet | Non
     else:  # short documents (price band advertisement): no contents page, search every page
         sections, basis = SectionMap([], 0, 0), None
     tables_on = page_tables(pages)
+    # The statements may be printed a second time, standalone.
+    both = basis is not None and bool(basis.other_set)
+    group = consolidated_pages(pages, basis) if basis is not None and both else None
+    neutral = neutral_pages(pages, basis) if basis is not None and both else frozenset()
     candidates = extract_candidates(pages, sections, specs, tables_anywhere=doc_type == "abridged_prospectus",
-                                    tables_on=tables_on)
-    if basis is not None and basis.other_set:  # the statements printed a second time, standalone
-        candidates = {name: [c for c in found if c.page not in basis.other_set] for name, found in candidates.items()}
+                                    tables_on=tables_on, statement_pages=group,
+                                    neutral_pages=neutral, alone_periods=basis.standalone_periods if both else ())
+    other, covered = second_set(pages, specs, candidates, tables_on) \
+        if basis is not None and not both and not basis.all_standalone else (frozenset(), frozenset())
+    if basis is not None and other:
+        # The statements titled consolidated print other figures than the ones read: two sets, one untitled.
+        basis, both = replace(basis, other_set=other, standalone_periods=basis.standalone_periods - covered), True
+        candidates = extract_candidates(pages, sections, specs, tables_on=tables_on,
+                                        statement_pages=consolidated_pages(pages, basis),
+                                        neutral_pages=neutral_pages(pages, basis),
+                                        alone_periods=basis.standalone_periods)
+    if basis is not None and both:
+        candidates = {name: [c for c in found if c.page not in basis.other_set
+                             or c.period in basis.standalone_periods] for name, found in candidates.items()}
+    candidates = drop_other_accounts(candidates, specs, tables_on)
     tables: list[AnchorTable] = []
     if doc_type == "anchor_letter":  # one field per cell of the allocation table, read from its geometry
         tables = read_anchor_tables(pages)
@@ -142,7 +159,7 @@ def analyse_pages(pages: list[Page], doc_type: str = "rhp", rules: RuleSet | Non
             candidates.setdefault(fid, []).extend(cands)
     basis_tables = None
     if doc_type in {"rhp", "drhp"}:  # peer comparison, EPS, RoNW and NAV tables in Basis for Offer Price
-        basis_tables = read_basis_tables(pages, sections)
+        basis_tables = read_basis_tables(pages, sections, both_sets=both)
         for name, found in basis_tables.candidates.items():
             candidates[name] = candidates.get(name, []) + found
         specs = [*specs, *basis_tables.specs]

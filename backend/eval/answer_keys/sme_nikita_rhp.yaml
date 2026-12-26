@@ -1,0 +1,68 @@
+# Answer key: Nikita Papers Limited, Red Herring Prospectus (dated May 20, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+# Corrected after the first run: FY24 total assets had been taken from the total of equity and
+# liabilities (29,900.45, page 71); the total of the assets themselves is 29,900.44 (page 72).
+
+document: sme_nikita.pdf
+doc_type: rhp
+sha256: 5112ec937100ea4abcd5917c13dd73abf349ea6ebfd9884f5fc04023df172e81
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 73,
+     values: {Dec-2024: "26513.85", FY24: "33860.08", FY23: "39833.21", FY22: "35641.08"}}
+  - {field: other_income, unit: INR lakh, page: 73,
+     values: {Dec-2024: "724.43", FY24: "818.20", FY23: "297.70", FY22: "207.49"}}
+  - {field: total_income, unit: INR lakh, page: 73,
+     values: {Dec-2024: "27238.28", FY24: "34678.28", FY23: "40130.91", FY22: "35848.57"}}
+  - {field: finance_costs, unit: INR lakh, page: 73,
+     values: {Dec-2024: "1212.74", FY24: "1398.02", FY23: "1084.56", FY22: "1075.20"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 73,
+     values: {Dec-2024: "760.14", FY24: "1022.22", FY23: "991.67", FY22: "1072.33"}}
+  - {field: total_expenses, unit: INR lakh, page: 73,
+     values: {Dec-2024: "24830.70", FY24: "32258.48", FY23: "39151.35", FY22: "35033.90"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 73,
+     values: {Dec-2024: "2407.58", FY24: "2419.80", FY23: "979.57", FY22: "814.67"}}
+  - {field: pat, unit: INR lakh, page: 73,
+     values: {Dec-2024: "1568.11", FY24: "1659.53", FY23: "864.52", FY22: "695.21"}}
+  - {field: eps_basic, unit: INR, page: 73,
+     values: {Dec-2024: "8.63", FY24: "9.81", FY23: "5.28", FY22: "7.05"}}
+  - {field: eps_diluted, unit: INR, page: 73,
+     values: {Dec-2024: "8.63", FY24: "9.81", FY23: "5.28", FY22: "7.05"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 71,
+     values: {Dec-2024: "1817.35", FY24: "1817.35", FY23: "861.35", FY22: "861.35"}}
+  - {field: other_equity, unit: INR lakh, page: 71,
+     values: {Dec-2024: "7488.00", FY24: "5919.90", FY23: "4612.83", FY22: "3748.31"}}
+  - {field: total_assets, unit: INR lakh, page: 72,
+     values: {Dec-2024: "34978.31", FY24: "29900.44", FY23: "25679.69", FY22: "23529.94"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 71,
+     values: {Dec-2024: "6070.01", FY24: "4808.70", FY23: "6851.32", FY22: "7751.48"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 71,
+     values: {Dec-2024: "14600.92", FY24: "14115.15", FY23: "9450.94", FY22: "4722.83"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 71,
+     values: {Dec-2024: "555.61", FY24: "814.98", FY23: "501.48", FY22: "490.07"}}
+  - {field: ronw_reported, unit: percent, page: 150,
+     values: {Dec-2024: "16.85", FY24: "21.45", FY23: "15.79", FY22: "15.08"}}
+  - {field: nav_per_share, unit: INR, page: 151,
+     values: {Dec-2024: "51.20", FY24: "42.57", FY23: "33.45", FY22: "28.17"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 149, value: "7.84"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 149, value: "7.84"}
+  - {field: weighted_average_ronw, unit: percent, page: 150, value: "18.50"}
+  - {field: peer_pe_highest, unit: x, page: 150, value: "145.7"}
+  - {field: peer_pe_lowest, unit: x, page: 150, value: "6.9"}
+  - {field: peer_average_pe, unit: x, page: 150, value: "22.0"}
+  - {field: fresh_issue_shares, unit: count, page: 68, value: "6494400"}
+  - {field: issued_capital_shares, unit: count, page: 68, value: "18173500"}
+  - {field: post_offer_shares, unit: count, page: 68, value: "24667900"}
+  - {field: face_value, unit: INR, page: 68, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U74899DL1989PLC129066"}
+  - {field: registrar, unit: text, page: 1, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Fast Track Finsec Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-05-26"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-05-27"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-05-29"}

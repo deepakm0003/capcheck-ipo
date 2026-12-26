@@ -1,0 +1,62 @@
+# Answer key: BLT Logistics Limited, Red Herring Prospectus (dated July 29, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_blt.pdf
+doc_type: rhp
+sha256: 590467bf0be8b0b5d412bd05b7221f5d4b121f0566bb5fb88862976066e6f30e
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY25: consolidated
+  FY24: consolidated
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 69,
+     values: {FY25: "4916.91", FY24: "4034.54"}}
+  - {field: other_income, unit: INR lakh, page: 69,
+     values: {FY25: "26.41", FY24: "38.64"}}
+  - {field: finance_costs, unit: INR lakh, page: 69,
+     values: {FY25: "94.81", FY24: "101.75"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 69,
+     values: {FY25: "360.62", FY24: "362.94"}}
+  - {field: total_expenses, unit: INR lakh, page: 69,
+     values: {FY25: "4416.37", FY24: "3651.71"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 69,
+     values: {FY25: "526.94", FY24: "421.47"}}
+  - {field: pat, unit: INR lakh, page: 69,
+     values: {FY25: "383.86", FY24: "312.98"}}
+  - {field: eps_basic, unit: INR, page: 69,
+     values: {FY25: "10.97", FY24: "8.97"}}
+  - {field: eps_diluted, unit: INR, page: 69,
+     values: {FY25: "10.97", FY24: "8.97"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 68,
+     values: {FY25: "350.00", FY24: "350.00"}}
+  - {field: other_equity, unit: INR lakh, page: 68,
+     values: {FY25: "529.61", FY24: "145.75"}}
+  - {field: total_assets, unit: INR lakh, page: 68,
+     values: {FY25: "2626.65", FY24: "2132.24"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 68,
+     values: {FY25: "741.17", FY24: "733.25"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 68,
+     values: {FY25: "623.67", FY24: "468.56"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 68,
+     values: {FY25: "18.07", FY24: "21.71"}}
+  - {field: peer_pe_highest, unit: x, page: 106, value: "11.42"}
+  - {field: peer_pe_lowest, unit: x, page: 106, value: "8.29"}
+  - {field: peer_average_pe, unit: x, page: 106, value: "9.85"}
+  - {field: fresh_issue_shares, unit: count, page: 62, value: "1296000"}
+  - {field: issued_capital_shares, unit: count, page: 62, value: "3500000"}
+  - {field: post_offer_shares, unit: count, page: 62, value: "4796000"}
+  - {field: face_value, unit: INR, page: 62, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 63, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U63000DL2011PLC224622"}
+  - {field: registrar, unit: text, page: 4, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 4, value: "Beeline Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 4, value: "2025-08-01"}
+  - {field: offer_open_date, unit: date, page: 4, value: "2025-08-04"}
+  - {field: offer_close_date, unit: date, page: 4, value: "2025-08-06"}

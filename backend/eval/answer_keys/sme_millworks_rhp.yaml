@@ -1,0 +1,72 @@
+# Answer key: Millworks Technologies Limited, Red Herring Prospectus (dated July 07, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, before CapCheck was
+# ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_millworks.pdf
+doc_type: rhp
+sha256: fe3898d896cf6a367a42c62aefa2bbbfbf64f4406fee09db8c0d003da3e9605d
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+basis:
+  FY26: standalone
+  FY25: standalone
+  FY24: standalone
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 56,
+     values: {FY26: "14876.70", FY25: "2210.01", FY24: "938.60"}}
+  - {field: other_income, unit: INR lakh, page: 56,
+     values: {FY26: "462.97", FY25: "31.79", FY24: "0.96"}}
+  - {field: total_income, unit: INR lakh, page: 56,
+     values: {FY26: "15339.67", FY25: "2241.80", FY24: "939.56"}}
+  - {field: finance_costs, unit: INR lakh, page: 56,
+     values: {FY26: "340.06", FY25: "68.10", FY24: "31.45"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 56,
+     values: {FY26: "295.23", FY25: "31.17", FY24: "10.47"}}
+  - {field: total_expenses, unit: INR lakh, page: 56,
+     values: {FY26: "10309.57", FY25: "1533.73", FY24: "701.70"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 56,
+     values: {FY26: "5022.97", FY25: "708.07", FY24: "237.86"}}
+  - {field: pat, unit: INR lakh, page: 56,
+     values: {FY26: "3706.39", FY25: "524.90", FY24: "195.41"}}
+  - {field: eps_basic, unit: INR, page: 56,
+     values: {FY26: "30.67", FY25: "5.04", FY24: "1.94"}}
+  - {field: eps_diluted, unit: INR, page: 56,
+     values: {FY26: "30.67", FY25: "5.04", FY24: "1.94"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 55,
+     values: {FY26: "1277.08", FY25: "5.84", FY24: "5.00"}}
+  - {field: other_equity, unit: INR lakh, page: 55,
+     values: {FY26: "6989.91", FY25: "2325.41", FY24: "227.98"}}
+  - {field: total_assets, unit: INR lakh, page: 55,
+     values: {FY26: "19836.97", FY25: "3982.49", FY24: "1053.79"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 55,
+     values: {FY26: "787.14", FY25: "625.78", FY24: "72.91"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 55,
+     values: {FY26: "914.68", FY25: "336.83", FY24: "383.68"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 55,
+     values: {FY26: "135.16", FY25: "194.54", FY24: "3.81"}}
+  - {field: ronw_reported, unit: percent, page: 97,
+     values: {FY26: "44.83", FY25: "22.52", FY24: "83.88"}}
+  - {field: nav_per_share, unit: INR, page: 97,
+     values: {FY26: "64.73", FY25: "19.85", FY24: "2.32"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 96, value: "17.34"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 96, value: "17.34"}
+  - {field: weighted_average_ronw, unit: percent, page: 97, value: "43.90"}
+  - {field: peer_pe_highest, unit: x, page: 97, value: "96.45"}
+  - {field: peer_pe_lowest, unit: x, page: 97, value: "87.87"}
+  - {field: peer_average_pe, unit: x, page: 97, value: "92.16"}
+  - {field: fresh_issue_shares, unit: count, page: 52, value: "4844000"}
+  - {field: issued_capital_shares, unit: count, page: 52, value: "12770755"}
+  - {field: post_offer_shares, unit: count, page: 52, value: "[●]"}
+  - {field: face_value, unit: INR, page: 52, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 2, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U29200KA2021PLC153863"}
+  - {field: registrar, unit: text, page: 3, value: "Purva Sharegistry (India) Private Limited"}
+  - {field: brlm_1, unit: text, page: 3, value: "GYR Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-07-13"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-07-14"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-16"}

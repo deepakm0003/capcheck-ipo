@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from capcheck.domain.numbers import NumberParseError, Unit, detect_unit
@@ -67,14 +67,15 @@ _REACH = 6.0  # a token may sit this far outside its column's header span
 _MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
            "november", "december"]
 _DATE_ROW = re.compile(r"^(?:\(?[a-h]\) )?"
-                       r"(?:net asset value(?: \(nav\))? per (?:equity )?share )?(?:nav )?(?:stub )?(?:as (?:on|at) )?"
+                       r"(?:net asset value(?: \(nav\))? per (?:equity )?shares? )?(?:nav )?(?:stub )?"
+                       r"(?:as (?:on|at) )?"
                        r"(?:(?:for )?(?:the )?(?:(?:two|three|six|nine|ten|\d{1,2})[- ]months?(?: period)?|period"
                        r"|quarter|(?:financial |fiscal )?year) end(?:ed|ing)(?: on)?,? )?"
                        r"(?P<month>[A-Za-z]+) (?P<day>\d{1,2})(?:, ?| )(?P<year>\d{4})\b", re.I)
 # "Fiscal 2026", "Financial Year 2026", "FY 2026": a year ending 31 March.
 _FISCAL_ROW = re.compile(r"^(?:as (?:on|at) |for )?(?:fiscal(?: year)?|financial year|fy)\s*(?:ended\s+)?"
                          r"(?:march 31,?\s*)?(?P<year>\d{4})\b", re.I)
-_WEIGHTED_ROW = re.compile(r"^weighted average\b", re.I)
+_WEIGHTED_ROW = re.compile(r"^weight(?:ed|age) average\b(?! (?:cost|price|number|no\b))", re.I)
 # A bare year ("2024 27.98 1") is a row only under a column headed "Fiscal" / "Financial Year".
 _BARE_YEAR_ROW = re.compile(r"^(?P<year>(?:19|20)\d{2})\b(?!\s*[-–]\s*\d)")
 _FISCAL_HEADING = re.compile(r"^(?:fiscal|financial year|fy)\b(?!\s*\d)", re.I)
@@ -539,6 +540,22 @@ def _cell_label(heading: str, row: str) -> str:
     return (f"{heading} (row: {row})" if heading else row)[:160]
 
 
+_BONUS_HALVES = re.compile(r"\bpre[- ]?(?:bonus|split)\b.*\bpost[- ]?(?:bonus|split)\b", re.I)
+
+
+def _after_the_bonus(lines: list[list[Word]], first: int, rows: set[int]) -> float | None:
+    """Where the "Post-Bonus" half of a table begins, when its heading has a "Pre-Bonus" half before it."""
+    for j in range(first - 1, max(-1, first - 5), -1):
+        if j in rows:
+            return None
+        if _BONUS_HALVES.search(" ".join(w.text for w in lines[j])):
+            pre = next(k for k, w in enumerate(lines[j]) if w.text.lower().startswith("pre"))
+            post = next(k for k, w in enumerate(lines[j]) if k > pre and w.text.lower().startswith("post"))
+            # the halves are centred over their columns: the border lies midway between the two names
+            return (lines[j][pre].bbox[2] + lines[j][post].bbox[0]) / 2
+    return None
+
+
 def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str], Decimal]]:
     """Candidates from the date-row tables, and the weight printed against each period (used to
     recompute the weighted averages)."""
@@ -580,6 +597,10 @@ def read_date_tables(page: Page) -> tuple[list[Candidate], dict[tuple[str, str],
         if header is None:
             continue
         previous = (table[-1][0], header)
+        if (edge := _after_the_bonus(lines, first, row_lines)) is not None:
+            # Two halves, before and after a bonus issue: only the second is in today's shares.
+            header = [header[0], *(g for g in header[1:] if g.x1 > edge)]
+            table = [(li, p, w, [x for x in words if x.bbox[2] > edge]) for li, p, w, words in table]
         kinds: dict[int, list[tuple[str, Unit]]] = {}
         weight_group = next((gi for gi, g in enumerate(header) if "weight" in g.text.lower()), None)
         # The heading over the date column names the table ("NAV per Equity Share"); it is not a
@@ -672,16 +693,50 @@ def _elsewhere(pages: Sequence[Page]) -> list[Page]:
     return []
 
 
-def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTables:
+# The chapter's own statement that its figures are the company's alone.
+_CHAPTER_STANDALONE = re.compile(
+    r"in this (?:section|chapter) (?:is|are) (?:based on|derived from) (?:our company['’]?s? |the |our )?"
+    r"(?:restated )?standalone\b", re.I)
+_ON_BASIS = re.compile(r"^(?:\(?[a-z0-9]{1,3}[.)] ?)?(?:on|as per|based on)? ?(?:the )?(?:restated )?"
+                       r"(?P<kind>standalone|consolidated)(?: restated)?"
+                       r"(?: basis| financial (?:information|statements?))?"
+                       r"[:.*]*$", re.I)
+# "2. Price to earnings", but not the numbered row "2. As on March 31, 2025".
+_NUMBERED = re.compile(r"^\d{1,2}[.)]\s*(?!(?:as|for|march|fiscal|financial year|fy)\b)[a-z]", re.I)
+
+
+def _without_standalone(pages: Sequence[Page]) -> list[Page]:
+    """The chapter of a document that prints both sets, without the tables under "On Standalone Basis": the
+    ones under "On Consolidated Basis" belong with the statements read. A new numbered heading ends either."""
+    out, alone = [], False
+    for page in pages:
+        words = []
+        for line in group_rows(page.words):
+            text = " ".join(w.text for w in line)
+            if m := _ON_BASIS.match(text):
+                alone = m.group("kind").lower() == "standalone"
+            elif _NUMBERED.match(text):
+                alone = False
+            if not alone:
+                words += line
+        out.append(replace(page, words=words) if len(words) < len(page.words) else page)
+    return out
+
+
+def read_basis_tables(pages: Sequence[Page], sections: SectionMap, *, both_sets: bool = False) -> BasisTables:
+    """both_sets: the document prints consolidated and standalone statements; only the consolidated is read."""
     out = BasisTables()
     sec = sections.find(SECTION)
     if sec is None:
         return out
     chapter = [p for p in pages if sec.contains(p.number)]
+    standalone_only = both_sets and any(_CHAPTER_STANDALONE.search(" ".join(p.lines)) for p in chapter[:1])
+    if both_sets:
+        chapter = _without_standalone(chapter)
     issuer_year: str | None = None
     last_peer_page: int | None = None
     for page in chapter:
-        cands, weights = read_date_tables(page)
+        cands, weights = ([], {}) if standalone_only else read_date_tables(page)
         for c in cands:
             out.add(c)
         out.weights.update(weights)
@@ -729,9 +784,10 @@ def read_basis_tables(pages: Sequence[Page], sections: SectionMap) -> BasisTable
                     continue
                 out.text_results.append(_text_result(f"peer_{r.index:02d}_{suffix}", text, r, chapter))
     # A second reader, line by line, for the dates and figures the column reader left out.
-    rows = read_ratio_rows(chapter, SECTION)
+    rows = read_ratio_rows([] if standalone_only else chapter, SECTION)
     have = {(name, c.period) for name, found in out.candidates.items() for c in found}
-    if not any(name in ("eps_basic", "ronw_reported", "nav_per_share") for name, _ in have) and not rows.candidates:
+    if not any(name in ("eps_basic", "ronw_reported", "nav_per_share") for name, _ in have) and not rows.candidates \
+            and not standalone_only:
         rows = read_ratio_rows(_elsewhere(pages), SECTION)
     for c in rows.candidates:
         if (c.field, c.period) not in have:

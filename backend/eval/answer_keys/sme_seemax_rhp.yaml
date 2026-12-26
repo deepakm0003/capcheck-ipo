@@ -1,0 +1,63 @@
+# Answer key: Seemax Resources Limited, Red Herring Prospectus (dated June 23, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_seemax.pdf
+doc_type: rhp
+sha256: cc5a7f18d55996d9e219a1de28d9a5c16417eea698aa81cf7447fe8aced854e5
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 55,
+     values: {Dec-2025: "1149.00", FY25: "1441.86", FY24: "1134.24", FY23: "1128.86"}}
+  - {field: other_income, unit: INR lakh, page: 55,
+     values: {Dec-2025: "93.65", FY25: "4.19", FY24: "6.28", FY23: "9.05"}}
+  - {field: total_income, unit: INR lakh, page: 55,
+     values: {Dec-2025: "1242.66", FY25: "1446.05", FY24: "1140.52", FY23: "1137.91"}}
+  - {field: finance_costs, unit: INR lakh, page: 55,
+     values: {Dec-2025: "117.29", FY25: "131.85", FY24: "105.86", FY23: "85.88"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 55,
+     values: {Dec-2025: "50.33", FY25: "63.13", FY24: "78.17", FY23: "55.59"}}
+  - {field: total_expenses, unit: INR lakh, page: 55,
+     values: {Dec-2025: "951.04", FY25: "1142.98", FY24: "932.78", FY23: "1033.50"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 55,
+     values: {Dec-2025: "291.61", FY25: "303.07", FY24: "207.74", FY23: "104.41"}}
+  - {field: pat, unit: INR lakh, page: 55,
+     values: {Dec-2025: "224.31", FY25: "223.71", FY24: "142.61", FY23: "79.28"}}
+  - {field: eps_basic, unit: INR, page: 55,
+     values: {Dec-2025: "7.48", FY25: "7.46", FY24: "4.75", FY23: "2.64"}}
+  - {field: eps_diluted, unit: INR, page: 55,
+     values: {Dec-2025: "7.48", FY25: "7.46", FY24: "4.75", FY23: "2.64"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 54,
+     values: {Dec-2025: "300.00", FY25: "300.00", FY24: "1.00", FY23: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 54,
+     values: {Dec-2025: "496.02", FY25: "271.72", FY24: "347.01", FY23: "204.40"}}
+  - {field: total_assets, unit: INR lakh, page: 54,
+     values: {Dec-2025: "2449.57", FY25: "1846.25", FY24: "1665.77", FY23: "1134.39"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 54,
+     values: {Dec-2025: "692.11", FY25: "468.02", FY24: "570.15", FY23: "405.02"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 54,
+     values: {Dec-2025: "620.74", FY25: "499.52", FY24: "524.21", FY23: "352.82"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 54,
+     values: {Dec-2025: "12.73", FY25: "79.99", FY24: "264.06", FY23: "119.86"}}
+  - {field: ronw_reported, unit: percent, page: 107,
+     values: {Dec-2025: "28.18", FY25: "39.13", FY24: "40.98", FY23: "38.60"}}
+  - {field: nav_per_share, unit: INR, page: 108,
+     values: {Dec-2025: "26.53"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 106, value: "5.75"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 106, value: "5.75"}
+  - {field: weighted_average_ronw, unit: percent, page: 107, value: "39.66"}
+  - {field: peer_pe_highest, unit: x, page: 107, value: "29.18"}
+  - {field: peer_pe_lowest, unit: x, page: 107, value: "29.18"}
+  - {field: peer_average_pe, unit: x, page: 107, value: "29.18"}
+  - {field: fresh_issue_shares, unit: count, page: 50, value: "1400000"}
+  - {field: face_value, unit: INR, page: 50, value: "10"}
+  - {field: cin, unit: text, page: 1, value: "U51100GJ2015PLC082140"}
+  - {field: registrar, unit: text, page: 1, value: "Cameo Corporate Services Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Wealth Mine Networks Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-06-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-07-02"}

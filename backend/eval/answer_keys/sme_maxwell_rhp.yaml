@@ -1,0 +1,69 @@
+# Answer key: Maxwell Engineering Solutions Limited, Red Herring Prospectus (dated October 26, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_maxwell.pdf
+doc_type: rhp
+sha256: e74f54df3d35940c674c46e1af5e601ba39daf5fa9fd62e441f830fd7b29a0b5
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 65,
+     values: {Jul-2026: "1187.51", FY26: "2944.83", FY25: "2209.98", FY24: "1054.33"}}
+  - {field: other_income, unit: INR lakh, page: 65,
+     values: {Jul-2026: "37.12", FY26: "130.84", FY25: "49.16", FY24: "32.23"}}
+  - {field: total_income, unit: INR lakh, page: 65,
+     values: {Jul-2026: "1224.63", FY26: "3075.68", FY25: "2259.13", FY24: "1086.56"}}
+  - {field: finance_costs, unit: INR lakh, page: 65,
+     values: {Jul-2026: "45.64", FY26: "106.99", FY25: "34.18", FY24: "21.86"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 65,
+     values: {Jul-2026: "53.90", FY26: "103.17", FY25: "78.53", FY24: "52.93"}}
+  - {field: total_expenses, unit: INR lakh, page: 65,
+     values: {Jul-2026: "858.29", FY26: "1636.03", FY25: "1153.54", FY24: "704.01"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 65,
+     values: {Jul-2026: "366.34", FY26: "1439.65", FY25: "1105.60", FY24: "382.55"}}
+  - {field: pat, unit: INR lakh, page: 65,
+     values: {Jul-2026: "305.21", FY26: "1186.17", FY25: "917.57", FY24: "316.14"}}
+  - {field: eps_basic, unit: INR, page: 65,
+     values: {Jul-2026: "3.04", FY26: "11.80", FY25: "9.17", FY24: "3.16"}}
+  - {field: eps_diluted, unit: INR, page: 65,
+     values: {Jul-2026: "3.04", FY26: "11.80", FY25: "9.17", FY24: "3.16"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 63,
+     values: {Jul-2026: "1005.03", FY26: "1005.03", FY25: "275.35", FY24: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 63,
+     values: {Jul-2026: "1787.09", FY26: "1481.87", FY25: "1025.38", FY24: "332.14"}}
+  - {field: total_equity, unit: INR lakh, page: 63,
+     values: {Jul-2026: "2792.12", FY26: "2486.90", FY25: "1300.73", FY24: "333.14"}}
+  - {field: total_assets, unit: INR lakh, page: 63,
+     values: {Jul-2026: "5179.18", FY26: "4755.28", FY25: "2530.94", FY24: "850.62"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 63,
+     values: {Jul-2026: "1089.39", FY26: "1286.94", FY25: "664.19", FY24: "163.31"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 63,
+     values: {Jul-2026: "487.70", FY26: "386.05", FY25: "196.21", FY24: "155.57"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 63,
+     values: {Jul-2026: "404.38", FY26: "275.85", FY25: "180.12", FY24: "123.79"}}
+  - {field: ronw_reported, unit: percent, page: 131,
+     values: {Jul-2026: "10.93", FY26: "47.70", FY25: "70.54", FY24: "94.90"}}
+  - {field: nav_per_share, unit: INR, page: 131,
+     values: {Jul-2026: "27.78", FY26: "24.74", FY25: "13.00", FY24: "3.33"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 130, value: "9.48"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 130, value: "9.48"}
+  - {field: weighted_average_ronw, unit: percent, page: 131, value: "63.18"}
+  - {field: peer_pe_highest, unit: x, page: 131, value: "5325.45"}
+  - {field: peer_pe_lowest, unit: x, page: 131, value: "-163.35"}
+  - {field: peer_average_pe, unit: x, page: 131, value: "32.69"}
+  - {field: fresh_issue_shares, unit: count, page: 59, value: "3648000"}
+  - {field: issued_capital_shares, unit: count, page: 59, value: "10050275"}
+  - {field: post_offer_shares, unit: count, page: 59, value: "13698275"}
+  - {field: face_value, unit: INR, page: 59, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 59, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U29308GJ2022PLC135432"}
+  - {field: registrar, unit: text, page: 1, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "JDA Capital Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-10-29"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-10-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-11-03"}

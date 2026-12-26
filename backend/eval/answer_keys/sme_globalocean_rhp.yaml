@@ -1,0 +1,67 @@
+# Answer key: Global Ocean Logistics India Limited, Red Herring Prospectus (dated December 10, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_globalocean.pdf
+doc_type: rhp
+sha256: 905454be9846a5c242a4e4c343d95f303d9fa6af898ac0f6026720e1de5ebf68
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 60,
+     values: {Sep-2025: "10729.24", FY25: "19055.91", FY24: "10220.24", FY23: "18900.95"}}
+  - {field: other_income, unit: INR lakh, page: 60,
+     values: {Sep-2025: "101.64", FY25: "104.04", FY24: "124.85", FY23: "241.63"}}
+  - {field: total_income, unit: INR lakh, page: 60,
+     values: {Sep-2025: "10830.88", FY25: "19159.95", FY24: "10345.09", FY23: "19142.58"}}
+  - {field: finance_costs, unit: INR lakh, page: 60,
+     values: {Sep-2025: "7.88", FY25: "15.09", FY24: "45.23", FY23: "3.74"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 60,
+     values: {Sep-2025: "7.74", FY25: "14.23", FY24: "6.34", FY23: "1.82"}}
+  - {field: total_expenses, unit: INR lakh, page: 60,
+     values: {Sep-2025: "10223.99", FY25: "18249.21", FY24: "9993.16", FY23: "18631.30"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 60,
+     values: {Sep-2025: "606.89", FY25: "910.74", FY24: "351.93", FY23: "511.28"}}
+  - {field: pat, unit: INR lakh, page: 60,
+     values: {Sep-2025: "454.13", FY25: "681.51", FY24: "263.35", FY23: "382.59"}}
+  - {field: eps_basic, unit: INR, page: 60,
+     values: {Sep-2025: "4.31", FY25: "6.98", FY24: "2.71", FY23: "3.94"}}
+  - {field: eps_diluted, unit: INR, page: 60,
+     values: {Sep-2025: "4.31", FY25: "6.98", FY24: "2.71", FY23: "3.94"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 59,
+     values: {Sep-2025: "1054.35", FY25: "1054.35", FY24: "100.00", FY23: "100.00"}}
+  - {field: other_equity, unit: INR lakh, page: 59,
+     values: {Sep-2025: "1138.57", FY25: "684.44", FY24: "757.27", FY23: "493.92"}}
+  - {field: total_assets, unit: INR lakh, page: 59,
+     values: {Sep-2025: "4651.22", FY25: "3521.86", FY24: "2355.55", FY23: "1806.86"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 59,
+     values: {Sep-2025: "13.96", FY25: "18.68", FY24: "27.27"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 59,
+     values: {Sep-2025: "403.00", FY25: "96.28", FY24: "375.94", FY23: "538.61"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 59,
+     values: {Sep-2025: "112.01", FY25: "228.78", FY24: "256.29", FY23: "91.96"}}
+  - {field: ronw_reported, unit: percent, page: 96,
+     values: {Sep-2025: "20.71", FY25: "39.19", FY24: "30.72", FY23: "64.42"}}
+  - {field: nav_per_share, unit: INR, page: 96,
+     values: {Sep-2025: "20.80"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 95, value: "5.05"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 95, value: "5.05"}
+  - {field: weighted_average_ronw, unit: percent, page: 96, value: "40.57"}
+  - {field: peer_pe_highest, unit: x, page: 96, value: "15.09"}
+  - {field: peer_pe_lowest, unit: x, page: 96, value: "12.05"}
+  - {field: peer_average_pe, unit: x, page: 96, value: "13.57"}
+  - {field: fresh_issue_shares, unit: count, page: 62, value: "3899200"}
+  - {field: issued_capital_shares, unit: count, page: 62, value: "10543491"}
+  - {field: post_offer_shares, unit: count, page: 62, value: "14442691"}
+  - {field: face_value, unit: INR, page: 62, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 63, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U60300MH2021PLC353158"}
+  - {field: registrar, unit: text, page: 1, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Marwadi Chandarana Intermediaries Brokers Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-12-16"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-12-17"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-12-19"}

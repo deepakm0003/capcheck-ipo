@@ -19,7 +19,7 @@ RED    conflict between sources, failed anchor, unknown unit, or not disclosed: 
 from __future__ import annotations
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
@@ -325,6 +325,29 @@ def _name_key(text: str) -> str:
     return compact_key(text)
 
 
+def _one_off(good: list[Candidate]) -> tuple[list[Candidate], list[Candidate]]:
+    """An amount printed the same on two pages or more, and once with its last decimal one off (a table of
+    ratios rounded on its own): the pages that agree stand, and the odd one is named in the checks."""
+    pages = Counter((c.value, c.unit) for c in {(c.page, c.value, c.unit): c for c in good}.values())
+    if len(pages) != 2:
+        return good, []
+    (first, n), (second, m) = pages.most_common()
+    if n < 2 or m != 1 or first[1] != second[1] \
+            or not isinstance(first[0], Decimal) or not isinstance(second[0], Decimal):
+        return good, []
+    places = {first[0].as_tuple().exponent, second[0].as_tuple().exponent}
+    if places != {-2} or abs(first[0] - second[0]) != Decimal("0.01"):
+        return good, []
+    return [c for c in good if c.value == first[0]], [c for c in good if c.value == second[0]]
+
+
+def _last_digit_apart(good: list[Candidate]) -> bool:
+    """Every printing has two decimals in the same unit, and they are no more than 0.01 apart."""
+    values = [c.value for c in good if isinstance(c.value, Decimal)]
+    return len(values) == len(good) and len({c.unit for c in good}) == 1 \
+        and all(v.as_tuple().exponent == -2 for v in values) and max(values) - min(values) == Decimal("0.01")
+
+
 def _agree(cands: list[Candidate]) -> tuple[bool, str]:
     """All printings give the same amount. Where one source prints fewer decimals (78.8 next to
     78.83), they agree if the precise figure rounds to the coarse one; units must then match."""
@@ -445,7 +468,15 @@ def _consensus(spec: FieldSpec, period: str | None, cands: list[Candidate],
                            ["anchor", "round_trip"], failed, note)
     good = [c for c in good if not c.placeholder]
 
+    good, rounded = _one_off(good) if spec.unit == "money" else (good, [])
+    if rounded:
+        passed.append("rounding: " + "; ".join(f"page {c.page} prints {c.printed}, the last digit one off"
+                                               for c in rounded))
     agreed, precision_note = _agree(good)
+    if not agreed and spec.unit == "money" and _last_digit_apart(good):
+        # One printing against another, 0.01 apart: the statement's own figure is shown, and a person decides.
+        failed.append("rounding: " + "; ".join(f"p{c.page}: {c.printed}" for c in good))
+        good, agreed = [c for c in good if c.value == good[0].value], True
     pages_seen = sorted({c.page for c in good})
     if not agreed:
         detail = "; ".join(f"p{c.page}: {c.printed}" for c in good)
@@ -499,6 +530,18 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
         within = comparable(_rounding([target, *(t for _, t in read if t)]), target[1])
         return [f for _, f in used], gap <= within, gap, target[1]
 
+    def proved_without(target: str, period: str | None) -> set[str]:
+        """The figures another sum confirms, one the target has no part in."""
+        out: set[str] = set()
+        for other in IDENTITIES:
+            if other.target == target or any(f == target for _, f in other.terms):
+                continue
+            absent = {f for _, f in other.terms if f in other.optional and _not_printed(results.get((f, period)))}
+            found = compare(other, other.terms, period, absent)
+            if found is not None and found[1]:
+                out |= {other.target, *found[0]}
+        return out
+
     periods = {p for _, p in results}
     for ident in IDENTITIES:
         for period in periods:
@@ -523,6 +566,8 @@ def _apply_identities(results: dict[tuple[str, str | None], FieldResult]) -> Non
             if not ok and (ident.match_only or (absent and not ident.strict)):
                 continue
             fields = [ident.target] if ident.company_defined and not ok else [ident.target, *used]
+            if not ok and ident.strict and set(used) <= proved_without(ident.target, period):
+                fields = [ident.target]  # total income less total expenses is the printed profit before tax
             _record(results, fields, period, name, ok,
                     f"off by {convert(gap, Unit.RUPEE, unit) if unit in _MONEY else gap} {unit.value if unit else ''}")
 

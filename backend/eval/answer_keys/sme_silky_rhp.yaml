@@ -1,0 +1,62 @@
+# Answer key: Silky Overseas Limited, Red Herring Prospectus (dated June 23, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_silky.pdf
+doc_type: rhp
+sha256: d4c9ed901e1f070ed350c25aa0db459a1b79265b6403f87262eb16c021152021
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 63,
+     values: {Jan-2025: "10501.15", FY24: "6970.49", FY23: "6830.76", FY22: "5012.10"}}
+  - {field: other_income, unit: INR lakh, page: 63,
+     values: {Jan-2025: "33.80", FY24: "55.76", FY23: "4.69", FY22: "4.68"}}
+  - {field: total_income, unit: INR lakh, page: 63,
+     values: {Jan-2025: "10534.96", FY24: "7026.25", FY23: "6835.44", FY22: "5016.78"}}
+  - {field: finance_costs, unit: INR lakh, page: 63,
+     values: {Jan-2025: "161.91", FY24: "197.20", FY23: "158.60", FY22: "147.63"}}
+  - {field: total_expenses, unit: INR lakh, page: 63,
+     values: {Jan-2025: "9297.16", FY24: "6275.55", FY23: "6688.06", FY22: "5057.04"}}
+  - {field: pat, unit: INR lakh, page: 63,
+     values: {Jan-2025: "917.07", FY24: "553.48", FY23: "98.22", FY22: "-41.77"}}
+  - {field: eps_basic, unit: INR, page: 63,
+     values: {Jan-2025: "20.55", FY24: "13.74", FY23: "2.55", FY22: "-1.08"}}
+  - {field: eps_diluted, unit: INR, page: 63,
+     values: {Jan-2025: "20.55", FY24: "13.74", FY23: "2.55", FY22: "-1.08"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 62,
+     values: {Jan-2025: "446.20", FY24: "446.20", FY23: "385.45", FY22: "385.45"}}
+  - {field: other_equity, unit: INR lakh, page: 62,
+     values: {Jan-2025: "1984.88", FY24: "1067.81", FY23: "75.09", FY22: "-26.38"}}
+  - {field: total_equity, unit: INR lakh, page: 62,
+     values: {Jan-2025: "2431.08", FY24: "1514.02", FY23: "460.54", FY22: "359.07"}}
+  - {field: total_assets, unit: INR lakh, page: 63,
+     values: {Jan-2025: "6870.28", FY24: "5068.73", FY23: "4069.86", FY22: "3707.21"}}
+  - {field: long_term_borrowings, unit: INR lakh, page: 62,
+     values: {Jan-2025: "660.17", FY24: "883.60", FY23: "500.77", FY22: "692.50"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 62,
+     values: {Jan-2025: "1414.52", FY24: "1688.87", FY23: "2378.90", FY22: "2407.13"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 62,
+     values: {Jan-2025: "4.45", FY24: "4.55", FY23: "20.22", FY22: "40.48"}}
+  - {field: ronw_reported, unit: percent, page: 100,
+     values: {Jan-2025: "37.72", FY24: "36.56", FY23: "21.33", FY22: "-11.63"}}
+  - {field: nav_per_share, unit: INR, page: 100,
+     values: {FY24: "37.60", FY23: "11.95", FY22: "9.32"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 99, value: "7.54"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 99, value: "7.54"}
+  - {field: weighted_average_ronw, unit: percent, page: 100, value: "23.45"}
+  - {field: fresh_issue_shares, unit: count, page: 60, value: "1905600"}
+  - {field: issued_capital_shares, unit: count, page: 60, value: "4462023"}
+  - {field: post_offer_shares, unit: count, page: 60, value: "[●]"}
+  - {field: face_value, unit: INR, page: 60, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 60, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U17110DL2016PLC298888"}
+  - {field: registrar, unit: text, page: 2, value: "Skyline Financial Services Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Gretex Corporate Services Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2025-06-27"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-06-30"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-07-02"}

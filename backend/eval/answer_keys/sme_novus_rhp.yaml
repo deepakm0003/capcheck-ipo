@@ -1,0 +1,66 @@
+# Answer key: Novus Loyalty Limited, Red Herring Prospectus (dated March 6, 2026), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_novus.pdf
+doc_type: rhp
+sha256: 39b56009bcae9d36bd86e2becdf49e9ab316e695cf5486a0f9d99746e0a09da2
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 70,
+     values: {Sep-2025: "7140.87", FY25: "10462.47", FY24: "7329.18", FY23: "5959.41"}}
+  - {field: other_income, unit: INR lakh, page: 70,
+     values: {Sep-2025: "2.19", FY25: "0.12", FY24: "32.02", FY23: "1.25"}}
+  - {field: total_income, unit: INR lakh, page: 70,
+     values: {Sep-2025: "7143.06", FY25: "10462.59", FY24: "7361.20", FY23: "5960.66"}}
+  - {field: finance_costs, unit: INR lakh, page: 70,
+     values: {Sep-2025: "3.35", FY25: "22.69", FY24: "35.75", FY23: "35.02"}}
+  - {field: total_expenses, unit: INR lakh, page: 70,
+     values: {Sep-2025: "6378.77", FY25: "9956.56", FY24: "6955.68", FY23: "5880.99"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 70,
+     values: {Sep-2025: "764.29", FY25: "506.03", FY24: "405.52", FY23: "79.67"}}
+  - {field: pat, unit: INR lakh, page: 70,
+     values: {Sep-2025: "580.42", FY25: "358.48", FY24: "296.24", FY23: "54.67"}}
+  - {field: eps_basic, unit: INR, page: 70,
+     values: {Sep-2025: "4.74", FY25: "2.93", FY24: "2.42", FY23: "0.45"}}
+  - {field: eps_diluted, unit: INR, page: 70,
+     values: {Sep-2025: "4.74", FY25: "2.93", FY24: "2.42", FY23: "0.45"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 69,
+     values: {Sep-2025: "1225.02", FY25: "1.02", FY24: "1.02", FY23: "1.02"}}
+  - {field: other_equity, unit: INR lakh, page: 69,
+     values: {Sep-2025: "663.99", FY25: "1307.57", FY24: "949.10", FY23: "652.86"}}
+  - {field: total_equity, unit: INR lakh, page: 69,
+     values: {Sep-2025: "1889.01", FY25: "1308.59", FY24: "950.12", FY23: "653.88"}}
+  - {field: total_assets, unit: INR lakh, page: 69,
+     values: {Sep-2025: "2182.96", FY25: "1481.46", FY24: "1235.89", FY23: "1337.56"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 69,
+     values: {FY24: "81.90", FY23: "352.95"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 69,
+     values: {Sep-2025: "1078.61", FY25: "194.26", FY24: "9.20", FY23: "112.13"}}
+  - {field: ronw_reported, unit: percent, page: 110,
+     values: {Sep-2025: "30.73", FY25: "27.39", FY24: "31.18", FY23: "8.36"}}
+  - {field: nav_per_share, unit: INR, page: 110,
+     values: {Sep-2025: "15.42", FY25: "10.68", FY24: "7.76", FY23: "5.34"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 109, value: "2.34"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 109, value: "2.34"}
+  - {field: weighted_average_ronw, unit: percent, page: 110, value: "25.48"}
+  - {field: peer_pe_highest, unit: x, page: 110, value: "53.72"}
+  - {field: peer_pe_lowest, unit: x, page: 110, value: "53.72"}
+  - {field: peer_average_pe, unit: x, page: 110, value: "53.72"}
+  - {field: fresh_issue_shares, unit: count, page: 66, value: "3300000"}
+  - {field: offer_for_sale_shares, unit: count, page: 66, value: "820000"}
+  - {field: issued_capital_shares, unit: count, page: 66, value: "12250200"}
+  - {field: post_offer_shares, unit: count, page: 66, value: "15550200"}
+  - {field: face_value, unit: INR, page: 66, value: "10"}
+  - {field: qib_portion_pct, unit: percent, page: 66, value: "50"}
+  - {field: cin, unit: text, page: 1, value: "U72900HR2011PLC127344"}
+  - {field: registrar, unit: text, page: 1, value: "KFin Technologies Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Smart Horizon Capital Advisors Private Limited"}
+  - {field: anchor_bidding_date, unit: date, page: 1, value: "2026-03-16"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2026-03-17"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2026-03-20"}

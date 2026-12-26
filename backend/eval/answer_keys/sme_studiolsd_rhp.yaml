@@ -1,0 +1,64 @@
+# Answer key: Studio LSD Limited, Red Herring Prospectus (dated August 11, 2025), an SME-platform issue.
+#
+# Written by hand from the raw page text (no CapCheck code) on 26 December 2026, after the reader was
+# frozen and before CapCheck was ever run on it. Every figure was then looked up again on its
+# page with a second program (pdfplumber) and the statements' own sums were checked.
+# A core key: the statements, the shares, the timetable and the figures the policy checks need.
+
+document: sme_studiolsd.pdf
+doc_type: rhp
+sha256: db2a1333b421621124e4ad424e9451ccef68e2a626d20965ae3f39295ac5a3eb
+spot_checked_by: null
+role: development  # held out until its one run on 26 December 2026 (docs/ACCURACY.md)
+
+fields:
+  - {field: revenue_from_operations, unit: INR lakh, page: 66,
+     values: {FY25: "10447.81", FY24: "10247.54", FY23: "4667.69"}}
+  - {field: other_income, unit: INR lakh, page: 66,
+     values: {FY25: "52.89", FY24: "1.94", FY23: "3.53"}}
+  - {field: total_income, unit: INR lakh, page: 66,
+     values: {FY25: "10500.70", FY24: "10249.48", FY23: "4671.22"}}
+  - {field: finance_costs, unit: INR lakh, page: 66,
+     values: {FY25: "0.08", FY24: "0.55", FY23: "9.81"}}
+  - {field: depreciation_amortisation, unit: INR lakh, page: 66,
+     values: {FY25: "26.70", FY24: "17.63", FY23: "4.47"}}
+  - {field: total_expenses, unit: INR lakh, page: 66,
+     values: {FY25: "8923.20", FY24: "8783.20", FY23: "4307.53"}}
+  - {field: profit_before_tax, unit: INR lakh, page: 66,
+     values: {FY25: "1577.50", FY24: "1466.28", FY23: "363.69"}}
+  - {field: pat, unit: INR lakh, page: 66,
+     values: {FY25: "1167.00", FY24: "1090.37", FY23: "279.50"}}
+  - {field: eps_basic, unit: INR, page: 66,
+     values: {FY25: "2.85", FY24: "2.67", FY23: "0.68"}}
+  - {field: eps_diluted, unit: INR, page: 66,
+     values: {FY25: "2.85", FY24: "2.67", FY23: "0.68"}}
+  - {field: equity_share_capital, unit: INR lakh, page: 65,
+     values: {FY25: "817.84", FY24: "1.00", FY23: "1.00"}}
+  - {field: other_equity, unit: INR lakh, page: 65,
+     values: {FY25: "1935.88", FY24: "1585.52", FY23: "495.15"}}
+  - {field: total_assets, unit: INR lakh, page: 65,
+     values: {FY25: "4666.89", FY24: "3648.54", FY23: "1815.94"}}
+  - {field: short_term_borrowings, unit: INR lakh, page: 65,
+     values: {FY23: "6.15"}}
+  - {field: cash_and_bank_balances, unit: INR lakh, page: 65,
+     values: {FY25: "232.74", FY24: "572.92", FY23: "58.07"}}
+  - {field: ronw_reported, unit: percent, page: 107,
+     values: {FY25: "53.78", FY24: "104.71", FY23: "78.42"}}
+  - {field: nav_per_share, unit: INR, page: 107,
+     values: {FY25: "6.73", FY24: "4.65", FY23: "1.46"}}
+  - {field: weighted_average_eps_basic, unit: INR, page: 106, value: "2.43"}
+  - {field: weighted_average_eps_diluted, unit: INR, page: 106, value: "2.43"}
+  - {field: weighted_average_ronw, unit: percent, page: 107, value: "74.86"}
+  - {field: peer_pe_highest, unit: x, page: 106, value: "14.83"}
+  - {field: peer_pe_lowest, unit: x, page: 106, value: "12.21"}
+  - {field: peer_average_pe, unit: x, page: 106, value: "13.52"}
+  - {field: fresh_issue_shares, unit: count, page: 62, value: "11000000"}
+  - {field: offer_for_sale_shares, unit: count, page: 62, value: "2750000"}
+  - {field: issued_capital_shares, unit: count, page: 62, value: "40891755"}
+  - {field: post_offer_shares, unit: count, page: 63, value: "51891755"}
+  - {field: face_value, unit: INR, page: 62, value: "2"}
+  - {field: cin, unit: text, page: 1, value: "U92410MH2017PLC290116"}
+  - {field: registrar, unit: text, page: 1, value: "Purva Sharegistry (India) Private Limited"}
+  - {field: brlm_1, unit: text, page: 1, value: "Corpwis Advisors Private Limited"}
+  - {field: offer_open_date, unit: date, page: 1, value: "2025-08-18"}
+  - {field: offer_close_date, unit: date, page: 1, value: "2025-08-20"}
